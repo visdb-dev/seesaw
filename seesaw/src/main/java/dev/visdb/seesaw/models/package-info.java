@@ -35,9 +35,15 @@
  *   Man "Bee" Vo
  *   Ernie R. Rael
  ******************************************************************************/
+/* *****************************************************************************
+ * The conditions in the above copyright notice apply to this copyright notice.
+ * Additions and modifications made by Ernie R. Rael are
+ * copyright (C) 2026, Ernie R. Rael. All rights reserved.
+ * ****************************************************************************/
 
 /**
- * This package contains some very different kinds of model.
+ * Models for list and combo box components, and mappings between a database
+ * column and a collection of values.
  * <ul>
  *	<li>models which manage a collection of objects to/from a database</li>
  *	<li>models, some derived from java.swing, for use with UI components</li>
@@ -60,8 +66,6 @@
  * and MutableComboBoxModel; they can be installed into either.
  * {@link dev.visdb.seesaw.models.GlazedListsKeyDisplayValueInfo}
  * works with {@code GlazedLists} auto completion.
- *
- * @since 4.0.0
  */
 
 package dev.visdb.seesaw.models;

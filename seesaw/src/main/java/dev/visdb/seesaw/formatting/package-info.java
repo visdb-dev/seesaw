@@ -9,40 +9,42 @@
  * Contributor(s): Ernie Rael <errael@raelity.com>
  * ****************************************************************************/
 
-//package dev.visdb.seesaw.formatting;
-
-// TODO: THIS NEEDS LOTS OF WORK.
-//
-// The initial text in here is copied from SSFormattedTextField.
-//
-// TODO Consider adding back context help and calculators via popups. See 2020-01-07 revisions or earlier.
-// TODO Add JDatePicker support or something similar: https://www.codejava.net/java-se/swing/how-to-use-jdatepicker-to-display-calendar-component and https://github.com/JDatePicker/JDatePicker
-
 /**
- * This package contains components based on {@link javax.swing.JFormattedTextField} and has
- * support/base classes for creating these components. The components interoperate
- * with {@link dev.visdb.seesaw.decorators.Decorator}
- * to provide visual feedback as data is entered into the component
- * and {@link dev.visdb.seesaw.decorators.Validator} to detect bogus values
- * as early as possible and avoid them getting into the database.
- * The components also respects {@link dev.visdb.seesaw.datasources.RSC#getAllowNull()}.
+ * Formatted fields: bound components based on
+ * {@link javax.swing.JFormattedTextField} for dates, times, numbers and masked
+ * text.
  *
- * Formatters and FormatterFactory
+ * <h2>Fields</h2>
+ * <table class="striped">
+ * <caption>Formatted fields</caption>
+ * <thead><tr><th>Component</th><th>Column</th></tr></thead>
+ * <tbody>
+ * <tr><td>SsDateField, SsTimeField, SsTimestampField</td><td>DATE, TIME, TIMESTAMP</td></tr>
+ * <tr><td>SsIntegerField</td><td>Integer types</td></tr>
+ * <tr><td>SsNumericField, SsCurrencyField, SsPercentField</td><td>Decimal and floating types</td></tr>
+ * <tr><td>SsSSNField</td><td>Text in US social security number form</td></tr>
+ * <tr><td>SsFormattedTextField</td><td>Anything, with a formatter you supply</td></tr>
+ * </tbody>
+ * </table>
+ * {@code SsFormat} names the built-in formats and can be passed to a field's
+ * constructor.
  *
- * <p>
- * OLD STUFF
- * <p>
- * Generally bound components are implemented by extending SsFormattedTextField and
- * instantiating with a custom FormatterFactory. E.g. {@link SsDateField }
+ * <h2>Behaviour</h2>
+ * A formatted field checks the text as it is typed, shows the result through its
+ * {@link dev.visdb.seesaw.decorators.Decorator}, and keeps focus while the text is
+ * not valid, so an invalid value does not reach the database. If the column allows
+ * null, clearing the field stores null.
+ * (Say here what is displayed for null, and how display and edit formats differ.)
  *
- * <p>
- * It would be possible to instead use a MaskFormatter, but custom code has to be
- * written if the field needs to be nullable/blanked
- * by the user. For a MaskFormatter, this triggers a ParseException,
- * which would need to be caught in the code and supplanted by
- * a call to setValue(null); Using a MaskFormatter still requires additional
- * validation of some sort. E.g. preventing a MM/dd/yyyy date of
- * 99/99/9999 from being entered.
+ * <h2>Formatter factories</h2>
+ * Each field gets its formatters from a formatter factory. {@code FormatterFactory}
+ * is the base; {@code SsFormatterFactory} and {@code MaskFormatterFactory} are built
+ * with their {@code Builder} and take care of null handling.
+ * {@code SsNumberFormatter} accepts a number only if the whole text parses.
+ *
+ * <h2>Writing a field</h2>
+ * Extend {@code SsFormattedTextField}, or {@code NumberField} for numbers, and
+ * supply a formatter factory. {@code SsDateField} is a short example.
  */
 package dev.visdb.seesaw.formatting;
 
