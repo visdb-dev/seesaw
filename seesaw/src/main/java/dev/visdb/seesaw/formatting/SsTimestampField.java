@@ -82,15 +82,6 @@ public class SsTimestampField extends DateTimeField {
    */
   public SsTimestampField(AbstractFormatterFactory factory) {
     super(factory);
-    setValue(new java.util.Date());
-  }
-
-  /**
-   * Sets the value of the field to the current system date/time
-   */
-  @Override
-  public void cleanField() {
-    setValue(new java.util.Date());
   }
 
   /**
