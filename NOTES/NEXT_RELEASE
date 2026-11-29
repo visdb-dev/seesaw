@@ -39,7 +39,8 @@ second drops the fraction.
 A component is decorated when it, or a panel holding it, is added to a
 decorator panel. Before, a component bound before it was in the
 decorator panel, as the demos do, showed no error until the next
-decorate, such as a record change. A new SsTimeField or
+decorate, such as a record change. This covers every Decorator,
+including the simplevalidation ones. A new SsTimeField or
 SsTimestampField is empty; before, it was set to the current time.
 SsTimestampField.cleanField() is now like the date and time fields: null
 if the column allows null, else the current time; before, it was always

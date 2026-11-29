@@ -215,8 +215,9 @@ public class SVUtils {
 
   static ValidationPanel createDecoratorPanel(Container uiPanel) {
     ValidationPanel parentPanel = new ValidationPanel();
-    parentPanel.setInnerComponent(uiPanel);
+    // Set the key first: adding uiPanel decorates the components in it.
     SsUtils.createDecoratorPanelKey(parentPanel, SIMPLE_VALIDATION);
+    parentPanel.setInnerComponent(uiPanel);
     var adj = Globals.getOption(DecoratorPanelAdjustSOUTH.class);
     if (adj != null) {
       Component p = ((BorderLayout)parentPanel.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
