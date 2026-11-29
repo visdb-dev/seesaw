@@ -32,6 +32,45 @@ public class SsNumberFormatter extends NumberFormatter implements FormatterAssis
     setCommitsOnValidEdit(true);
   }
 
+  // Limits that the field checks, see NumberField; they do not change
+  // parsing or formatting. Kept here so they go with the factory.
+  private Integer integerDigits;
+  private Integer fractionDigits;
+
+  /**
+   * The most digits allowed before the decimal point; null for no limit.
+   * Checked by {@link NumberField}, not by this formatter.
+   * @return integer digits or null
+   */
+  public Integer getIntegerDigits() {
+    return integerDigits;
+  }
+
+  /**
+   * Set the most digits allowed before the decimal point.
+   * @param integerDigits integer digits, null for no limit
+   */
+  public void setIntegerDigits(Integer integerDigits) {
+    this.integerDigits = integerDigits;
+  }
+
+  /**
+   * The most digits allowed after the decimal point; null for no limit.
+   * Checked by {@link NumberField}, not by this formatter.
+   * @return fraction digits or null
+   */
+  public Integer getFractionDigits() {
+    return fractionDigits;
+  }
+
+  /**
+   * Set the most digits allowed after the decimal point.
+   * @param fractionDigits fraction digits, null for no limit
+   */
+  public void setFractionDigits(Integer fractionDigits) {
+    this.fractionDigits = fractionDigits;
+  }
+
   /**
    * The Format associated with the FormattedTextField.
    * @return format

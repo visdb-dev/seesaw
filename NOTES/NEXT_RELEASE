@@ -47,3 +47,26 @@ if the column allows null, else the current time; before, it was always
 the current time. SsCurrencyField uses its editLocale
 while editing, or the displayLocale if there is no editLocale; before,
 editLocale was ignored.
+
+Number fields: integer and fraction digits are limits that are checked;
+a value that does not fit is an error, with a message, and is not written.
+The exception is a value with more fraction digits than the column's
+scale, when the application set no fraction digits: it is written as
+is and the database typically rounds it; this is logged as a warning.
+The display rounds half up. Messages say which check failed, for
+example "Format mismatch for <column>: <pattern>" and "Doesn't fit
+<column>: 4 digits after the decimal point, at most 2".
+Before, the integer digits were a format setting: SsNumericField(3, 2)
+showed 12345.678 as 345.68, and an edit wrote 345.68. With no limits
+given, a DECIMAL or NUMERIC column's precision and scale are the limits.
+The edit text is the exact value. The display shows at most the fraction
+digits, or every digit if there is no limit; before, SsNumericField
+rounded to 3 places. SsCurrencyField shows exactly the fraction digits,
+or the currency's default; its edit text has at least that many, so
+$12.30 edits as 12.30. New methods get/setIntegerDigits and
+get/setFractionDigits; get/setPrecision, get/setDecimals, initPrecision
+and initDecimals are deprecated and will be removed in the next release.
+SsNumericField and SsPercentField use the default locale, as
+SsIntegerField and SsCurrencyField do; before, they used Locale.US. The
+number fields have a constructor and createFormatterFactory with a
+Locale.

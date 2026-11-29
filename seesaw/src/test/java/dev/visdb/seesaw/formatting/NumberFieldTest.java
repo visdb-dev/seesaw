@@ -57,20 +57,20 @@ public class NumberFieldTest {
     System.out.println("accessMethods");
 
     SsNumericField nf = new SsNumericField();
-    int precision = nf.getPrecision();
-    int decimals = nf.getDecimals();
+    int integerDigits = nf.getIntegerDigits();
+    int fractionDigits = nf.getFractionDigits();
 
-    // check the defaults
-    assertEquals(2147483647, precision);
-    assertEquals(3, decimals);
+    // check the defaults, no limits
+    assertEquals(-1, integerDigits);
+    assertEquals(-1, fractionDigits);
 
-    nf.setPrecision(precision = 100);
-    assertEquals(precision, nf.getPrecision());
-    assertEquals(decimals, nf.getDecimals());
+    nf.setIntegerDigits(integerDigits = 100);
+    assertEquals(integerDigits, nf.getIntegerDigits());
+    assertEquals(fractionDigits, nf.getFractionDigits());
 
-    nf.setDecimals(decimals = 5);
-    assertEquals(precision, nf.getPrecision());
-    assertEquals(decimals, nf.getDecimals());
+    nf.setFractionDigits(fractionDigits = 5);
+    assertEquals(integerDigits, nf.getIntegerDigits());
+    assertEquals(fractionDigits, nf.getFractionDigits());
 
     // Check out percent's multiplier.
     SsPercentField pf = new SsPercentField();
@@ -95,28 +95,44 @@ public class NumberFieldTest {
 
     NumberField ssnf;
     NumberField.Params params;
+    // Integer digits are a limit, never a format setting that truncates.
+    NumberField.Params noTruncate = new NumberField.Params(MAX, MAX, MAX, null);
+
     ssnf = new SsIntegerField(11);
+    assertEquals(11, ssnf.getIntegerDigits());
+    assertEquals(-1, ssnf.getFractionDigits());
     params = ssnf.getFormatParams((nf) -> nf.getMaximumIntegerDigits());
-    assertEquals(new NumberField.Params(11, 11, 11, null), params);
+    assertEquals(noTruncate, params);
 
     ssnf = new SsNumericField(11, 5);
+    assertEquals(11, ssnf.getIntegerDigits());
+    assertEquals(5, ssnf.getFractionDigits());
     params = ssnf.getFormatParams((nf) -> nf.getMaximumIntegerDigits());
-    assertEquals(new NumberField.Params(11, 11, 11, null), params);
+    assertEquals(noTruncate, params);
+    // display at most 5, edit shows every digit
     params = ssnf.getFormatParams((nf) -> nf.getMaximumFractionDigits());
-    assertEquals(new NumberField.Params(5, 5, 5, null), params);
+    assertEquals(new NumberField.Params(5, 5, ALL, null), params);
+    params = ssnf.getFormatParams((nf) -> nf.getMinimumFractionDigits());
+    assertEquals(new NumberField.Params(0, 0, 0, null), params);
 
     ssnf = new SsCurrencyField(11, 5);
     params = ssnf.getFormatParams((nf) -> nf.getMaximumIntegerDigits());
-    assertEquals(new NumberField.Params(11, 11, 11, null), params);
+    assertEquals(noTruncate, params);
+    // display exactly 5, edit at least 5
     params = ssnf.getFormatParams((nf) -> nf.getMaximumFractionDigits());
+    assertEquals(new NumberField.Params(5, 5, ALL, null), params);
+    params = ssnf.getFormatParams((nf) -> nf.getMinimumFractionDigits());
     assertEquals(new NumberField.Params(5, 5, 5, null), params);
 
     ssnf = new SsPercentField(11, 5);
     params = ssnf.getFormatParams((nf) -> nf.getMaximumIntegerDigits());
-    assertEquals(new NumberField.Params(11, 11, 11, null), params);
+    assertEquals(noTruncate, params);
     params = ssnf.getFormatParams((nf) -> nf.getMaximumFractionDigits());
-    assertEquals(new NumberField.Params(5, 5, 5, null), params);
+    assertEquals(new NumberField.Params(5, 5, ALL, null), params);
   }
+
+  private static final int MAX = Integer.MAX_VALUE;
+  private static final int ALL = NumberField.ALL_FRACTION_DIGITS;
 
   /**
    * For each formatter.
@@ -129,14 +145,14 @@ public class NumberFieldTest {
     SsNumericField ssnf = new SsNumericField(15, 5);
     NumberField.Params params;
     params = ssnf.getFormatParams((nf) -> nf.getMaximumFractionDigits());
-    assertEquals(new NumberField.Params(5, 5, 5, null), params);
+    assertEquals(new NumberField.Params(5, 5, ALL, null), params);
     assertFalse(params.hasAccessError());
     assertFalse(NumberField.isAccessError(params.editP()));
     assertFalse(NumberField.isAccessError(params.nullP()));
 
     ssnf.setAllowNull(true);
     params = ssnf.getFormatParams((nf) -> nf.getMaximumFractionDigits());
-    assertEquals(new NumberField.Params(5, 5, 5, null), params);
+    assertEquals(new NumberField.Params(5, 5, ALL, null), params);
     assertFalse(params.hasAccessError());
     assertFalse(NumberField.isAccessError(params.editP()));
     assertFalse(NumberField.isAccessError(params.nullP()));
@@ -145,14 +161,14 @@ public class NumberFieldTest {
     ff.setNullFormatter(ff.getDefaultFormatter());
 
     params = ssnf.getFormatParams((nf) -> nf.getMaximumFractionDigits());
-    assertEquals(new NumberField.Params(5, 5, 5, NumberField.Error.NULL_FORMATTER), params);
+    assertEquals(new NumberField.Params(5, 5, ALL, NumberField.Error.NULL_FORMATTER), params);
     assertTrue(params.hasAccessError());
     assertTrue(NumberField.isAccessError(params.nullP()));
 
-    // Write to the factory's formats.
-    ssnf.setDecimals(7);
+    // Change the limit, the display formats follow.
+    ssnf.setFractionDigits(7);
     params = ssnf.getFormatParams((nf) -> nf.getMaximumFractionDigits());
-    assertEquals(new NumberField.Params(7, 7, 7, NumberField.Error.NULL_FORMATTER), params);
+    assertEquals(new NumberField.Params(7, 7, ALL, NumberField.Error.NULL_FORMATTER), params);
     assertTrue(params.hasAccessError());
     assertTrue(NumberField.isAccessError(params.nullP()));
 

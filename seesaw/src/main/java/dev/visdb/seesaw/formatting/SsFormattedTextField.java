@@ -251,7 +251,9 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
 
     // The formatter says it's valid, but there's more to check
     boolean someError = true; // set false after successfull database update
-    if (decorate()) {
+    // Like the text components: an error state left by an earlier failed
+    // update must not stop this update, which clears it.
+    if (decorateForUpdate()) {
       try {
         dbChange(() -> setColumnObject(currentValue));
         someError = false;
@@ -307,9 +309,8 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
     finishSsCommon();
   }
   private static final Function<SsComponent, String> baseError = (ssComp) -> {
-    return sf("Invalid for %s (%s: %s)",
+    return sf("Format mismatch for %s: %s",
               ssComp.getColumnName(),
-              ssComp.getClass().getSimpleName(),
               ((SsFormattedTextField)ssComp).getFormatPattern());
   };
 
@@ -616,6 +617,8 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
     return isEditValid();
   }
 
+  private static final int MAX_PATTERN_FRACTION_DIGITS = 9;
+
   /**
    * Extracts the active format or mask pattern string from the formatter.
    * Overridable by custom subclasses using exotic formatters.
@@ -648,6 +651,13 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
       
       // Extract from Number formatters
       if (format instanceof DecimalFormat decimalFormat) {
+        // A format that shows every fraction digit has hundreds of '#'.
+        if (decimalFormat.getMaximumFractionDigits() > MAX_PATTERN_FRACTION_DIGITS) {
+          DecimalFormat df = (DecimalFormat)decimalFormat.clone();
+          df.setMaximumFractionDigits(Math.max(MAX_PATTERN_FRACTION_DIGITS,
+                                               df.getMinimumFractionDigits()));
+          return df.toPattern() + "...";
+        }
         return decimalFormat.toPattern();
       }
     }

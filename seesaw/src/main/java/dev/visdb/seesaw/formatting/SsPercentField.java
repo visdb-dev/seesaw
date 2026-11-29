@@ -64,12 +64,24 @@ public class SsPercentField extends NumberField {
   }
 
   /**
-   * Creates a default object of SSPercentField.
-   * @param precision - number of digits needed for integer part of the number
-   * @param decimals  - number of digits needed for the fraction part of the number
+   * Creates an SsPercentField with integer and fraction digit limits
+   * for the percent shown.
+   * @param integerDigits most digits before the decimal point
+   * @param fractionDigits most digits after the decimal point
    */
-  public SsPercentField(int precision, int decimals) {
-    this(createFormatterFactory(SsFormat.CUSTOM, precision, decimals));
+  public SsPercentField(int integerDigits, int fractionDigits) {
+    this(createFormatterFactory(SsFormat.CUSTOM, integerDigits, fractionDigits));
+  }
+
+  /**
+   * Creates an SsPercentField with integer and fraction digit limits
+   * for the percent shown, and a locale.
+   * @param integerDigits most digits before the decimal point, null for no limit
+   * @param fractionDigits most digits after the decimal point, null for no limit
+   * @param locale locale, null for the default
+   */
+  public SsPercentField(Integer integerDigits, Integer fractionDigits, Locale locale) {
+    this(createFormatterFactory(SsFormat.CUSTOM, integerDigits, fractionDigits, locale));
   }
 
   /**
@@ -98,32 +110,44 @@ public class SsPercentField extends NumberField {
   }
 
   /**
-   * Create a FormatterFactory.
-   * @param ssFormat
-   * @param precision - number of digits needed for integer part of the number
-   * @param decimals - number of digits needed for fraction part of the number
+   * Create a FormatterFactory using the default locale.
+   * @param ssFormat format
+   * @param integerDigits most digits before the decimal point of the percent,
+   *                      null for no limit
+   * @param fractionDigits most digits after the decimal point of the percent,
+   *                       null for no limit
    * @return FormatterFactory.
    */
   public static DefaultFormatterFactory createFormatterFactory(
-      SsFormat ssFormat, Integer precision, Integer decimals
-      //, Locale editLocale, Locale displayLocale
-  ) {
-    Objects.requireNonNull(ssFormat);
+      SsFormat ssFormat, Integer integerDigits, Integer fractionDigits) {
+    return createFormatterFactory(ssFormat, integerDigits, fractionDigits, null);
+  }
 
-    NumberFormat displayFormat
-        = createNumberFormat(() -> NumberFormat.getPercentInstance(Locale.US));
-    NumberFormat editFormat = createNumberFormat(() -> NumberFormat.getInstance(Locale.US));
+  /**
+   * Create a FormatterFactory.
+   * @param ssFormat format
+   * @param integerDigits most digits before the decimal point of the percent,
+   *                      null for no limit
+   * @param fractionDigits most digits after the decimal point of the percent,
+   *                       null for no limit
+   * @param locale locale, null for the default
+   * @return FormatterFactory.
+   */
+  public static DefaultFormatterFactory createFormatterFactory(
+      SsFormat ssFormat, Integer integerDigits, Integer fractionDigits, Locale locale) {
+    Objects.requireNonNull(ssFormat);
+    Locale l = locale != null ? locale : Locale.getDefault(Locale.Category.FORMAT);
+
+    NumberFormat displayFormat = createNumberFormat(() -> NumberFormat.getPercentInstance(l));
+    NumberFormat editFormat = createNumberFormat(() -> NumberFormat.getInstance(l));
     // Make sure edit format has the multiplier default for percent.
     ((DecimalFormat) editFormat).setMultiplier(((DecimalFormat) displayFormat).getMultiplier());
 
-    initPrecision(precision, editFormat, displayFormat);
-    initDecimals(decimals, editFormat, displayFormat);
-
-    return new SsFormatterFactory.Builder<>()
+    return initDigits(new SsFormatterFactory.Builder<>()
         .ssFormat(ssFormat)
         .editFormatter(new SsNumberFormatter(editFormat))
         .displayFormatter(new SsNumberFormatter(displayFormat))
-        .build();
+        .build(), integerDigits, fractionDigits);
   }
 }
 // vi: sw=2 ts=8

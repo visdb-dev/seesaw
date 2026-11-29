@@ -10,10 +10,16 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.formatting;
 
+import java.lang.System.Logger;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
+import java.sql.JDBCType;
 import java.text.DecimalFormat;
 import java.text.Format;
 import java.text.NumberFormat;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -23,7 +29,14 @@ import javax.swing.SwingConstants;
 import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.NumberFormatter;
 
+import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.formatting.FormatterFactory.NullFormatter;
+import dev.visdb.seesaw.utils.JStuff;
+import dev.visdb.seesaw.utils.SsComponent;
+
+import static java.lang.System.Logger.Level.WARNING;
+
+import static dev.visdb.seesaw.utils.JStuff.sf;
 
 /**
  * Number field; this class has methods to assist in accessing a NumberFormat.
@@ -97,10 +110,22 @@ public abstract class NumberField extends Field {
    * Constructor.
    * @param factory formatter factory
    */
+  @SuppressWarnings("OverridableMethodCallInConstructor")
   public NumberField(AbstractFormatterFactory factory) {
     super(factory);
     setHorizontalAlignment(SwingConstants.RIGHT);
+    setValidationMsg(Validation.COMPONENT, componentError);
+    applyDigits();
   }
+
+  private static final Function<SsComponent, String> componentError = (ssComp) -> {
+    NumberField nf = (NumberField)ssComp;
+    if (nf.fitError != null)
+      return sf("Doesn't fit %s: %s", nf.getColumnName(), nf.fitError);
+    if (nf.getValue() == null)
+      return sf("Null not allowed for %s", nf.getColumnName());
+    return Validation.COMPONENT + " failed";
+  };
 
   /**
    * Sets the value of the field to an initial state consistent with
@@ -111,45 +136,311 @@ public abstract class NumberField extends Field {
     setValue(getAllowNull() ? null : 0);
   }
 
+  //////////////////////////////////////////////////////////////////////
+  //
+  // Integer and fraction digits.
+  //
+  // A limit set by the application is kept in the SsNumberFormatters,
+  // so it goes with the factory. A limit from the column's metadata,
+  // DECIMAL or NUMERIC precision and scale, is kept here.
+  // Limits are checked by componentValidate; they never truncate or round
+  // the value. The edit format shows the exact value. The display format
+  // shows the fraction digits limit, or all digits if there is no limit.
+  //
+
+  /** Column integer digits, precision - scale; null if not known. */
+  private Integer columnIntegerDigits;
+  /** Column fraction digits, scale; null if not known. */
+  private Integer columnFractionDigits;
+  /** Why componentValidate failed; null if it did not fail on a limit. */
+  private String fitError;
+  /** Last fit warning logged, with its value; log only when it changes. */
+  private String fitWarning;
+  private static final Logger logger = JStuff.getLogger();
+
+  /**
+   * Set the most digits allowed before the decimal point; a value with
+   * more is an error, it is not truncated. For SsPercentField the digits
+   * are those of the percent shown.
+   * @param integerDigits integer digits, null for no limit
+   */
+  public void setIntegerDigits(Integer integerDigits) {
+    forEachSsNumberFormatter((f) -> f.setIntegerDigits(integerDigits));
+    applyDigits();
+    decorate();
+  }
+
+  /**
+   * Set the most digits allowed after the decimal point; a value with
+   * more is an error, it is not rounded. For SsPercentField the digits
+   * are those of the percent shown. Display shows this many digits,
+   * at most; SsCurrencyField shows exactly this many.
+   * @param fractionDigits fraction digits, null for no limit
+   */
+  public void setFractionDigits(Integer fractionDigits) {
+    forEachSsNumberFormatter((f) -> f.setFractionDigits(fractionDigits));
+    applyDigits();
+    decorate();
+  }
+
+  /**
+   * The most digits allowed before the decimal point: the application's
+   * limit, else from the column's precision and scale.
+   * @return integer digits, -1 if there is no limit
+   */
+  public int getIntegerDigits() {
+    Integer i = getAppIntegerDigits();
+    if (i == null)
+      i = columnIntegerDigits;
+    return i != null ? i : -1;
+  }
+
+  /**
+   * The most digits allowed after the decimal point: the application's
+   * limit, else the column's scale.
+   * @return fraction digits, -1 if there is no limit
+   */
+  public int getFractionDigits() {
+    Integer f = getAppFractionDigits();
+    if (f == null)
+      f = columnFractionDigits;
+    return f != null ? f : -1;
+  }
+
+  private Integer getAppIntegerDigits() {
+    return getEditSsNumberFormatter() instanceof SsNumberFormatter f
+           ? f.getIntegerDigits() : null;
+  }
+
+  private Integer getAppFractionDigits() {
+    return getEditSsNumberFormatter() instanceof SsNumberFormatter f
+           ? f.getFractionDigits() : null;
+  }
+
+  private SsNumberFormatter getEditSsNumberFormatter() {
+    return getFormatterFactory() instanceof DefaultFormatterFactory ff
+               && ff.getEditFormatter() instanceof SsNumberFormatter f ? f : null;
+  }
+
+  private void forEachSsNumberFormatter(Consumer<SsNumberFormatter> op) {
+    if (getFormatterFactory() instanceof DefaultFormatterFactory ff) {
+      for (Function<DefaultFormatterFactory, AbstractFormatter> f : formatterFL.subList(0, 3)) {
+        if (f.apply(ff) instanceof SsNumberFormatter snf)
+          op.accept(snf);
+      }
+    }
+  }
+
+  /**
+   * Set the edit and display formats' fraction digits from the limits.
+   * The edit format uses
+   * {@link #applyEditFractionDigits(DecimalFormat, Integer)}; the display
+   * format uses {@link #applyDisplayFractionDigits(DecimalFormat, Integer)}.
+   * The column's scale is used for display only when the format's
+   * multiplier is 1.
+   */
+  protected void applyDigits() {
+    if (!(getFormatterFactory() instanceof DefaultFormatterFactory ff))
+      return;
+    if (ff.getEditFormatter() instanceof NumberFormatter enf
+        && enf.getFormat() instanceof DecimalFormat edf)
+      applyEditFractionDigits(edf, getAppFractionDigits() != null
+                                   ? getAppFractionDigits() : columnFractionDigits);
+    Integer fraction = getAppFractionDigits();
+    for (AbstractFormatter f : new AbstractFormatter[] {
+        ff.getDisplayFormatter(), ff.getDefaultFormatter() }) {
+      if (f instanceof NumberFormatter nf && nf.getFormat() instanceof DecimalFormat df
+          && df != getFormatParamOrNull(ff.getEditFormatter())) {
+        Integer fd = fraction != null ? fraction
+                     : df.getMultiplier() == 1 ? columnFractionDigits : null;
+        // Most databases round half up.
+        // TODO: match the database once DbSupport says how it rounds.
+        df.setRoundingMode(RoundingMode.HALF_UP);
+        applyDisplayFractionDigits(df, fd);
+      }
+    }
+  }
+
+  private static Format getFormatParamOrNull(AbstractFormatter f) {
+    return f instanceof NumberFormatter nf ? nf.getFormat() : null;
+  }
+
+  /**
+   * Maximum fraction digits for a format that shows every digit; the most
+   * a double can have. Not Integer.MAX_VALUE: DecimalFormat.toPattern()
+   * writes a '#' for each one.
+   */
+  public static final int ALL_FRACTION_DIGITS = 340;
+
+  /**
+   * The edit format shows every fraction digit.
+   * @param editFormat edit format
+   * @param fractionDigits fraction digits limit, null if no limit;
+   *        not used here
+   */
+  protected void applyEditFractionDigits(DecimalFormat editFormat,
+                                         Integer fractionDigits) {
+    editFormat.setMinimumFractionDigits(0);
+    editFormat.setMaximumFractionDigits(ALL_FRACTION_DIGITS);
+  }
+
+  /**
+   * Set the display format's fraction digits: at most {@code fractionDigits},
+   * or all digits if null.
+   * @param displayFormat display format
+   * @param fractionDigits fraction digits, null if no limit
+   */
+  protected void applyDisplayFractionDigits(DecimalFormat displayFormat,
+                                            Integer fractionDigits) {
+    displayFormat.setMinimumFractionDigits(0);
+    displayFormat.setMaximumFractionDigits(fractionDigits != null ? fractionDigits
+                                                                  : ALL_FRACTION_DIGITS);
+  }
+
+  /**
+   * Read the column's precision and scale for DECIMAL and NUMERIC columns.
+   */
+  @Override
+  public void metadataChange() {
+    super.metadataChange();
+    columnIntegerDigits = null;
+    columnFractionDigits = null;
+    if (getRowSet() != null && getColumnName() != null) {
+      JDBCType type = getColumnJDBCType();
+      if (type == JDBCType.DECIMAL || type == JDBCType.NUMERIC) {
+        Optional<Integer> precision = RowSetOps.getPrecision(getRowSet(), getColumnName());
+        Optional<Integer> scale = RowSetOps.getScale(getRowSet(), getColumnName());
+        if (precision.isPresent() && scale.isPresent()) {
+          columnIntegerDigits = Math.max(0, precision.get() - scale.get());
+          columnFractionDigits = scale.get();
+        }
+      }
+    }
+    applyDigits();
+  }
+
+  /**
+   * {@inheritDoc }
+   * Also check the value against the integer and fraction digit limits.
+   */
+  @Override
+  public boolean componentValidate() {
+    fitError = null;
+    if (!super.componentValidate())
+      return false;
+    fitError = checkFit(getValue());
+    return fitError == null;
+  }
+
+  /**
+   * The application's limits are errors. The column's limits come from
+   * metadata: too many integer digits is an error, the database would
+   * reject it; too many fraction digits is a warning and the value is sent
+   * as is, the database rounds or truncates it.
+   */
+  private String checkFit(Object value) {
+    BigDecimal bd = toBigDecimal(value);
+    if (bd == null) {
+      fitWarning = null;
+      return null;
+    }
+    // The application's limits are for the number shown.
+    Object m = getFormatParam((df) -> df.getMultiplier(), (ff) -> ff.getDisplayFormatter());
+    BigDecimal shown = m instanceof Integer mult && mult != 1
+                       ? bd.multiply(BigDecimal.valueOf(mult)) : bd;
+    String err = checkFit(shown, getAppIntegerDigits(), getAppFractionDigits());
+    if (err == null)
+      err = checkFit(bd, columnIntegerDigits, null);
+    String warning = err == null ? checkFit(bd, null, columnFractionDigits) : null;
+    String key = warning != null ? bd.toPlainString() + ": " + warning : null;
+    if (key != null && !key.equals(fitWarning))
+      logFitWarning(bd, warning);
+    fitWarning = key;
+    return err;
+  }
+
+  // TODO: report the fit warning through the validate API once it
+  //       supports warnings; until then it is only logged.
+  private void logFitWarning(BigDecimal value, String warning) {
+    logger.log(WARNING, () -> sf("""
+
+        ********************************************************************
+        *** NumberField fit WARNING, not shown to the user
+        ***   column '%s', value %s: %s
+        ***   the value is sent to the database as is; it may be rounded
+        ***   warnings are not yet supported by the validate API
+        ********************************************************************""",
+        getColumnName(), value.toPlainString(), warning));
+  }
+
+  private static String checkFit(BigDecimal bd, Integer integerDigits,
+                                 Integer fractionDigits) {
+    BigDecimal stripped = bd.stripTrailingZeros();
+    int fd = Math.max(0, stripped.scale());
+    int id = stripped.signum() == 0 ? 0 : Math.max(0, stripped.precision() - stripped.scale());
+    if (integerDigits != null && id > integerDigits)
+      return sf("%d digits before the decimal point, at most %d", id, integerDigits);
+    if (fractionDigits != null && fd > fractionDigits)
+      return sf("%d digits after the decimal point, at most %d", fd, fractionDigits);
+    return null;
+  }
+
+  private static BigDecimal toBigDecimal(Object value) {
+    return switch (value) {
+      case BigDecimal bd -> bd;
+      case BigInteger bi -> new BigDecimal(bi);
+      case Long l -> BigDecimal.valueOf(l);
+      case Integer i -> BigDecimal.valueOf(i);
+      case Short s -> BigDecimal.valueOf(s);
+      case Byte b -> BigDecimal.valueOf(b);
+      case Double d when Double.isFinite(d) -> new BigDecimal(d.toString());
+      case Float f when Float.isFinite(f) -> new BigDecimal(f.toString());
+      case null, default -> null;
+    };
+  }
+
   /**
    * Sets the number of digits needed for integer part of the number.
-   * <p>
-   * <b>NOTE:</b> This does not preserve a previously set locale.
-   *
    * @param precision - number of digits needed for integer part of the number
+   * @deprecated Use {@link #setIntegerDigits(Integer)}, which is a limit;
+   * it no longer truncates. Scheduled for removal in the next release.
    */
+  @Deprecated(forRemoval = true)
   public void setPrecision(int precision) {
-    setFormatParam((nf) -> nf.setMaximumIntegerDigits(precision));
+    setIntegerDigits(precision);
   }
 
   /**
    * Sets the number of digits needed for fraction part of the number.
-   * <p>
-   * <b>NOTE:</b> This does not preserve a previously set locale.
-   *
    * @param decimals - number of digits needed for fraction part of the number
+   * @deprecated Use {@link #setFractionDigits(Integer)}.
+   * Scheduled for removal in the next release.
    */
+  @Deprecated(forRemoval = true)
   public void setDecimals(int decimals) {
-    setFormatParam((nf) -> nf.setMaximumFractionDigits(decimals));
+    setFractionDigits(decimals);
   }
 
   /**
    * Returns the max number digits used for integer part of the number.
-   *
-   * @return the number digits used for integer part of the number, -1 if a problem
+   * @return integer digits, -1 if no limit
+   * @deprecated Use {@link #getIntegerDigits()}.
+   * Scheduled for removal in the next release.
    */
+  @Deprecated(forRemoval = true)
   public int getPrecision() {
-    return getNumberFormatParam((nf) -> nf.getMaximumIntegerDigits());
+    return getIntegerDigits();
   }
 
   /**
-   * Returns the number of digits used for fraction part of the number,
-   * from the editFormatter.
-   *
-   * @return the number of digits used for fraction part of the number, -1 if a problem
+   * Returns the number of digits used for fraction part of the number.
+   * @return fraction digits, -1 if no limit
+   * @deprecated Use {@link #getFractionDigits()}.
+   * Scheduled for removal in the next release.
    */
+  @Deprecated(forRemoval = true)
   public int getDecimals() {
-    return getNumberFormatParam((nf) -> nf.getMaximumFractionDigits());
+    return getFractionDigits();
   }
 
   /**
@@ -164,26 +455,47 @@ public abstract class NumberField extends Field {
   }
 
   /**
-   * During initialization set the precision for the specified formats,
-   * do nothing if precision is null.
-   * @param precision precision
-   * @param formats initialize these formats
+   * Set the application's integer and fraction digit limits in the
+   * factory's SsNumberFormatters; used when creating a factory.
+   * @param factory the factory
+   * @param integerDigits integer digits, null for no limit
+   * @param fractionDigits fraction digits, null for no limit
+   * @return the factory
    */
-  protected static void initPrecision(Integer precision, NumberFormat... formats) {
-    if (precision == null)
-      return;
-    for (NumberFormat format : formats) {
-      format.setMaximumIntegerDigits(precision);
-      format.setMinimumIntegerDigits(1);
+  protected static DefaultFormatterFactory initDigits(DefaultFormatterFactory factory,
+                                                      Integer integerDigits,
+                                                      Integer fractionDigits) {
+    for (Function<DefaultFormatterFactory, AbstractFormatter> f : formatterFL.subList(0, 3)) {
+      if (f.apply(factory) instanceof SsNumberFormatter snf) {
+        snf.setIntegerDigits(integerDigits);
+        snf.setFractionDigits(fractionDigits);
+      }
     }
+    return factory;
   }
 
   /**
    * During initialization set the precision for the specified formats,
    * do nothing if precision is null.
-   * @param decimals decimals
+   * @param precision precision
    * @param formats initialize these formats
+   * @deprecated Does nothing; integer digits are a limit that is checked,
+   * see {@link #setIntegerDigits(Integer)}.
+   * Scheduled for removal in the next release.
    */
+  @Deprecated(forRemoval = true)
+  protected static void initPrecision(Integer precision, NumberFormat... formats) {
+  }
+
+  /**
+   * During initialization set exactly this many fraction digits for the
+   * specified formats, do nothing if decimals is null.
+   * @param decimals fraction digits
+   * @param formats initialize these formats
+   * @deprecated See {@link #setFractionDigits(Integer)}.
+   * Scheduled for removal in the next release.
+   */
+  @Deprecated(forRemoval = true)
   protected static void initDecimals(Integer decimals, NumberFormat... formats) {
     if (decimals == null)
       return;
@@ -192,7 +504,6 @@ public abstract class NumberField extends Field {
       format.setMinimumFractionDigits(decimals);
     }
   }
-
   /**
    * Retrieve a value from this' FormatterFactory's DisplayFormatter's Format.
    * @param param function that access the param value

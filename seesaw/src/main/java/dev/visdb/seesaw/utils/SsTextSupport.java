@@ -95,14 +95,9 @@ public class SsTextSupport {
       // as accessed through RowsModel.hasError(comp), that state may
       // still be there, since it's updated by RowSet event,
       // which comes from setColumnText.
-      try {
-        ssCommon.skipValidateHasError = true;
-        if (!ssCommon.decorate()) {
-          postColumnChangeStartError(ssCommon.getSsComponent(), text);
-          return;
-        }
-      } finally {
-        ssCommon.skipValidateHasError = false;
+      if (!ssCommon.decorateForUpdate()) {
+        postColumnChangeStartError(ssCommon.getSsComponent(), text);
+        return;
       }
       ssCommon.setColumnText(text);
     }
@@ -292,14 +287,9 @@ public class SsTextSupport {
       // as accessed through RowsModel.hasError(comp), that state may
       // still be there, since it's updated by RowSet event,
       // which comes from setColumnText.
-      try {
-        ssCommon.skipValidateHasError = true;
-        if (!ssCommon.decorate()) {
-          postColumnChangeStartError(ssCommon.getSsComponent(), text);
-          return;
-        }
-      } finally {
-        ssCommon.skipValidateHasError = false;
+      if (!ssCommon.decorateForUpdate()) {
+        postColumnChangeStartError(ssCommon.getSsComponent(), text);
+        return;
       }
       boolean ok = true;
       //boolean inErrorState = ssCommon.getRowsModel().hasError(ssCommon.getSsComponent());

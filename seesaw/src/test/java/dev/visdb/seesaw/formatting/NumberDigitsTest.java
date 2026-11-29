@@ -1,0 +1,266 @@
+/*
+ * Portions created by Ernie Rael are
+ * Copyright (C) 2026 Ernie Rael.  All Rights Reserved.
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Contributor(s): Ernie Rael <errael@raelity.com>
+ */
+
+package dev.visdb.seesaw.formatting;
+
+import java.awt.EventQueue;
+import java.math.BigDecimal;
+import java.util.Locale;
+
+import javax.sql.RowSet;
+import javax.swing.text.DefaultFormatterFactory;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import dev.visdb.seesaw.datasources.products.DbSupportFactory;
+import dev.visdb.seesaw.mock.H2;
+import dev.visdb.seesaw.mock.Util;
+import dev.visdb.seesaw.navigate.RowsModel;
+import dev.visdb.seesaw.utils.SsComponent.Validation;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Integer and fraction digit limits of the number fields: a value is
+ * never truncated or rounded by them. A value that does not fit the
+ * application's limits, or has too many integer digits for the column,
+ * is an error; too many fraction digits for the column is only a warning.
+ */
+public class NumberDigitsTest {
+  @BeforeAll
+  static void setUpClass() throws Exception {
+    Util.seesawInit();
+    DbSupportFactory.setDbSupportGlobalOption(H2.getCon());
+  }
+
+  private interface Body {
+    void run() throws Exception;
+  }
+
+  private static void onEdt(Body body) throws Exception {
+    Exception[] ex = new Exception[1];
+    EventQueue.invokeAndWait(() -> {
+      try {
+        body.run();
+      } catch (Exception ex01) {
+        ex[0] = ex01;
+      }
+    });
+    if (ex[0] != null)
+      throw ex[0];
+  }
+
+  private static String editText(NumberField f, Object value) throws Exception {
+    return ((DefaultFormatterFactory)f.getFormatterFactory())
+        .getEditFormatter().valueToString(value);
+  }
+
+  private static String displayText(NumberField f, Object value) throws Exception {
+    return ((DefaultFormatterFactory)f.getFormatterFactory())
+        .getDisplayFormatter().valueToString(value);
+  }
+
+  @Test
+  void testIntegerDigitsDoNotTruncate() throws Exception {
+    onEdt(() -> {
+      SsNumericField f = new SsNumericField(3, 2, Locale.US);
+      BigDecimal v = new BigDecimal("12345.678");
+      f.setValue(v);
+      // Before, both showed 345.68 and an edit wrote that.
+      assertEquals("12,345.678", editText(f, v));
+      assertEquals("12,345.68", displayText(f, v));
+      assertFalse(f.componentValidate());
+      assertTrue(f.validationMsg(Validation.COMPONENT)
+          .contains("5 digits before the decimal point, at most 3"));
+      f.setValue(new BigDecimal("123.4"));
+      assertTrue(f.componentValidate());
+    });
+  }
+
+  @Test
+  void testFractionDigits() throws Exception {
+    onEdt(() -> {
+      SsNumericField f = new SsNumericField(5, 2, Locale.US);
+      f.setValue(new BigDecimal("3.14159"));
+      assertFalse(f.componentValidate());
+      assertTrue(f.validationMsg(Validation.COMPONENT)
+          .contains("5 digits after the decimal point, at most 2"));
+      // Trailing zeros are not digits.
+      f.setValue(new BigDecimal("3.100"));
+      assertTrue(f.componentValidate());
+      // Numeric display is at most, not exactly.
+      assertEquals("3.1", displayText(f, new BigDecimal("3.1")));
+    });
+  }
+
+  @Test
+  void testNoLimitsShowFullValue() throws Exception {
+    onEdt(() -> {
+      SsNumericField f = new SsNumericField(null, null, Locale.US);
+      BigDecimal v = new BigDecimal("3.14159265");
+      f.setValue(v);
+      assertTrue(f.componentValidate());
+      assertEquals("3.14159265", displayText(f, v));
+      assertEquals("3.14159265", editText(f, v));
+    });
+  }
+
+  /** The pattern is shown in validation messages; it must stay short. */
+  @Test
+  void testFormatPatternWithNoLimit() throws Exception {
+    onEdt(() -> {
+      SsNumericField f = new SsNumericField(null, null, Locale.US);
+      String pattern = f.getFormatPattern();
+      assertTrue(pattern.length() < 30, pattern);
+      assertTrue(f.validationMsg(Validation.BASE).length() < 100);
+    });
+  }
+
+  @Test
+  void testCurrencyExact() throws Exception {
+    onEdt(() -> {
+      SsCurrencyField f = new SsCurrencyField(10, 2, Locale.US, Locale.US);
+      assertEquals("$3.10", displayText(f, new BigDecimal("3.1")));
+      assertEquals("3.10", editText(f, new BigDecimal("3.1")));
+      f.setValue(new BigDecimal("1.005"));
+      assertFalse(f.componentValidate());
+      // No limit: the currency's default for display.
+      SsCurrencyField d = new SsCurrencyField(
+          SsCurrencyField.createFormatterFactory(SsFormat.CUSTOM, null, null,
+                                                 Locale.US, Locale.US));
+      assertEquals("$3.10", displayText(d, new BigDecimal("3.1")));
+      assertEquals("1.005", editText(d, new BigDecimal("1.005")));
+      assertEquals("12.30", editText(d, new BigDecimal("12.3")));
+    });
+  }
+
+  @Test
+  void testPercentLimitsAreForPercentShown() throws Exception {
+    onEdt(() -> {
+      SsPercentField f = new SsPercentField(3, 1, Locale.US);
+      f.setValue(new BigDecimal("0.125"));
+      assertTrue(f.componentValidate());
+      assertEquals("12.5%", displayText(f, new BigDecimal("0.125")));
+      f.setValue(new BigDecimal("0.12345"));
+      assertFalse(f.componentValidate());
+      f.setValue(new BigDecimal("12.5"));
+      assertFalse(f.componentValidate()); // 1250%
+    });
+  }
+
+  @Test
+  void testLocale() throws Exception {
+    onEdt(() -> {
+      SsNumericField f = new SsNumericField(null, null, Locale.GERMANY);
+      DefaultFormatterFactory ff = (DefaultFormatterFactory)f.getFormatterFactory();
+      assertEquals(new BigDecimal("1234.5"), ff.getEditFormatter().stringToValue("1.234,5"));
+      SsIntegerField i = new SsIntegerField(null, Locale.GERMANY);
+      assertEquals("1.234", displayText(i, 1234));
+    });
+  }
+
+  @Test
+  void testSetters() throws Exception {
+    onEdt(() -> {
+      SsNumericField f = new SsNumericField(null, null, Locale.US);
+      f.setValue(new BigDecimal("123.456"));
+      assertTrue(f.componentValidate());
+      f.setIntegerDigits(2);
+      assertEquals(2, f.getIntegerDigits());
+      assertFalse(f.componentValidate());
+      f.setIntegerDigits(null);
+      f.setFractionDigits(2);
+      assertEquals(2, f.getFractionDigits());
+      assertFalse(f.componentValidate());
+      assertEquals("123.46", displayText(f, new BigDecimal("123.456")));
+    });
+  }
+
+  private static RowSet rowSet() throws Exception {
+    RowSet rs = H2.getRowSetCleanDB("""
+        CREATE TABLE tbl
+        (
+            tbl_pk INTEGER PRIMARY KEY,
+            c_num NUMERIC(5, 2),
+            c_dbl DOUBLE PRECISION
+        );
+        INSERT INTO tbl VALUES (1, 123.45, 1.5);
+        """);
+    rs.setCommand("SELECT * FROM tbl ORDER BY tbl_pk");
+    return rs;
+  }
+
+  @Test
+  void testColumnPrecisionAndScale() throws Exception {
+    SsNumericField[] f = new SsNumericField[2];
+    onEdt(() -> {
+      f[0] = new SsNumericField(null, null, Locale.US);
+      f[1] = new SsNumericField(null, null, Locale.US);
+      RowsModel rowsModel = RowsModel.create(rowSet());
+      rowsModel.bind(f[0], "c_num");
+      rowsModel.bind(f[1], "c_dbl");
+    });
+    onEdt(() -> {
+      SsNumericField num = f[0];
+      assertEquals(3, num.getIntegerDigits());
+      assertEquals(2, num.getFractionDigits());
+      // display uses the column's scale, at most
+      assertEquals("1.5", displayText(num, new BigDecimal("1.5")));
+      num.setValue(new BigDecimal("1234.5"));
+      assertFalse(num.componentValidate());
+      // too many fraction digits for the column: a warning, not an error
+      num.setValue(new BigDecimal("1.234"));
+      assertTrue(num.componentValidate());
+      // display rounds half up, as most databases do
+      assertEquals("1.23", displayText(num, new BigDecimal("1.225")));
+      num.setValue(new BigDecimal("999.99"));
+      assertTrue(num.componentValidate());
+      // the application's limit wins
+      num.setIntegerDigits(4);
+      assertEquals(4, num.getIntegerDigits());
+      // the application's fraction limit is an error
+      num.setFractionDigits(2);
+      num.setValue(new BigDecimal("1.234"));
+      assertFalse(num.componentValidate());
+
+      // DOUBLE has no limits from the column
+      assertEquals(-1, f[1].getIntegerDigits());
+      assertEquals(-1, f[1].getFractionDigits());
+    });
+  }
+
+  /**
+   * A value that does not fit is not written and puts the component in
+   * the error state; a value that fits is written and clears it.
+   */
+  @Test
+  void testErrorStateClearsWhenValueFits() throws Exception {
+    SsNumericField[] f = new SsNumericField[1];
+    RowsModel[] rm = new RowsModel[1];
+    onEdt(() -> {
+      f[0] = new SsNumericField(null, null, Locale.US);
+      rm[0] = RowsModel.create(rowSet());
+      rm[0].bind(f[0], "c_num");
+    });
+    onEdt(() -> f[0].setValue(new BigDecimal("1234.5")));
+    onEdt(() -> {
+      assertTrue(rm[0].hasError(f[0]));
+      assertTrue(f[0].validationMsg(Validation.COMPONENT).contains("4 digits before"));
+    });
+    onEdt(() -> f[0].setValue(new BigDecimal("1.23")));
+    onEdt(() -> {
+      assertFalse(rm[0].hasError(f[0]));
+      assertTrue(f[0].allValidate().all());
+    });
+  }
+}
+// vi: sw=2 ts=8

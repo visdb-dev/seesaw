@@ -295,6 +295,43 @@ public class RowSetOps {
   }
 
   /**
+   * The column's precision from the metadata, see
+   * {@link ResultSetMetaData#getPrecision(int)}: for a DECIMAL or NUMERIC
+   * column, the total number of digits. Empty if unknown or 0.
+   * @param resultSet RowSet on which to operate
+   * @param columnName column name
+   * @return precision, empty if unknown
+   */
+  public static Optional<Integer> getPrecision(ResultSet resultSet, String columnName) {
+    try {
+      int precision = resultSet.getMetaData()
+          .getPrecision(getColumnIndex(resultSet, columnName));
+      return precision > 0 ? Optional.of(precision) : Optional.empty();
+    } catch (SQLException ex) {
+      logger.log(ERROR, () -> sf("SQL Exception for column %s.", columnName), ex);
+      return Optional.empty();
+    }
+  }
+
+  /**
+   * The column's scale from the metadata, see
+   * {@link ResultSetMetaData#getScale(int)}: the number of digits after the
+   * decimal point. Empty if unknown.
+   * @param resultSet RowSet on which to operate
+   * @param columnName column name
+   * @return scale, empty if unknown
+   */
+  public static Optional<Integer> getScale(ResultSet resultSet, String columnName) {
+    try {
+      int scale = resultSet.getMetaData().getScale(getColumnIndex(resultSet, columnName));
+      return scale >= 0 ? Optional.of(scale) : Optional.empty();
+    } catch (SQLException ex) {
+      logger.log(ERROR, () -> sf("SQL Exception for column %s.", columnName), ex);
+      return Optional.empty();
+    }
+  }
+
+  /**
    * Determine if the specified column is nullable. If the nullability
    * of the column is unknown, then an empty Optional is returned.
    * @param resultSet RowSet on which to operate

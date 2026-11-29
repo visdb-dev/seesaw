@@ -57,26 +57,38 @@ import static dev.visdb.seesaw.formatting.SsFormat.CUSTOM;
 @SuppressWarnings("serial")
 public class SsNumericField extends NumberField {
   /**
-   * Creates a new instance of SSNumericField
+   * Creates a new instance of SsNumericField, no digit limits
+   * other than the column's.
    */
   public SsNumericField() {
-    this(createFormatterFactory(CUSTOM, null, null));
+    this(createFormatterFactory(CUSTOM, null, null, null));
   }
 
   /**
-   * Creates an instance of SSNumericField with the specified number of integer and
-   * fraction digits
+   * Creates an instance of SsNumericField with the specified integer and
+   * fraction digit limits.
    *
-   * @param precision - number of digits needed for integer part of the number
-   * @param decimals  - number of digits needed for the fraction part of the
-   *                   number
+   * @param integerDigits most digits before the decimal point
+   * @param fractionDigits most digits after the decimal point
    */
-  public SsNumericField(int precision, int decimals) {
-    this(createFormatterFactory(CUSTOM, precision, decimals));
+  public SsNumericField(int integerDigits, int fractionDigits) {
+    this(createFormatterFactory(CUSTOM, integerDigits, fractionDigits, null));
   }
 
   /**
-   * Creates an SSCurrencyField with the specified formatter factory
+   * Creates an instance of SsNumericField with the specified integer and
+   * fraction digit limits and locale.
+   *
+   * @param integerDigits most digits before the decimal point, null for no limit
+   * @param fractionDigits most digits after the decimal point, null for no limit
+   * @param locale locale, null for the default
+   */
+  public SsNumericField(Integer integerDigits, Integer fractionDigits, Locale locale) {
+    this(createFormatterFactory(CUSTOM, integerDigits, fractionDigits, locale));
+  }
+
+  /**
+   * Creates an SsNumericField with the specified formatter factory
    *
    * @param factory - formatter factory to be used
    */
@@ -85,28 +97,43 @@ public class SsNumericField extends NumberField {
   }
 
   /**
-   * Create a FormatterFactory.
-   * @param ssFormat
-   * @param precision - number of digits needed for integer part of the number
-   * @param decimals - number of digits needed for fraction part of the number
+   * Create a FormatterFactory using the default locale.
+   * @param ssFormat format
+   * @param integerDigits most digits before the decimal point, null for no limit
+   * @param fractionDigits most digits after the decimal point, null for no limit
    * @return FormatterFactory.
    */
-  public static DefaultFormatterFactory createFormatterFactory(SsFormat ssFormat, Integer precision,
-                                                               Integer decimals) {
+  public static DefaultFormatterFactory createFormatterFactory(SsFormat ssFormat,
+                                                               Integer integerDigits,
+                                                               Integer fractionDigits) {
+    return createFormatterFactory(ssFormat, integerDigits, fractionDigits, null);
+  }
+
+  /**
+   * Create a FormatterFactory.
+   * @param ssFormat format
+   * @param integerDigits most digits before the decimal point, null for no limit
+   * @param fractionDigits most digits after the decimal point, null for no limit
+   * @param locale locale, null for the default
+   * @return FormatterFactory.
+   */
+  public static DefaultFormatterFactory createFormatterFactory(SsFormat ssFormat,
+                                                               Integer integerDigits,
+                                                               Integer fractionDigits,
+                                                               Locale locale) {
     Objects.requireNonNull(ssFormat);
+    Locale l = locale != null ? locale : Locale.getDefault(Locale.Category.FORMAT);
 
-    NumberFormat numericFormat = createNumberFormat(() -> NumberFormat.getInstance(Locale.US));
+    // Same kind of format for edit and display; separate instances
+    // since the display may show fewer fraction digits.
+    NumberFormat displayFormat = createNumberFormat(() -> NumberFormat.getInstance(l));
+    NumberFormat editFormat = createNumberFormat(() -> NumberFormat.getInstance(l));
 
-    initPrecision(precision, numericFormat);
-    initDecimals(decimals, numericFormat);
-
-    // Use the same format for edit and display.
-
-    return new SsFormatterFactory.Builder<>()
+    return initDigits(new SsFormatterFactory.Builder<>()
         .ssFormat(ssFormat)
-        .displayFormatter(new SsNumberFormatter(numericFormat))
-        .editFormatter(new SsNumberFormatter(numericFormat))
-        .build();
+        .displayFormatter(new SsNumberFormatter(displayFormat))
+        .editFormatter(new SsNumberFormatter(editFormat))
+        .build(), integerDigits, fractionDigits);
   }
 }
 // vi: sw=2 ts=8

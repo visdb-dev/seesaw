@@ -42,7 +42,9 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.formatting;
 
+import java.text.DecimalFormat;
 import java.text.NumberFormat;
+import java.util.Locale;
 import java.util.Objects;
 
 import javax.swing.text.DefaultFormatterFactory;
@@ -55,23 +57,35 @@ import static dev.visdb.seesaw.formatting.SsFormat.CUSTOM;
 @SuppressWarnings("serial")
 public class SsIntegerField extends NumberField {
   /**
-   * Creates a new instance of SSIntegerField
+   * Creates a new instance of SsIntegerField, no digit limit
+   * other than the column's.
    */
   public SsIntegerField() {
-    this(createFormatterFactory(CUSTOM, null));
+    this(createFormatterFactory(CUSTOM, null, null));
   }
 
   /**
-   * Creates an object of SSIntegerField with the specified number of digits.
+   * Creates an instance of SsIntegerField with the specified digit limit.
    *
-   * @param precision - number of digits needed
+   * @param integerDigits most digits
    */
-  public SsIntegerField(int precision) {
-    this(createFormatterFactory(CUSTOM, precision));
+  public SsIntegerField(int integerDigits) {
+    this(createFormatterFactory(CUSTOM, integerDigits, null));
   }
 
   /**
-   * Creates an object of SSIntegerField with the specified formatter factory
+   * Creates an instance of SsIntegerField with the specified digit limit
+   * and locale.
+   *
+   * @param integerDigits most digits, null for no limit
+   * @param locale locale, null for the default
+   */
+  public SsIntegerField(Integer integerDigits, Locale locale) {
+    this(createFormatterFactory(CUSTOM, integerDigits, locale));
+  }
+
+  /**
+   * Creates an SsIntegerField with the specified formatter factory
    *
    * @param factory - formatter factory to be used
    */
@@ -79,33 +93,50 @@ public class SsIntegerField extends NumberField {
     super(factory);
   }
 
-  /**
-   * This class should throw a run-time exception if this method is used;
-   * but it is silently ignored.
-   * {@inheritDoc }
-   */
+  /** An integer has no fraction digits; this does nothing. */
   @Override
-  public void setDecimals(int decimals) {}
+  public void setFractionDigits(Integer fractionDigits) {}
+
+  /** The integer format is not changed. */
+  @Override
+  protected void applyEditFractionDigits(DecimalFormat editFormat,
+                                         Integer fractionDigits) {}
+
+  /** The integer format is not changed. */
+  @Override
+  protected void applyDisplayFractionDigits(DecimalFormat displayFormat,
+                                            Integer fractionDigits) {}
 
   /**
-   * Create a FormatterFactory.
-   * @param ssFormat
-   * @param precision
+   * Create a FormatterFactory using the default locale.
+   * @param ssFormat format
+   * @param integerDigits most digits, null for no limit
    * @return FormatterFactory.
    */
   public static DefaultFormatterFactory createFormatterFactory(SsFormat ssFormat,
-                                                               Integer precision) {
+                                                               Integer integerDigits) {
+    return createFormatterFactory(ssFormat, integerDigits, null);
+  }
+
+  /**
+   * Create a FormatterFactory.
+   * @param ssFormat format
+   * @param integerDigits most digits, null for no limit
+   * @param locale locale, null for the default
+   * @return FormatterFactory.
+   */
+  public static DefaultFormatterFactory createFormatterFactory(SsFormat ssFormat,
+                                                               Integer integerDigits,
+                                                               Locale locale) {
     Objects.requireNonNull(ssFormat);
-
-    NumberFormat integerFormat = createNumberFormat(() -> NumberFormat.getIntegerInstance());
-
-    initPrecision(precision, integerFormat);
-
-    return new SsFormatterFactory.Builder<>()
+    Locale l = locale != null ? locale : Locale.getDefault(Locale.Category.FORMAT);
+    NumberFormat displayFormat = createNumberFormat(() -> NumberFormat.getIntegerInstance(l));
+    NumberFormat editFormat = createNumberFormat(() -> NumberFormat.getIntegerInstance(l));
+    return initDigits(new SsFormatterFactory.Builder<>()
         .ssFormat(ssFormat)
-        .displayFormatter(new SsNumberFormatter(integerFormat))
-        .editFormatter(new SsNumberFormatter(integerFormat))
-        .build();
+        .displayFormatter(new SsNumberFormatter(displayFormat))
+        .editFormatter(new SsNumberFormatter(editFormat))
+        .build(), integerDigits, null);
   }
 }
 // vi: sw=2 ts=8

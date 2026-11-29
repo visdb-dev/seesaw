@@ -1086,6 +1086,19 @@ in the SsComponent's constructor, but before bind.
   }
 
   /**
+   * Run the decorator before updating the bound column with the
+   * component's new value. The validation does not include an error state
+   * left by an earlier failed update of this component, see
+   * {@link dev.visdb.seesaw.navigate.RowsModel#hasError(SsComponent)};
+   * that state is cleared by a successful update. Otherwise, once in
+   * the error state, a component could never update its column.
+   * @return true if component data valid
+   */
+  default boolean decorateForUpdate() {
+    return getSsCommon().decorateForUpdate();
+  }
+
+  /**
    * Create and return this components {@link TextDecorator};
    * setup during construction.
    * If this method is not overriden, a textDecorator that does nothing.

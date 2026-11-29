@@ -42,11 +42,13 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.formatting;
 
+import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.Objects;
 
 import javax.swing.text.DefaultFormatterFactory;
+import javax.swing.text.NumberFormatter;
 
 import static dev.visdb.seesaw.formatting.SsFormat.CUSTOM;
 
@@ -66,25 +68,25 @@ public class SsCurrencyField extends NumberField {
    * Creates an instance of SSCurrenyField with the specified number of integer and
    * fraction digits
    *
-   * @param precision - number of digits needed for integer part of the number
-   * @param decimals  - number of digits needed for the fraction part of the number
+   * @param integerDigits - most digits before the decimal point
+   * @param fractionDigits - digits after the decimal point
    */
-  public SsCurrencyField(int precision, int decimals) {
-    this(createFormatterFactory(CUSTOM, precision, decimals, null, null));
+  public SsCurrencyField(int integerDigits, int fractionDigits) {
+    this(createFormatterFactory(CUSTOM, integerDigits, fractionDigits, null, null));
   }
 
   /**
    * Creates an instance of SSCurrenyField with the specified number of integer and
    * fraction digits using the given locale
    *
-   * @param precision     - number of digits needed for integer part of the number
-   * @param decimals      - number of digits needed for the fraction part of the number
+   * @param integerDigits  - most digits before the decimal point
+   * @param fractionDigits - digits after the decimal point
    * @param editLocale  - locale to be used while in editing mode;
    *                      if null, displayLocale
    * @param displayLocale - locate to be used for displaying the number
    */
-  public SsCurrencyField(int precision, int decimals, Locale editLocale, Locale displayLocale) {
-    this(createFormatterFactory(CUSTOM, precision, decimals, editLocale, displayLocale));
+  public SsCurrencyField(int integerDigits, int fractionDigits, Locale editLocale, Locale displayLocale) {
+    this(createFormatterFactory(CUSTOM, integerDigits, fractionDigits, editLocale, displayLocale));
   }
 
   /**
@@ -99,14 +101,14 @@ public class SsCurrencyField extends NumberField {
   /**
    * Create a FormatterFactory.
    * @param ssFormat
-   * @param precision - number of digits needed for integer part of the number
-   * @param decimals - number of digits needed for fraction part of the number
+   * @param integerDigits - most digits before the decimal point, null for no limit
+   * @param fractionDigits - digits after the decimal point, null for the currency default
    * @param editLocale - locale while editing; if null, displayLocale
    * @param displayLocale - locale while not editing
    * @return FormatterFactory.
    */
-  public static DefaultFormatterFactory createFormatterFactory(SsFormat ssFormat, Integer precision,
-                                                               Integer decimals, Locale editLocale,
+  public static DefaultFormatterFactory createFormatterFactory(SsFormat ssFormat, Integer integerDigits,
+                                                               Integer fractionDigits, Locale editLocale,
                                                                Locale displayLocale) {
     Objects.requireNonNull(ssFormat);
 
@@ -121,16 +123,52 @@ public class SsCurrencyField extends NumberField {
         () -> NumberFormat.getInstance(editLocale != null ? editLocale
                                        : displayLocale != null ? displayLocale : defaultLocale));
 
-    initPrecision(precision, editFormat, displayFormat);
-    initDecimals(decimals, editFormat, displayFormat);
-
-    // Note that the editFormatter does not specify precision/decimals.
-
-    return new SsFormatterFactory.Builder<>()
+    return initDigits(new SsFormatterFactory.Builder<>()
         .ssFormat(ssFormat)
         .editFormatter(new SsNumberFormatter(editFormat))
         .displayFormatter(new SsNumberFormatter(displayFormat))
-        .build();
+        .build(), integerDigits, fractionDigits);
+  }
+
+  /**
+   * Display exactly {@code fractionDigits}; if null, the currency's
+   * default, for example 2 for dollars.
+   * @param displayFormat display format
+   * @param fractionDigits fraction digits, null for the currency default
+   */
+  @Override
+  protected void applyDisplayFractionDigits(DecimalFormat displayFormat,
+                                            Integer fractionDigits) {
+    int fd = currencyFractionDigits(displayFormat, fractionDigits);
+    displayFormat.setMinimumFractionDigits(fd);
+    displayFormat.setMaximumFractionDigits(fd);
+  }
+
+  /**
+   * Edit shows at least the digits the display shows, so 12.30 edits as
+   * 12.30, and every further digit, so 1.005 edits as 1.005.
+   * @param editFormat edit format
+   * @param fractionDigits fraction digits, null for the currency default
+   */
+  @Override
+  protected void applyEditFractionDigits(DecimalFormat editFormat,
+                                         Integer fractionDigits) {
+    DecimalFormat currencyFormat = editFormat;
+    if (getFormatterFactory() instanceof DefaultFormatterFactory ff
+        && ff.getDisplayFormatter() instanceof NumberFormatter nf
+        && nf.getFormat() instanceof DecimalFormat df)
+      currencyFormat = df;
+    editFormat.setMinimumFractionDigits(
+        currencyFractionDigits(currencyFormat, fractionDigits));
+    editFormat.setMaximumFractionDigits(ALL_FRACTION_DIGITS);
+  }
+
+  private static int currencyFractionDigits(DecimalFormat format,
+                                            Integer fractionDigits) {
+    int fd = fractionDigits != null ? fractionDigits
+             : format.getCurrency() != null
+               ? format.getCurrency().getDefaultFractionDigits() : -1;
+    return fd < 0 ? 2 : fd;
   }
 }
 // vi: sw=2 ts=8

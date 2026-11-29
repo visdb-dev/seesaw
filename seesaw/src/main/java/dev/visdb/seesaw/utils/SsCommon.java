@@ -1381,6 +1381,20 @@ final class SsCommon {
   }
 
   /**
+   * Run the decorator, ignoring an error state from an earlier failed
+   * update of this component's column; see {@link SsComponent#decorateForUpdate()}.
+   * @return true if component data valid
+   */
+  boolean decorateForUpdate() {
+    try {
+      skipValidateHasError = true;
+      return decorate();
+    } finally {
+      skipValidateHasError = false;
+    }
+  }
+
+  /**
    * Find the default decorator for this component type and set it.
    */
   private void initDecorators() {
