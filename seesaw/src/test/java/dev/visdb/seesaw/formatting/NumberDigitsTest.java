@@ -86,7 +86,7 @@ public class NumberDigitsTest {
       assertEquals("12,345.68", displayText(f, v));
       ValidationCheck check = f.componentValidate();
       assertEquals(ERROR, check.severity());
-      assertTrue(check.msg().contains("5 digits before the decimal point, at most 3"),
+      assertTrue(check.msg().contains("5 integer digits, max 3"),
                  check.msg());
       f.setValue(new BigDecimal("123.4"));
       assertEquals(OK, f.componentValidate().severity());
@@ -100,7 +100,7 @@ public class NumberDigitsTest {
       f.setValue(new BigDecimal("3.14159"));
       ValidationCheck check = f.componentValidate();
       assertEquals(ERROR, check.severity());
-      assertTrue(check.msg().contains("5 digits after the decimal point, at most 2"),
+      assertTrue(check.msg().contains("5 decimals, max 2"),
                  check.msg());
       // Trailing zeros are not digits.
       f.setValue(new BigDecimal("3.100"));
@@ -232,8 +232,7 @@ public class NumberDigitsTest {
       num.setValue(new BigDecimal("1.234"));
       ValidationCheck warn = num.componentValidate();
       assertEquals(WARNING, warn.severity());
-      assertTrue(warn.msg().contains("3 digits after the decimal point, at most 2"),
-                 warn.msg());
+      assertEquals("c_num: 3 decimals, max 2; DB rounds", warn.msg());
       ValidationResult vr = num.allValidate();
       assertTrue(vr.isValid());
       assertTrue(vr.hasWarning());
@@ -275,7 +274,7 @@ public class NumberDigitsTest {
     onEdt(() -> f[0].setValue(new BigDecimal("1234.5")));
     onEdt(() -> {
       assertTrue(rm[0].hasError(f[0]));
-      assertTrue(f[0].componentValidate().msg().contains("4 digits before"));
+      assertTrue(f[0].componentValidate().msg().contains("4 integer digits"));
       ValidationResult vr = f[0].allValidate();
       assertFalse(vr.isValid());
       assertEquals(Optional.of(ValidationStep.COMPONENT), vr.errorStep());

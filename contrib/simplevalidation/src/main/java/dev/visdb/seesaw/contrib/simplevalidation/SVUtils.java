@@ -141,6 +141,26 @@ public class SVUtils {
   }
 
   /**
+   * Append the problems in {@code result} to {@code problems}:
+   * the error, if any, as {@link Severity#FATAL} and each warning as
+   * {@link Severity#WARNING}, in step order.
+   * <p>
+   * The validation panel shows the
+   * {@link Problems#getLeadProblem() lead problem}: the most severe one,
+   * and of equal severity the one appended first. So the error is shown
+   * if there is one, otherwise the warning from the earliest step.
+   * @param problems where to append
+   * @param result from {@link SsComponent#allValidate()}
+   * @return problems
+   */
+  public static Problems appendProblems(Problems problems, ValidationResult result) {
+    result.error().ifPresent(err -> problems.append(err.msg(), Severity.FATAL));
+    for (ValidationCheck warn : result.warnings())
+      problems.append(warn.msg(), Severity.WARNING);
+    return problems;
+  }
+
+  /**
    * This method is simple and works with any SsComponent; for an SsComponent
    * that is a subclass of JTextCompoennt use
    * {@link #setTextDecorator(SsComponent, String, Validator...) }.
@@ -169,26 +189,6 @@ public class SVUtils {
    * @param validator
    * @return
    */
-  /**
-   * Append the problems in {@code result} to {@code problems}:
-   * the error, if any, as {@link Severity#FATAL} and each warning as
-   * {@link Severity#WARNING}, in step order.
-   * <p>
-   * The validation panel shows the
-   * {@link Problems#getLeadProblem() lead problem}: the most severe one,
-   * and of equal severity the one appended first. So the error is shown
-   * if there is one, otherwise the warning from the earliest step.
-   * @param problems where to append
-   * @param result from {@link SsComponent#allValidate()}
-   * @return problems
-   */
-  public static Problems appendProblems(Problems problems, ValidationResult result) {
-    result.error().ifPresent(err -> problems.append(err.msg(), Severity.FATAL));
-    for (ValidationCheck warn : result.warnings())
-      problems.append(warn.msg(), Severity.WARNING);
-    return problems;
-  }
-
   public static <T extends SsComponent> ValidationItem setDecorator(T ssComp, String name,
                                                                     Validator<T> validator) {
     SwingValidationGroup.setComponentName((JComponent)ssComp, name);

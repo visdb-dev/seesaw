@@ -52,10 +52,14 @@ Number fields: integer and fraction digits are limits that are checked;
 a value that does not fit is an error, with a message, and is not written.
 The exception is a value with more fraction digits than the column's
 scale, when the application set no fraction digits: it is written as
-is and the database typically rounds it; this is logged as a warning.
-The display rounds half up. Messages say which check failed, for
-example "Format mismatch for <column>: <pattern>" and "Doesn't fit
-<column>: 4 digits after the decimal point, at most 2".
+is and the database typically rounds it; this is a validation warning,
+which does not stop the update.
+The display rounds half up. Messages are short and start with the
+column, for example "<column>: format mismatch, <pattern>",
+"<column>: 4 integer digits, max 3" and the warning
+"<column>: 3 decimals, max 2; DB rounds". New
+SsComponent.getDisplayColumnName(), getColumnName() by default, is the
+name used in user facing messages.
 Before, the integer digits were a format setting: SsNumericField(3, 2)
 showed 12345.678 as 345.68, and an edit wrote 345.68. With no limits
 given, a DECIMAL or NUMERIC column's precision and scale are the limits.
@@ -70,3 +74,25 @@ SsNumericField and SsPercentField use the default locale, as
 SsIntegerField and SsCurrencyField do; before, they used Locale.US. The
 number fields have a constructor and createFormatterFactory with a
 Locale.
+
+Validation reports warnings as well as errors. Each validation step
+returns a ValidationCheck, a severity (OK, WARNING, ERROR) and its
+message; a warning never makes the data invalid, so it does not lock
+focus or stop the database update. allValidate() stops at the first
+error and keeps the warnings before it; its ValidationResult has
+isValid(), hasError(), hasWarning(), error(), warnings() and more.
+SVUtils.appendProblems() puts the error and warnings in simplevalidation
+Problems. So far only the simplevalidation decorators show warnings;
+the border, background and text decorators do not.
+API changes, not compatible:
+- SsComponent.Validation is renamed ValidationStep, and INSTANCE is
+  renamed APP.
+- baseValidate(), componentValidate() and the application condition
+  return ValidationCheck instead of boolean;
+  setValidationCondition(Function<SsComponent, ValidationCheck>)
+  replaces the Boolean form with its separate message.
+  setTextValidationCondition is unchanged.
+- setValidationMsg() and validationMsg() are removed; a check carries
+  its message.
+- ValidationResult's boolean components and all() and firstFail() are
+  replaced; use isValid() for all().

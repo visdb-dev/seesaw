@@ -89,6 +89,7 @@ public class SsTimeField extends DateTimeField {
    * @param _format - Format to use for time while in editing mode.
    * @return a DefaultFormatterFactory for the specified time format
    */
+  @SuppressWarnings("LoggerStringConcat")
   public static DefaultFormatterFactory createFormatterFactory(SsFormat _format) {
     SsFormat format = _format;
     if (_format.getType() != SsFormat.TIME) {

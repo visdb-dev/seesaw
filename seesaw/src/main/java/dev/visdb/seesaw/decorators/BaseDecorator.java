@@ -17,7 +17,6 @@ import java.awt.event.HierarchyListener;
 import dev.visdb.seesaw.utils.SsComponent;
 import dev.visdb.seesaw.utils.SsUtils;
 
-
 import static dev.visdb.seesaw.utils.JStuff.sf;
 
 /**

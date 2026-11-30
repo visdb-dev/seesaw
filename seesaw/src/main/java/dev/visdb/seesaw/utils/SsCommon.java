@@ -1343,7 +1343,7 @@ final class SsCommon {
     if (getRowsModel() == null || getRowsModel().getRowSet() == null)
       return ValidationCheck.OK;
     return ValidationCheck.errorUnless(!getRowsModel().hasError(getSsComponent()),
-        () -> sf("Database update failed for %s", getSsComponent().getColumnName()));
+        () -> sf("%s: DB update failed", getSsComponent().getDisplayColumnName()));
   }
 
 

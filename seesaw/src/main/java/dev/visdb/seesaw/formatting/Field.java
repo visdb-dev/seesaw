@@ -33,7 +33,7 @@ public abstract class Field extends SsFormattedTextField {
   @Override
   public ValidationCheck componentValidate() {
     return ValidationCheck.errorUnless(getValue() != null || getAllowNull(),
-        () -> sf("Null not allowed for %s", getColumnName()));
+        () -> sf("%s: null not allowed", getDisplayColumnName()));
   }
 }
 // vi: sw=2 ts=8

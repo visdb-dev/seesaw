@@ -329,11 +329,11 @@ public abstract class NumberField extends Field {
     if (err == null)
       err = checkFit(bd, columnIntegerDigits, null);
     if (err != null)
-      return ValidationCheck.error(sf("Doesn't fit %s: %s", getColumnName(), err));
+      return ValidationCheck.error(sf("%s: %s", getDisplayColumnName(), err));
     String warning = checkFit(bd, null, columnFractionDigits);
     if (warning != null)
-      return ValidationCheck.warning(sf("%s: %s; the database may round it",
-                                        getColumnName(), warning));
+      return ValidationCheck.warning(sf("%s: %s; DB rounds",
+                                        getDisplayColumnName(), warning));
     return ValidationCheck.OK;
   }
 
@@ -343,9 +343,9 @@ public abstract class NumberField extends Field {
     int fd = Math.max(0, stripped.scale());
     int id = stripped.signum() == 0 ? 0 : Math.max(0, stripped.precision() - stripped.scale());
     if (integerDigits != null && id > integerDigits)
-      return sf("%d digits before the decimal point, at most %d", id, integerDigits);
+      return sf("%d integer digits, max %d", id, integerDigits);
     if (fractionDigits != null && fd > fractionDigits)
-      return sf("%d digits after the decimal point, at most %d", fd, fractionDigits);
+      return sf("%d decimals, max %d", fd, fractionDigits);
     return null;
   }
 

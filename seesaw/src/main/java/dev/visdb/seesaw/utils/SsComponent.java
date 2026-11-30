@@ -713,6 +713,15 @@ in the SsComponent's constructor, but before bind.
   }
 
   /**
+   * The column name for user facing text, such as validation messages.
+   * The default is {@link #getColumnName()}.
+   * @return the column name to show the user
+   */
+  default String getDisplayColumnName() {
+    return getColumnName();
+  }
+
+  /**
    * Returns the database column name bound to the Swingset component
    *
    * @return the bound column name
@@ -1120,10 +1129,13 @@ in the SsComponent's constructor, but before bind.
    *
    * @param checks the check of each step that ran
    */
-  public record ValidationResult(Map<ValidationStep, ValidationCheck> checks) {
+  public record ValidationResult(
+      @SuppressWarnings("MismatchedQueryAndUpdateOfCollection")
+      Map<ValidationStep, ValidationCheck> checks) {
     /**
      * @param checks the check of each step that ran; copied
      */
+    @SuppressWarnings("AssignmentToMethodParameter")
     public ValidationResult {
       // An EnumMap keeps step order; Map.copyOf does not.
       EnumMap<ValidationStep, ValidationCheck> copy = new EnumMap<>(ValidationStep.class);

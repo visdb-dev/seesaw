@@ -21,7 +21,7 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
 /**
  * Number formatter that requires a parse of the complete string to succeed.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings({"serial", "CloneableImplementsClone"})
 public class SsNumberFormatter extends NumberFormatter implements FormatterAssist {
   /**
    *

@@ -608,7 +608,7 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
   @Override
   public ValidationCheck baseValidate() {
     return ValidationCheck.errorUnless(isEditValid(),
-        () -> sf("Format mismatch for %s: %s", getColumnName(), getFormatPattern()));
+        () -> sf("%s: format mismatch, %s", getDisplayColumnName(), getFormatPattern()));
   }
 
   private static final int MAX_PATTERN_FRACTION_DIGITS = 9;
