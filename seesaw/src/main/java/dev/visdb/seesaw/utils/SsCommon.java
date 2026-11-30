@@ -52,7 +52,6 @@ import java.lang.System.Logger.Level;
 import java.sql.Array;
 import java.sql.JDBCType;
 import java.sql.SQLException;
-import java.util.EnumMap;
 import java.util.EventListener;
 import java.util.HashSet;
 import java.util.Map;
@@ -101,8 +100,9 @@ import dev.visdb.seesaw.navigate.RowsModel;
 import dev.visdb.seesaw.navigate.RowsModelNewRowSetEvent;
 import dev.visdb.seesaw.navigate.UndoRedo;
 import dev.visdb.seesaw.navigate.UndoRedo.Change;
-import dev.visdb.seesaw.utils.SsComponent.Validation;
+import dev.visdb.seesaw.utils.SsComponent.ValidationCheck;
 import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
+import dev.visdb.seesaw.utils.SsComponent.ValidationStep;
 
 import static dev.visdb.seesaw.navigate.RowSetState.isAcceptingCachedRowSetChanges;
 import static dev.visdb.seesaw.navigate.Utils.getGlobalEventBus;
@@ -154,7 +154,7 @@ final class SsCommon {
                                         this::getColumnForLog);
     decorator = Decorator.nullDecorator;
     textDecorator = TextDecorator.nullTextDecorator;
-    validCondition = (ssComp) -> true;
+    validCondition = (ssComp) -> ValidationCheck.OK;
     busReceiver = new BusReceiver();
     if (finishInit)
       finishInit();
@@ -1322,20 +1322,29 @@ final class SsCommon {
     this.decorateTarget = decorateTarget;
   }
 
-  private Function<SsComponent, Boolean> validCondition;
-  void setValidationCondition(Function<SsComponent, Boolean> validCondition,
-                              Function<SsComponent, String> validationMsg) {
+  private Function<SsComponent, ValidationCheck> validCondition;
+  void setValidationCondition(Function<SsComponent, ValidationCheck> validCondition) {
     this.validCondition = validCondition;
-    validationErrorMsg.put(Validation.INSTANCE, validationMsg);
   }
 
-  Function<SsComponent, Boolean> getValidationCondition() {
+  Function<SsComponent, ValidationCheck> getValidationCondition() {
     return validCondition;
   }
 
-  /** Message for each validation step. */
-  EnumMap<Validation, Function<SsComponent, String>> validationErrorMsg
-      = new EnumMap<>(Validation.class);
+  /**
+   * The {@link ValidationStep#COLUMN} step: an error if this component is
+   * the target of a database error event, see
+   * {@link RowsModel#hasError(SsComponent)}.
+   * Skipped, OK, during {@link #decorateForUpdate()}.
+   */
+  ValidationCheck columnValidate() {
+    if (skipValidateHasError)
+      return ValidationCheck.OK;
+    if (getRowsModel() == null || getRowsModel().getRowSet() == null)
+      return ValidationCheck.OK;
+    return ValidationCheck.errorUnless(!getRowsModel().hasError(getSsComponent()),
+        () -> sf("Database update failed for %s", getSsComponent().getColumnName()));
+  }
 
 
   ///////////////////////////////////////////////////////////////////////////

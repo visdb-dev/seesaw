@@ -58,7 +58,6 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.EventListener;
 import java.util.Objects;
-import java.util.function.Function;
 
 import javax.swing.InputVerifier;
 import javax.swing.JComponent;
@@ -164,7 +163,7 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
 
         // Perform component and custom validation.
         if (ok)
-          ok = allValidate().all();
+          ok = allValidate().isValid();
         // If ok with null, make sure to use the null formatter. Needed?
         if (ok && value == null)
           ftf.setValue(null); // Note: "verifyingText" skips pce.
@@ -305,14 +304,8 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
   @SuppressWarnings("OverridableMethodCallInConstructor")
   public SsFormattedTextField(AbstractFormatterFactory factory) {
     super(factory);
-    setValidationMsg(Validation.BASE, baseError);
     finishSsCommon();
   }
-  private static final Function<SsComponent, String> baseError = (ssComp) -> {
-    return sf("Format mismatch for %s: %s",
-              ssComp.getColumnName(),
-              ((SsFormattedTextField)ssComp).getFormatPattern());
-  };
 
   /**
    * Creates a new instance of SSFormattedTextField
@@ -613,8 +606,9 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
 
   /** {@inheritDoc} */
   @Override
-  public boolean baseValidate() {
-    return isEditValid();
+  public ValidationCheck baseValidate() {
+    return ValidationCheck.errorUnless(isEditValid(),
+        () -> sf("Format mismatch for %s: %s", getColumnName(), getFormatPattern()));
   }
 
   private static final int MAX_PATTERN_FRACTION_DIGITS = 9;

@@ -52,6 +52,8 @@ import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 
+import org.netbeans.validation.api.Problems;
+import org.netbeans.validation.api.Severity;
 import org.netbeans.validation.api.Validator;
 import org.netbeans.validation.api.ValidatorUtils;
 import org.netbeans.validation.api.builtin.stringvalidation.StringValidators;
@@ -67,6 +69,8 @@ import dev.visdb.seesaw.decorators.BorderDecorator.BorderDecoratorPaint;
 import dev.visdb.seesaw.decorators.Decorator;
 import dev.visdb.seesaw.utils.Globals;
 import dev.visdb.seesaw.utils.SsComponent;
+import dev.visdb.seesaw.utils.SsComponent.ValidationCheck;
+import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
 import dev.visdb.seesaw.utils.SsUtils;
 import dev.visdb.seesaw.utils.SsUtils.DecoratorPanelAdjustSOUTH;
 
@@ -165,6 +169,26 @@ public class SVUtils {
    * @param validator
    * @return
    */
+  /**
+   * Append the problems in {@code result} to {@code problems}:
+   * the error, if any, as {@link Severity#FATAL} and each warning as
+   * {@link Severity#WARNING}, in step order.
+   * <p>
+   * The validation panel shows the
+   * {@link Problems#getLeadProblem() lead problem}: the most severe one,
+   * and of equal severity the one appended first. So the error is shown
+   * if there is one, otherwise the warning from the earliest step.
+   * @param problems where to append
+   * @param result from {@link SsComponent#allValidate()}
+   * @return problems
+   */
+  public static Problems appendProblems(Problems problems, ValidationResult result) {
+    result.error().ifPresent(err -> problems.append(err.msg(), Severity.FATAL));
+    for (ValidationCheck warn : result.warnings())
+      problems.append(warn.msg(), Severity.WARNING);
+    return problems;
+  }
+
   public static <T extends SsComponent> ValidationItem setDecorator(T ssComp, String name,
                                                                     Validator<T> validator) {
     SwingValidationGroup.setComponentName((JComponent)ssComp, name);

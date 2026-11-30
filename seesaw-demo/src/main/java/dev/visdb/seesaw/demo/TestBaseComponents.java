@@ -59,7 +59,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -103,7 +102,6 @@ import dev.visdb.seesaw.navigate.RowsModel;
 import dev.visdb.seesaw.utils.Globals;
 import dev.visdb.seesaw.utils.JStuff;
 import dev.visdb.seesaw.utils.SsComponent;
-import dev.visdb.seesaw.utils.SsComponent.Validation;
 import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
 import dev.visdb.seesaw.utils.SsUtils;
 import dev.visdb.seesaw.utils.SyncManager;
@@ -578,9 +576,7 @@ public class TestBaseComponents extends JFrame {
               if (state.isModified())
                 problems.append("modified", Severity.INFO);
               
-              Optional<Validation> fail = result.firstFail();
-              if (fail.isPresent())
-                problems.append(ssComp.validationMsg(fail.get()));
+              SVUtils.appendProblems(problems, result);
               
               int test = testValidationFail();
               String clazz = model.getClass().getSimpleName();

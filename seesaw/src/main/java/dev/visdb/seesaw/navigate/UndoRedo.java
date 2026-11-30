@@ -163,7 +163,7 @@ public enum UndoRedo {
       // Wait until value propogates to the component.
       if (change != NO_CHANGE)
         SwingUtilities.invokeLater(() -> {
-          postColumnUndoRedo(comp, change.value(), change.isError /*|| !comp.allValidate().all()*/);
+          postColumnUndoRedo(comp, change.value(), change.isError /*|| !comp.allValidate().isValid()*/);
         });
     } catch (SQLException ex) {
       logger.log(ERROR, sf("%s:", cmd), ex);

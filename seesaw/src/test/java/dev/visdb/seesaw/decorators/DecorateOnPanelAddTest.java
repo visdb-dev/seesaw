@@ -42,8 +42,8 @@ public class DecorateOnPanelAddTest {
   private static SsTextField invalidField() {
     return new SsTextField() {
       @Override
-      public boolean baseValidate() {
-        return false;
+      public ValidationCheck baseValidate() {
+        return ValidationCheck.error("always invalid");
       }
     };
   }

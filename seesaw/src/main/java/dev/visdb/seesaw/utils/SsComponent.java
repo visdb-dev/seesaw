@@ -45,8 +45,12 @@ package dev.visdb.seesaw.utils;
 import java.sql.Array;
 import java.sql.JDBCType;
 import java.sql.SQLException;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.EventListener;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -119,22 +123,26 @@ import static dev.visdb.seesaw.utils.SsUtils.findRowsModel;
  * like {@link #getAllowNull() [sg]etAllowNull()}, {@link #isDirty() },
  * {@link #getColumnJDBCType() }.
  * <p>
- * There are multiple levels of validation.
+ * There are multiple steps of validation, see {@link ValidationStep}.
+ * Each step returns a {@link ValidationCheck}: OK, or a warning or an
+ * error with a message.
  * Validation is executed in the
- * following order, see {@link allValidate};
- * if there's an error, validation stops, and see {@link ValidationResult}.
+ * following order, see {@link #allValidate()};
+ * if there's an error, validation stops; warnings don't stop it,
+ * and see {@link ValidationResult}.
+ * A warning never makes the data invalid.
  * <ol>
- * <li>{@code baseValidate()} - SsComponent method, defaults true<br>
+ * <li>{@code baseValidate()} - SsComponent method, defaults OK<br>
  * This checks that the SsComponent's value is more or less correct.
  * For example a mask formatter's valid indicator,
  * {@link javax.swing.JFormattedTextField#isEditValid};
  * or a {@link dev.visdb.seesaw.SsTextField} subclass could check that there's
  * only alpha characters.
- * <li>{@code componentValidate()} - SsComponent method default true<br>
+ * <li>{@code componentValidate()} - SsComponent method default OK<br>
  * Typically a subclass of something that does baseValidate, can use this for more
  * specific validation.
  * <li>check rowsModel.hasError(SsComponent)
- * <li>instance validation - Application specific validation, per component instance,
+ * <li>app validation - Application specific validation, per component,
  * specified by {@link #setValidationCondition} or {@link #setTextValidationCondition}.
  * <br>
  * For example check for specific values; or other columns or ...
@@ -889,12 +897,16 @@ in the SsComponent's constructor, but before bind.
   }
 
   /**
-   * There are levels of validation; they execute in order.
-   * BASE and COMPONENT are specified through overriding.
-   * COLUMN database related error. INSTANCE may be set per
-   * instantiated component.
+   * The validation steps, declared in execution order.
+   * BASE and COMPONENT are specified by overriding
+   * {@link SsComponent#baseValidate()} and {@link SsComponent#componentValidate()}.
+   * COLUMN is a database related error, see
+   * {@link RowsModel#hasError(SsComponent)}.
+   * APP is application specific validation, set per component with
+   * {@link SsComponent#setValidationCondition(Function)} or
+   * {@link SsComponent#setTextValidationCondition(Function, Function)}.
    */
-  public enum Validation {
+  public enum ValidationStep {
     /** */
     BASE("BaseValidate"),
     /** */
@@ -902,11 +914,11 @@ in the SsComponent's constructor, but before bind.
     /** */
     COLUMN("ColumnValidate"),
     /** */
-    INSTANCE("InstanceValidate");
+    APP("AppValidate");
 
     final String toString;
 
-    private Validation(String toString) { this.toString = toString; }
+    private ValidationStep(String toString) { this.toString = toString; }
 
     /** {@inheritDoc } */
     @Override
@@ -916,54 +928,150 @@ in the SsComponent's constructor, but before bind.
   }
 
   /**
-   * Retrieve the error msg. Should only be invoked if there was an error.
-   * @param validation
-   * @return
+   * The severity of a validation step's outcome,
+   * declared from least to most severe.
+   * An ERROR is invalid data; it locks focus and the database is not updated.
+   * A WARNING is reported, but the data is valid.
    */
-  default String validationMsg(Validation validation) {
-    Function<SsComponent, String> msg = getSsCommon().validationErrorMsg.get(validation);
-    return msg != null ? msg.apply(this) : (validation.toString() + " failed");
-  }
+  public enum ValidationSeverity {
+    /** */
+    OK,
+    /** */
+    WARNING,
+    /** */
+    ERROR;
 
-  /** set an error message for the specified validation.
-   * @param validation
-   * @param msg
-   */
-  default void setValidationMsg(Validation validation, Function<SsComponent, String> msg) {
-    getSsCommon().validationErrorMsg.put(validation, msg);
+    /** @return true if OK */
+    public boolean isOk() { return this == OK; }
+    /** @return true if WARNING */
+    public boolean isWarning() { return this == WARNING; }
+    /** @return true if ERROR */
+    public boolean isError() { return this == ERROR; }
+
+    /**
+     * @param other severity to compare with
+     * @return the more severe of this and other
+     */
+    public ValidationSeverity worse(ValidationSeverity other) {
+      return compareTo(other) >= 0 ? this : other;
+    }
   }
 
   /**
-   * Convenience method that first wraps
+   * One validation step's outcome; its severity and, unless OK, a message
+   * for the user. The message is null exactly when the severity is OK.
+   * Typical ways to make one:
+   * {@snippet lang="java" class=ValidationSnippets region=creating}
+   *
+   * @param severity the outcome
+   * @param msg the message, null if and only if OK
+   */
+  public record ValidationCheck(ValidationSeverity severity, String msg) {
+    /** The outcome of a step that found nothing. */
+    public static final ValidationCheck OK = new ValidationCheck(ValidationSeverity.OK, null);
+
+    /**
+     * @param severity the outcome
+     * @param msg the message, null if and only if OK
+     * @throws IllegalArgumentException if msg is null and severity
+     * is not OK, or the other way around
+     */
+    public ValidationCheck {
+      Objects.requireNonNull(severity, "severity");
+      if ((severity == ValidationSeverity.OK) != (msg == null))
+        throw new IllegalArgumentException("msg must be null exactly when OK");
+    }
+
+    /**
+     * @param msg the message, not null
+     * @return a WARNING check
+     */
+    public static ValidationCheck warning(String msg) {
+      return new ValidationCheck(ValidationSeverity.WARNING, msg);
+    }
+
+    /**
+     * @param msg the message, not null
+     * @return an ERROR check
+     */
+    public static ValidationCheck error(String msg) {
+      return new ValidationCheck(ValidationSeverity.ERROR, msg);
+    }
+
+    /**
+     * Adapt a boolean check; the message is built only on failure.
+     * @param valid result of the check
+     * @param msg supplies the error message
+     * @return OK if valid, else {@code error(msg.get())}
+     */
+    public static ValidationCheck errorUnless(boolean valid, Supplier<String> msg) {
+      return valid ? OK : error(msg.get());
+    }
+
+    /**
+     * Adapt a boolean check; the message is built only on failure.
+     * @param ok result of the check
+     * @param msg supplies the warning message
+     * @return OK if ok, else {@code warning(msg.get())}
+     */
+    public static ValidationCheck warningUnless(boolean ok, Supplier<String> msg) {
+      return ok ? OK : warning(msg.get());
+    }
+
+    /**
+     * Combine two checks, for example the result of calling super
+     * and a subclass's own check. An override returns super's error at
+     * once, otherwise the more severe of the two, so super's warning
+     * isn't dropped:
+     * {@snippet lang="java" class=ValidationSnippets region=componentValidate}
+     * @param other check to compare with
+     * @return the more severe of this and other; on a tie, this
+     */
+    public ValidationCheck worse(ValidationCheck other) {
+      return other.severity().compareTo(severity) > 0 ? other : this;
+    }
+
+    /** @return true if OK */
+    public boolean isOk() { return severity.isOk(); }
+    /** @return true if WARNING */
+    public boolean isWarning() { return severity.isWarning(); }
+    /** @return true if ERROR */
+    public boolean isError() { return severity.isError(); }
+  }
+
+  /**
+   * Convenience method that wraps
    * {@code Function<String, Boolean> validCondition} in a
-   * {@code Function<SsComponent, Boolean>} and then calls
-   * {@link #setValidationCondition(Function, Function) }.
-   * @param validCondition
-   * @param validationMsg
+   * {@code Function<SsComponent, ValidationCheck>}, that reports an error
+   * with the message from {@code errorMsg} when the text is not valid,
+   * and then calls {@link #setValidationCondition(Function) }.
+   * {@snippet lang="java" class=ValidationSnippets region=textCondition}
+   * @param validCondition true if the component's text is valid
+   * @param errorMsg message when not valid
    */
   default void setTextValidationCondition(Function<String, Boolean> validCondition,
-                                          Function<SsComponent, String> validationMsg) {
+                                          Function<SsComponent, String> errorMsg) {
     getSsCommon().setValidationCondition(
-        ssComp -> validCondition.apply(((JTextComponent)ssComp).getText()),
-        validationMsg);
+        ssComp -> validCondition.apply(((JTextComponent)ssComp).getText())
+                  ? ValidationCheck.OK : ValidationCheck.error(errorMsg.apply(ssComp)));
   }
 
   /**
-   * Use {@code validCondition} to validate the instance after the other
-   * validation steps.
-   * @param validCondition
-   * @param validationMsg
+   * Use {@code condition} for the {@link ValidationStep#APP} step; it
+   * validates the component after the other validation steps.
+   * It may return an error or a warning, each with its message.
+   * {@snippet lang="java" class=ValidationSnippets region=appCondition}
+   * @param condition application validation, must not return null
    */
-  default void setValidationCondition(Function<SsComponent, Boolean> validCondition,
-                                      Function<SsComponent, String> validationMsg) {
-    getSsCommon().setValidationCondition(validCondition, validationMsg);
+  default void setValidationCondition(Function<SsComponent, ValidationCheck> condition) {
+    getSsCommon().setValidationCondition(Objects.requireNonNull(condition));
   }
 
   /**
-   * The final validation, aka instanceValidation.
-   * @return 
+   * The final validation, the {@link ValidationStep#APP} step.
+   * @return the application validation condition
    */
-  default Function<SsComponent, Boolean> getValidationCondition() {
+  default Function<SsComponent, ValidationCheck> getValidationCondition() {
     return getSsCommon().getValidationCondition();
   }
 
@@ -973,78 +1081,137 @@ in the SsComponent's constructor, but before bind.
    * For example, a mask formatter indicates valid; generally simple
    * constraints that are context independent; e.g. {@literal month <= 12}.
    * There may be additional checks defined by {@link #componentValidate() }
-   * and/or a {@link #setValidationCondition(java.util.function.Function,
-   * java.util.function.Function) setValidationCondition(Function, Function) }.
-   * The default implementation returns true.
+   * and/or a {@link #setValidationCondition(Function)}.
+   * The default implementation returns {@link ValidationCheck#OK}.
+   * For example, a text field that allows only letters:
+   * {@snippet lang="java" class=ValidationSnippets region=baseValidate}
    *
-   * @return false for error in data, otherwise true
+   * @return the outcome, never null
    */
-  //{@link #setPluginValidator(dev.visdb.seesaw.decorators.Validator) }; those are check after baseValidate.
-  default boolean baseValidate() {
-    return true;
+  default ValidationCheck baseValidate() {
+    return ValidationCheck.OK;
   }
 
   /**
-   * This has component specific validation, it is called after baseValidate.
-   * @return true if successful validation for the type of component
+   * This has component specific validation, it is called after baseValidate,
+   * if baseValidate did not report an error.
+   * An override that calls super should return super's error at once,
+   * otherwise the {@link ValidationCheck#worse(ValidationCheck) worse}
+   * of super's check and its own, so super's warning isn't dropped.
+   * The default implementation returns {@link ValidationCheck#OK}.
+   * For example, a field that adds a warning to its superclass's checks:
+   * {@snippet lang="java" class=ValidationSnippets region=componentValidate}
+   *
+   * @return the outcome, never null
    */
-  default boolean componentValidate() {
-    return true;
+  default ValidationCheck componentValidate() {
+    return ValidationCheck.OK;
   }
 
   /**
-   * The results of doing SsComponent validations.
+   * The results of doing SsComponent validations: the check of each
+   * step that ran, in step order. Validation stops at the first error,
+   * so an error is in the last step that ran; warnings from earlier
+   * steps are kept.
+   * <p>
+   * Use {@link #isValid()}, no error, to decide whether the data can be
+   * used; a warning never makes the data invalid.
+   * {@snippet lang="java" class=ValidationSnippets region=result}
    *
-   * @param base result of baseValidate()
-   * @param comp result of base and componentValidate()
-   * @param other false if this component is the target of an error event,
-   * see {@link RowsModel#hasError(SsComponent) }
-   * @param instance result of instanceValidate
+   * @param checks the check of each step that ran
    */
-  record ValidationResult(boolean base, boolean comp, boolean other, boolean instance) {
+  public record ValidationResult(Map<ValidationStep, ValidationCheck> checks) {
     /**
-     * The first validation that failed.
+     * @param checks the check of each step that ran; copied
      */
-    public Optional<Validation> firstFail() {
-      Validation fail = null;
-      if (!base) fail = Validation.BASE;
-      else if (!comp) fail = Validation.COMPONENT;
-      else if (!other) fail = Validation.COLUMN;
-      else if (!instance) fail = Validation.INSTANCE;
-      return Optional.ofNullable(fail);
+    public ValidationResult {
+      // An EnumMap keeps step order; Map.copyOf does not.
+      EnumMap<ValidationStep, ValidationCheck> copy = new EnumMap<>(ValidationStep.class);
+      copy.putAll(checks);
+      checks = Collections.unmodifiableMap(copy);
     }
-    public boolean result(Validation which) {
-      return switch (which) {
-        case BASE -> base;
-        case COMPONENT -> comp;
-        case COLUMN -> other;
-        case INSTANCE -> instance;
-      };
+
+    /**
+     * No error; warnings are allowed.
+     * Use this to gate focus and the database update.
+     * @return true if no step reported an error
+     */
+    public boolean isValid() {
+      return errorStep().isEmpty();
     }
-    /** @return true if everything validated */
-    public boolean all() {
-      return instance;
+
+    /** @return true if a step reported an error */
+    public boolean hasError() {
+      return !isValid();
+    }
+
+    /** @return true if any step reported a warning */
+    public boolean hasWarning() {
+      return checks.values().stream().anyMatch(ValidationCheck::isWarning);
+    }
+
+    /** @return the step that reported an error, if any */
+    public Optional<ValidationStep> errorStep() {
+      return checks.entrySet().stream().filter(e -> e.getValue().isError())
+          .map(Map.Entry::getKey).findFirst();
+    }
+
+    /** @return the error, if any */
+    public Optional<ValidationCheck> error() {
+      return checks.values().stream().filter(ValidationCheck::isError).findFirst();
+    }
+
+    /** @return the warnings, in step order */
+    public List<ValidationCheck> warnings() {
+      return checks.values().stream().filter(ValidationCheck::isWarning).toList();
+    }
+
+    /** @return the error if any, else the first warning, if any */
+    public Optional<ValidationCheck> firstProblem() {
+      return error().or(() -> checks.values().stream()
+          .filter(ValidationCheck::isWarning).findFirst());
+    }
+
+    /**
+     * @param step the step
+     * @return the step's check; empty if the step did not run
+     */
+    public Optional<ValidationCheck> check(ValidationStep step) {
+      return Optional.ofNullable(checks.get(step));
+    }
+
+    /** @return the most severe outcome */
+    public ValidationSeverity severity() {
+      return checks.values().stream().map(ValidationCheck::severity)
+          .reduce(ValidationSeverity.OK, ValidationSeverity::worse);
     }
   }
 
   /**
-   * Run the validators: baseValidate, componentValidate,
-   * check RowsModel.hasError(), instanceValidate.
-   * The checks are done in order, they stop with any failure.
+   * Run the validation steps, in {@link ValidationStep} order:
+   * baseValidate, componentValidate, check RowsModel.hasError(),
+   * the application's validation condition.
+   * The steps stop at the first error.
    * @return result
    */
   default ValidationResult allValidate() {
-    boolean baseValid = baseValidate();
-    boolean compValid = baseValid && componentValidate();
-    boolean otherValid = compValid;
-    if (compValid && !getSsCommon().skipValidateHasError) {
-      RowsModel rowsModel = getRowsModel();
-      if (rowsModel != null && rowsModel.getRowSet() != null)
-        otherValid = !rowsModel.hasError(this);
+    // If messages become more specific and detailed, a per-instance
+    // functional interface, for example a UnaryOperator<ValidationCheck>
+    // per step, could be applied here to replace or refine a step's
+    // message without subclassing.
+    EnumMap<ValidationStep, ValidationCheck> checks = new EnumMap<>(ValidationStep.class);
+    for (ValidationStep step : ValidationStep.values()) {
+      ValidationCheck check = switch (step) {
+        case BASE -> baseValidate();
+        case COMPONENT -> componentValidate();
+        case COLUMN -> getSsCommon().columnValidate();
+        case APP -> getValidationCondition().apply(this);
+      };
+      checks.put(step, Objects.requireNonNull(check, () -> step + " returned null"));
+      if (check.isError())
+        break;
     }
-    boolean instanceValid = otherValid && getValidationCondition().apply(this);
-
-    return new ValidationResult(baseValid, compValid, otherValid, instanceValid);
+    return new ValidationResult(checks);
   }
 
   /**

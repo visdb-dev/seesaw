@@ -43,7 +43,6 @@
 package dev.visdb.seesaw.contrib.simplevalidation;
 
 import java.util.Objects;
-import java.util.Optional;
 
 import org.netbeans.validation.api.AbstractValidator;
 import org.netbeans.validation.api.Problems;
@@ -53,16 +52,15 @@ import org.netbeans.validation.api.builtin.stringvalidation.StringValidators;
 
 import dev.visdb.seesaw.decorators.ComponentState;
 import dev.visdb.seesaw.utils.SsComponent;
-import dev.visdb.seesaw.utils.SsComponent.Validation;
 import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
 
 /**
  * A validator specialized for an SsComponent that's a subclass of
  * JTextComponent. It is used by
  * {@link SVUtils#setTextDecorator(SsComponent, String, Validator...) }
- * It does {@link SsComponent#allValidate()} and, if there's a failure,
- * it uses {@link SsComponent#validationMsg(Validation)} for the problem
- * description. Finally it invokes
+ * It does {@link SsComponent#allValidate()} and reports the error and
+ * warnings with {@link SVUtils#appendProblems(Problems, ValidationResult)}.
+ * Finally it invokes
  * {@link SsComponent#decorateText(ValidationResult)}.
  * <p>
  * The SsComponent is used in {@link #validate(Problems, String, String) validate(...)};
@@ -93,7 +91,6 @@ public class SsCompStringValidator extends AbstractValidator<String> {
    * @param model
    */
   // TODO: use compName in message.
-  // TODO: detect/prevent warnings in problems?
   @Override
   public void validate(Problems problems, String compName, String model) {
     ValidationResult vr = ssComp.allValidate();
@@ -101,9 +98,7 @@ public class SsCompStringValidator extends AbstractValidator<String> {
     if (borderState.isModified())
       problems.append("modified", Severity.INFO);
     
-    Optional<Validation> fail = vr.firstFail();
-    if (fail.isPresent())
-      problems.append(ssComp.validationMsg(fail.get()));
+    SVUtils.appendProblems(problems, vr);
 
     // This is normally at the end of the SeeSaw decorator.
     ssComp.decorateText(vr);

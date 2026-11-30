@@ -10,7 +10,6 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.formatting;
 
-import java.lang.System.Logger;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
@@ -31,10 +30,6 @@ import javax.swing.text.NumberFormatter;
 
 import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.formatting.FormatterFactory.NullFormatter;
-import dev.visdb.seesaw.utils.JStuff;
-import dev.visdb.seesaw.utils.SsComponent;
-
-import static java.lang.System.Logger.Level.WARNING;
 
 import static dev.visdb.seesaw.utils.JStuff.sf;
 
@@ -114,18 +109,8 @@ public abstract class NumberField extends Field {
   public NumberField(AbstractFormatterFactory factory) {
     super(factory);
     setHorizontalAlignment(SwingConstants.RIGHT);
-    setValidationMsg(Validation.COMPONENT, componentError);
     applyDigits();
   }
-
-  private static final Function<SsComponent, String> componentError = (ssComp) -> {
-    NumberField nf = (NumberField)ssComp;
-    if (nf.fitError != null)
-      return sf("Doesn't fit %s: %s", nf.getColumnName(), nf.fitError);
-    if (nf.getValue() == null)
-      return sf("Null not allowed for %s", nf.getColumnName());
-    return Validation.COMPONENT + " failed";
-  };
 
   /**
    * Sets the value of the field to an initial state consistent with
@@ -152,11 +137,6 @@ public abstract class NumberField extends Field {
   private Integer columnIntegerDigits;
   /** Column fraction digits, scale; null if not known. */
   private Integer columnFractionDigits;
-  /** Why componentValidate failed; null if it did not fail on a limit. */
-  private String fitError;
-  /** Last fit warning logged, with its value; log only when it changes. */
-  private String fitWarning;
-  private static final Logger logger = JStuff.getLogger();
 
   /**
    * Set the most digits allowed before the decimal point; a value with
@@ -324,12 +304,11 @@ public abstract class NumberField extends Field {
    * Also check the value against the integer and fraction digit limits.
    */
   @Override
-  public boolean componentValidate() {
-    fitError = null;
-    if (!super.componentValidate())
-      return false;
-    fitError = checkFit(getValue());
-    return fitError == null;
+  public ValidationCheck componentValidate() {
+    ValidationCheck check = super.componentValidate();
+    if (check.isError())
+      return check;
+    return check.worse(checkFit(getValue()));
   }
 
   /**
@@ -338,12 +317,10 @@ public abstract class NumberField extends Field {
    * reject it; too many fraction digits is a warning and the value is sent
    * as is, the database rounds or truncates it.
    */
-  private String checkFit(Object value) {
+  private ValidationCheck checkFit(Object value) {
     BigDecimal bd = toBigDecimal(value);
-    if (bd == null) {
-      fitWarning = null;
-      return null;
-    }
+    if (bd == null)
+      return ValidationCheck.OK;
     // The application's limits are for the number shown.
     Object m = getFormatParam((df) -> df.getMultiplier(), (ff) -> ff.getDisplayFormatter());
     BigDecimal shown = m instanceof Integer mult && mult != 1
@@ -351,26 +328,13 @@ public abstract class NumberField extends Field {
     String err = checkFit(shown, getAppIntegerDigits(), getAppFractionDigits());
     if (err == null)
       err = checkFit(bd, columnIntegerDigits, null);
-    String warning = err == null ? checkFit(bd, null, columnFractionDigits) : null;
-    String key = warning != null ? bd.toPlainString() + ": " + warning : null;
-    if (key != null && !key.equals(fitWarning))
-      logFitWarning(bd, warning);
-    fitWarning = key;
-    return err;
-  }
-
-  // TODO: report the fit warning through the validate API once it
-  //       supports warnings; until then it is only logged.
-  private void logFitWarning(BigDecimal value, String warning) {
-    logger.log(WARNING, () -> sf("""
-
-        ********************************************************************
-        *** NumberField fit WARNING, not shown to the user
-        ***   column '%s', value %s: %s
-        ***   the value is sent to the database as is; it may be rounded
-        ***   warnings are not yet supported by the validate API
-        ********************************************************************""",
-        getColumnName(), value.toPlainString(), warning));
+    if (err != null)
+      return ValidationCheck.error(sf("Doesn't fit %s: %s", getColumnName(), err));
+    String warning = checkFit(bd, null, columnFractionDigits);
+    if (warning != null)
+      return ValidationCheck.warning(sf("%s: %s; the database may round it",
+                                        getColumnName(), warning));
+    return ValidationCheck.OK;
   }
 
   private static String checkFit(BigDecimal bd, Integer integerDigits,

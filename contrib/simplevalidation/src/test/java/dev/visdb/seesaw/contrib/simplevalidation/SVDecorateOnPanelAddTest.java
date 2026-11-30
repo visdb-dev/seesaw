@@ -44,8 +44,8 @@ public class SVDecorateOnPanelAddTest {
   private static SsTextField invalidField() {
     SsTextField field = new SsTextField() {
       @Override
-      public boolean baseValidate() {
-        return false;
+      public ValidationCheck baseValidate() {
+        return ValidationCheck.error("always invalid");
       }
     };
     field.setDecorator(new DefaultSVDecorator());

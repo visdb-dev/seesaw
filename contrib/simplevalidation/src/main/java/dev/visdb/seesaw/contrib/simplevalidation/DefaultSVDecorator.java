@@ -12,7 +12,6 @@
 package dev.visdb.seesaw.contrib.simplevalidation;
 
 import java.awt.EventQueue;
-import java.util.Optional;
 
 import javax.swing.JComponent;
 
@@ -28,7 +27,6 @@ import dev.visdb.seesaw.decorators.BaseDecorator;
 import dev.visdb.seesaw.decorators.ComponentState;
 import dev.visdb.seesaw.decorators.SsCompFocusListener;
 import dev.visdb.seesaw.utils.SsComponent;
-import dev.visdb.seesaw.utils.SsComponent.Validation;
 import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
 
 
@@ -182,9 +180,7 @@ public class DefaultSVDecorator extends BaseDecorator {
       if (state.isModified())
         problems.append("modified", Severity.INFO);
       
-      Optional<Validation> fail = vr.firstFail();
-      if (fail.isPresent())
-        problems.append(ssComp.validationMsg(fail.get()));
+      SVUtils.appendProblems(problems, vr);
 
       // This is normally at the end of the SeeSaw decorator.
       ssComp.decorateText(vr);

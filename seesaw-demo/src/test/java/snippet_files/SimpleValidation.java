@@ -12,7 +12,6 @@
 package snippet_files;
 
 import java.awt.Container;
-import java.util.Optional;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -32,7 +31,6 @@ import dev.visdb.seesaw.decorators.ComponentState;
 import dev.visdb.seesaw.decorators.Decorator;
 import dev.visdb.seesaw.utils.Globals;
 import dev.visdb.seesaw.utils.SsComponent;
-import dev.visdb.seesaw.utils.SsComponent.Validation;
 import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
 import dev.visdb.seesaw.utils.SsUtils;
 
@@ -80,9 +78,7 @@ public class SimpleValidation {
           if (state.isModified())
             problems.append("modified", Severity.INFO);
           
-          Optional<Validation> fail = result.firstFail();
-          if (fail.isPresent())
-            problems.append(ssComp.validationMsg(fail.get()));
+          SVUtils.appendProblems(problems, result);
           ssComp.decorateText(result);
           // @end region=validate
 

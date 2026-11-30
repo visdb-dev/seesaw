@@ -70,7 +70,7 @@ public enum ComponentState {
   public static ComponentState getComponentState(SsComponent comp,
                                                  SsComponent.ValidationResult valid) {
     ComponentState borderState;
-    if (valid.all())
+    if (valid.isValid())
       borderState = comp.isDirty() ? MODIFIED : CLEAN;
     else
       borderState = ERROR;

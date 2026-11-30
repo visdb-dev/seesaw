@@ -13,7 +13,9 @@ package dev.visdb.seesaw.formatting;
 
 import java.awt.EventQueue;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import javax.sql.RowSet;
 import javax.swing.text.DefaultFormatterFactory;
@@ -25,7 +27,11 @@ import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 import dev.visdb.seesaw.mock.H2;
 import dev.visdb.seesaw.mock.Util;
 import dev.visdb.seesaw.navigate.RowsModel;
-import dev.visdb.seesaw.utils.SsComponent.Validation;
+import dev.visdb.seesaw.utils.SsComponent.ValidationCheck;
+import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
+import dev.visdb.seesaw.utils.SsComponent.ValidationStep;
+
+import static dev.visdb.seesaw.utils.SsComponent.ValidationSeverity.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -78,11 +84,12 @@ public class NumberDigitsTest {
       // Before, both showed 345.68 and an edit wrote that.
       assertEquals("12,345.678", editText(f, v));
       assertEquals("12,345.68", displayText(f, v));
-      assertFalse(f.componentValidate());
-      assertTrue(f.validationMsg(Validation.COMPONENT)
-          .contains("5 digits before the decimal point, at most 3"));
+      ValidationCheck check = f.componentValidate();
+      assertEquals(ERROR, check.severity());
+      assertTrue(check.msg().contains("5 digits before the decimal point, at most 3"),
+                 check.msg());
       f.setValue(new BigDecimal("123.4"));
-      assertTrue(f.componentValidate());
+      assertEquals(OK, f.componentValidate().severity());
     });
   }
 
@@ -91,12 +98,13 @@ public class NumberDigitsTest {
     onEdt(() -> {
       SsNumericField f = new SsNumericField(5, 2, Locale.US);
       f.setValue(new BigDecimal("3.14159"));
-      assertFalse(f.componentValidate());
-      assertTrue(f.validationMsg(Validation.COMPONENT)
-          .contains("5 digits after the decimal point, at most 2"));
+      ValidationCheck check = f.componentValidate();
+      assertEquals(ERROR, check.severity());
+      assertTrue(check.msg().contains("5 digits after the decimal point, at most 2"),
+                 check.msg());
       // Trailing zeros are not digits.
       f.setValue(new BigDecimal("3.100"));
-      assertTrue(f.componentValidate());
+      assertEquals(OK, f.componentValidate().severity());
       // Numeric display is at most, not exactly.
       assertEquals("3.1", displayText(f, new BigDecimal("3.1")));
     });
@@ -108,7 +116,7 @@ public class NumberDigitsTest {
       SsNumericField f = new SsNumericField(null, null, Locale.US);
       BigDecimal v = new BigDecimal("3.14159265");
       f.setValue(v);
-      assertTrue(f.componentValidate());
+      assertEquals(OK, f.componentValidate().severity());
       assertEquals("3.14159265", displayText(f, v));
       assertEquals("3.14159265", editText(f, v));
     });
@@ -121,7 +129,10 @@ public class NumberDigitsTest {
       SsNumericField f = new SsNumericField(null, null, Locale.US);
       String pattern = f.getFormatPattern();
       assertTrue(pattern.length() < 30, pattern);
-      assertTrue(f.validationMsg(Validation.BASE).length() < 100);
+      f.setText("abc");
+      ValidationCheck check = f.baseValidate();
+      assertEquals(ERROR, check.severity());
+      assertTrue(check.msg().length() < 100, check.msg());
     });
   }
 
@@ -132,7 +143,7 @@ public class NumberDigitsTest {
       assertEquals("$3.10", displayText(f, new BigDecimal("3.1")));
       assertEquals("3.10", editText(f, new BigDecimal("3.1")));
       f.setValue(new BigDecimal("1.005"));
-      assertFalse(f.componentValidate());
+      assertEquals(ERROR, f.componentValidate().severity());
       // No limit: the currency's default for display.
       SsCurrencyField d = new SsCurrencyField(
           SsCurrencyField.createFormatterFactory(SsFormat.CUSTOM, null, null,
@@ -148,12 +159,12 @@ public class NumberDigitsTest {
     onEdt(() -> {
       SsPercentField f = new SsPercentField(3, 1, Locale.US);
       f.setValue(new BigDecimal("0.125"));
-      assertTrue(f.componentValidate());
+      assertEquals(OK, f.componentValidate().severity());
       assertEquals("12.5%", displayText(f, new BigDecimal("0.125")));
       f.setValue(new BigDecimal("0.12345"));
-      assertFalse(f.componentValidate());
+      assertEquals(ERROR, f.componentValidate().severity());
       f.setValue(new BigDecimal("12.5"));
-      assertFalse(f.componentValidate()); // 1250%
+      assertEquals(ERROR, f.componentValidate().severity()); // 1250%
     });
   }
 
@@ -173,14 +184,14 @@ public class NumberDigitsTest {
     onEdt(() -> {
       SsNumericField f = new SsNumericField(null, null, Locale.US);
       f.setValue(new BigDecimal("123.456"));
-      assertTrue(f.componentValidate());
+      assertEquals(OK, f.componentValidate().severity());
       f.setIntegerDigits(2);
       assertEquals(2, f.getIntegerDigits());
-      assertFalse(f.componentValidate());
+      assertEquals(ERROR, f.componentValidate().severity());
       f.setIntegerDigits(null);
       f.setFractionDigits(2);
       assertEquals(2, f.getFractionDigits());
-      assertFalse(f.componentValidate());
+      assertEquals(ERROR, f.componentValidate().severity());
       assertEquals("123.46", displayText(f, new BigDecimal("123.456")));
     });
   }
@@ -216,21 +227,31 @@ public class NumberDigitsTest {
       // display uses the column's scale, at most
       assertEquals("1.5", displayText(num, new BigDecimal("1.5")));
       num.setValue(new BigDecimal("1234.5"));
-      assertFalse(num.componentValidate());
+      assertEquals(ERROR, num.componentValidate().severity());
       // too many fraction digits for the column: a warning, not an error
       num.setValue(new BigDecimal("1.234"));
-      assertTrue(num.componentValidate());
+      ValidationCheck warn = num.componentValidate();
+      assertEquals(WARNING, warn.severity());
+      assertTrue(warn.msg().contains("3 digits after the decimal point, at most 2"),
+                 warn.msg());
+      ValidationResult vr = num.allValidate();
+      assertTrue(vr.isValid());
+      assertTrue(vr.hasWarning());
+      assertEquals(WARNING, vr.severity());
+      assertEquals(List.of(warn), vr.warnings());
+      assertEquals(Optional.of(warn), vr.firstProblem());
+      assertTrue(vr.check(ValidationStep.APP).isPresent());
       // display rounds half up, as most databases do
       assertEquals("1.23", displayText(num, new BigDecimal("1.225")));
       num.setValue(new BigDecimal("999.99"));
-      assertTrue(num.componentValidate());
+      assertEquals(OK, num.componentValidate().severity());
       // the application's limit wins
       num.setIntegerDigits(4);
       assertEquals(4, num.getIntegerDigits());
       // the application's fraction limit is an error
       num.setFractionDigits(2);
       num.setValue(new BigDecimal("1.234"));
-      assertFalse(num.componentValidate());
+      assertEquals(ERROR, num.componentValidate().severity());
 
       // DOUBLE has no limits from the column
       assertEquals(-1, f[1].getIntegerDigits());
@@ -254,12 +275,17 @@ public class NumberDigitsTest {
     onEdt(() -> f[0].setValue(new BigDecimal("1234.5")));
     onEdt(() -> {
       assertTrue(rm[0].hasError(f[0]));
-      assertTrue(f[0].validationMsg(Validation.COMPONENT).contains("4 digits before"));
+      assertTrue(f[0].componentValidate().msg().contains("4 digits before"));
+      ValidationResult vr = f[0].allValidate();
+      assertFalse(vr.isValid());
+      assertEquals(Optional.of(ValidationStep.COMPONENT), vr.errorStep());
+      // stopped at the error
+      assertTrue(vr.check(ValidationStep.COLUMN).isEmpty());
     });
     onEdt(() -> f[0].setValue(new BigDecimal("1.23")));
     onEdt(() -> {
       assertFalse(rm[0].hasError(f[0]));
-      assertTrue(f[0].allValidate().all());
+      assertTrue(f[0].allValidate().isValid());
     });
   }
 }

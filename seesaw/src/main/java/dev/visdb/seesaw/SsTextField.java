@@ -119,26 +119,25 @@ public class SsTextField extends JTextField implements SsComponent {
    * @return 
    */
   @Override
-  public boolean baseValidate() {
+  public ValidationCheck baseValidate() {
     if (debug) {
       String text = getText();
-      return text == null || !text.endsWith("YY");
+      return ValidationCheck.errorUnless(text == null || !text.endsWith("YY"),
+          () -> sf("Base validation of '%s' failed", getColumnName()));
     }
-    return true;
+    return ValidationCheck.OK;
   }
   /**
    * @return 
    */
   @Override
-  public boolean componentValidate() {
+  public ValidationCheck componentValidate() {
     if (debug) {
-      if (validationMsg(Validation.COMPONENT).equals(Validation.COMPONENT.toString()+" failed"))
-        setValidationMsg(Validation.COMPONENT, (ssComp) -> sf(
-            "Component validation of '%s' failed", ssComp.getColumnName()));
       String text = getText();
-      return text == null || !text.endsWith("ZZ");
+      return ValidationCheck.errorUnless(text == null || !text.endsWith("ZZ"),
+          () -> sf("Component validation of '%s' failed", getColumnName()));
     }
-    return true;
+    return ValidationCheck.OK;
   }
 
   // /**

@@ -72,11 +72,11 @@ public class BackgroundDecorator extends FocusDecorator {
   public boolean decorate() {
     final ValidationResult valid = getSsComponent().allValidate();
     logger.log(TRACE,
-               () -> String.format("%s focus: %s, compValid %s, allValid: %s",
+               () -> String.format("%s focus: %s, valid: %s",
                                    decoComp().getClass().getSimpleName(),
-                                   hasFocus(), valid.comp(), valid.all()));
+                                   hasFocus(), valid));
     if (SsUtils.findDecoratorPanel((Component)getSsComponent()) == null)
-      return valid.all();
+      return valid.isValid();
 
     ComponentState state = ComponentState.getComponentState(getSsComponent(), valid);
     Color color = state.isError()      ? errorBackgroundColor
@@ -87,7 +87,7 @@ public class BackgroundDecorator extends FocusDecorator {
 
     getSsComponent().decorateText(valid);
 
-    return valid.all();
+    return valid.isValid();
   }
 
   private static Color defaultBackgroundColor;

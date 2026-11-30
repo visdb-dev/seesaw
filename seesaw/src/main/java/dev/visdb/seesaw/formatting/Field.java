@@ -10,6 +10,8 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.formatting;
 
+import static dev.visdb.seesaw.utils.JStuff.sf;
+
 /**
  * Base class for formatted fields.
  */
@@ -29,8 +31,9 @@ public abstract class Field extends SsFormattedTextField {
    */
 
   @Override
-  public boolean componentValidate() {
-    return getValue() != null || getAllowNull();
+  public ValidationCheck componentValidate() {
+    return ValidationCheck.errorUnless(getValue() != null || getAllowNull(),
+        () -> sf("Null not allowed for %s", getColumnName()));
   }
 }
 // vi: sw=2 ts=8
