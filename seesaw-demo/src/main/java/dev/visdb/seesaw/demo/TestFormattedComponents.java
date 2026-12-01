@@ -118,6 +118,7 @@ public class TestFormattedComponents extends JFrame {
   SsIntegerField fmtSSIntegerField = new SsIntegerField();
   SsIntegerField fmtSSIntegerFieldNull = new SsIntegerField();
   SsNumericField fmtSSNumericField = new SsNumericField();
+  //SsNumericField fmtSSNumericField = new SsNumericField(16, 2);
   SsPercentField fmtSSPercentField = new SsPercentField();
   SsSSNField fmtSSSSNField = new SsSSNField();
   SsTimeField fmtSSTimeField = new SsTimeField();

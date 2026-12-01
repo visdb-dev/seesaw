@@ -62,7 +62,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import javax.sql.rowset.spi.SyncFactory;
 import javax.sql.rowset.spi.SyncFactoryException;
@@ -110,16 +109,6 @@ public class MainClass extends JFrame {
   public static final String DATABASE_NAME = "suppliers_and_parts";
 
   static final Map<String, Object> globalHints = new HashMap<>();
-
-  static {
-    if (Boolean.FALSE) {
-      // Get rid of unused warnings
-      Objects.nonNull(new SsUtils.DebugRowSetListenerFlag());
-      Objects.nonNull(new ForceConflict(0));
-      Objects.nonNull(new H2Trace(""));
-      Objects.nonNull(new MainClass().new LogManListener());
-    }
-  }
 
   static interface LoadDemoImages {}
   // https://h2database.com/html/features.html#trace_options
@@ -267,11 +256,6 @@ public class MainClass extends JFrame {
     }
   }
 
-  private class LogManListener implements ActionListener {
-    @Override
-    public void actionPerformed(ActionEvent e) {}
-  }
-
   /** component dimension */
   protected static final int buttonHeight = 25;
   /** component dimension */
@@ -403,7 +387,6 @@ public class MainClass extends JFrame {
     btnTestGrid.addActionListener(new MyButtonListener());
     btnTestFormatted.addActionListener(new MyButtonListener());
     btnRowSetSource.addMouseListener(new RowSetSourceMouseListener());
-    //btnLogMan.addActionListener(new LogManListener());
 
     // SET BUTTON DIMENSIONS
     btnExample1.setPreferredSize(buttonDim);
@@ -652,20 +635,24 @@ public class MainClass extends JFrame {
     // Pick decorator style, BORDER is default
     // May be overriden by command line option: --style=[SV|BG|BORDER]
     //
-    // setDecoratorStyle(SVUtils.SIMPLE_VALIDATION);
-    // setDecoratorStyle(Decorator.DecoratorStyle.BACKGROUND);
+    if(Boolean.FALSE)setDecoratorStyle(SVUtils.SIMPLE_VALIDATION);
+    if(Boolean.FALSE)setDecoratorStyle(Decorator.DecoratorStyle.BACKGROUND);
 
-    // Globals.setOption(H2Trace.class, new H2Trace(";TRACE_LEVEL_SYSTEM_OUT=3"));
-    // Globals.setOption(new SsUtils.DebugRowSetListenerFlag());
-    //
+    if(Boolean.FALSE) Globals.setOption(H2Trace.class,
+                                        new H2Trace(";TRACE_LEVEL_SYSTEM_OUT=3"));
+    if(Boolean.FALSE) Globals.setOption(SsUtils.DebugRowSetListenerFlag.class,
+                                        new SsUtils.DebugRowSetListenerFlag());
+    // For debug, enable this to force CachedRowSet conflict
+    if(Boolean.FALSE) Globals.setOption(ForceConflict.class,
+                                        new ForceConflict(1));
+
     // SELECT VALUE FROM INFORMATION_SCHEMA.SETTINGS WHERE NAME = 'info.VERSION';
-    // fixed in H2 Version 2.3.230 (2024-07-15
+    // fixed in H2 Version 2.3.230 (2024-07-15)
     // Globals.setOption(H2Workaround.class, new H2Workaround());
 
-    // For debug, enable this to force CachedRowSet conflict
-    //Globals.setOption(new ForceConflict(1));
 
     SeeSaw.init();
+
 
     boolean some_error = false;
     System.err.printf("java:%s vm:%s date:%s os:%s\n", System.getProperty("java.version"),

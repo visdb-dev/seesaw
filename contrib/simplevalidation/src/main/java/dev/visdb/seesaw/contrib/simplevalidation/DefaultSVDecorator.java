@@ -11,7 +11,9 @@
 
 package dev.visdb.seesaw.contrib.simplevalidation;
 
+import java.awt.Component;
 import java.awt.EventQueue;
+import java.util.function.Consumer;
 
 import javax.swing.JComponent;
 
@@ -23,12 +25,10 @@ import org.netbeans.validation.api.ui.ValidationUI;
 import org.netbeans.validation.api.ui.swing.SwingValidationGroup;
 import org.netbeans.validation.api.ui.swing.ValidationPanel;
 
-import dev.visdb.seesaw.decorators.BaseDecorator;
 import dev.visdb.seesaw.decorators.ComponentState;
-import dev.visdb.seesaw.decorators.SsCompFocusListener;
+import dev.visdb.seesaw.decorators.FocusDecorator;
 import dev.visdb.seesaw.utils.SsComponent;
 import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
-
 
 /**
  * This decorator can be attached to any SsComponent.
@@ -43,7 +43,7 @@ import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
  */
 // and it is a combined ValidationItem/Validator,
 // see DefaultValidationItem below.
-public class DefaultSVDecorator extends BaseDecorator {
+public class DefaultSVDecorator extends FocusDecorator {
   /** create Decorator */
   public DefaultSVDecorator() {
   }
@@ -52,7 +52,22 @@ public class DefaultSVDecorator extends BaseDecorator {
   private JComponent decoratorTarget;
 
   private SVBorder border;
-  private SsCompFocusListener focusListener;
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  protected Consumer<Component> createFocusChangeNotifier() {
+    return comp -> {
+      // System.err.printf("*** DefaultSVDecorator (%s) - notifyFocusChange: %s, focused: %s\n",
+      //                     objectID(component), objectID(c), c.isFocusOwner());
+      if (comp.isFocusOwner())
+        border.draw();
+      else
+        border.clear();
+      decorate();
+    };
+  }
 
   /**
    * {@inheritDoc }
@@ -61,15 +76,6 @@ public class DefaultSVDecorator extends BaseDecorator {
   public void install(SsComponent ssComp) {
     super.install(ssComp);
     border = SVBorder.get(getSsComponent());
-    focusListener = new SsCompFocusListener(ssComp, (c) -> {
-      // System.err.printf("*** DefaultSVDecorator (%s) - notifyFocusChange: %s, focused: %s\n",
-      //                     objectID(component), objectID(c), c.isFocusOwner());
-      if (c.isFocusOwner())
-        border.draw();
-      else
-        border.clear();
-    });
-    focusListener.addFocusListener();
   }
 
   /**
@@ -80,7 +86,6 @@ public class DefaultSVDecorator extends BaseDecorator {
     ValidationPanel valiPanel = SVUtils.findDecoratorPanel(getSsComponent());
     if (valiPanel != null && valItem != null)
       valiPanel.getValidationGroup().remove(valItem);
-    focusListener.removeFocusListener();
     super.uninstall();
   }
   

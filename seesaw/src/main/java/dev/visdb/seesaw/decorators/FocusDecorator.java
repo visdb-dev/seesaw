@@ -43,7 +43,9 @@
 
 package dev.visdb.seesaw.decorators;
 
+import java.awt.Component;
 import java.lang.System.Logger;
+import java.util.function.Consumer;
 
 import dev.visdb.seesaw.utils.JStuff;
 import dev.visdb.seesaw.utils.SsComponent;
@@ -54,13 +56,21 @@ import dev.visdb.seesaw.utils.SsComponent;
 public abstract class FocusDecorator extends BaseDecorator implements Decorator {
   private SsCompFocusListener focusListener;
 
+  /**
+   * The notifier is invoked when the component's focus gained/lost.
+   * This default does {@code decorate()}. A notifier can use
+   * {@code comp.isFocusOwner()} if it cares.
+   * @return the notifier
+   */
+  protected Consumer<Component> createFocusChangeNotifier() {
+    return comp -> decorate();
+  }
+
   /** {@inheritDoc} */
   @Override
   public void install(SsComponent comp) {
     super.install(comp);
-    focusListener = new SsCompFocusListener(comp, (c) -> {
-      decorate();
-    }, () -> logger());
+    focusListener = new SsCompFocusListener(comp, createFocusChangeNotifier(), () -> logger());
     focusListener.addFocusListener();
   }
 
