@@ -44,9 +44,7 @@ package dev.visdb.seesaw.formatting;
 
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
-import java.text.SimpleDateFormat;
 
-import javax.swing.text.DateFormatter;
 import javax.swing.text.DefaultFormatterFactory;
 
 import dev.visdb.seesaw.utils.JStuff;
@@ -125,7 +123,7 @@ public class SsDateField extends DateTimeField {
     return new MaskFormatterFactory.Builder<>(formatMask)
         .ssFormat(format)
         .stringValidator(DateTimeField::stringValidator)
-        .converter(new DateFormatter(new SimpleDateFormat(editPattern)))
+        .converter(new DateTimeConverter(DateTimeConverter.Kind.DATE, editPattern))
         .placeholderCharacter('_')
         .build();
   }

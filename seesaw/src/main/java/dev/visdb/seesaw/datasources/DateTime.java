@@ -261,7 +261,19 @@ public class DateTime {
                       .toFormatter());
   }
 
-  private record DtoParse(Temporal dto, boolean isError, Exception ex) {}
+/**
+   * Check that the local date-time exists in the JVM's time zone; a time
+   * in the gap when the clocks go forward does not.
+   * {@link Timestamp#valueOf(LocalDateTime)} would silently move it, for
+   * example 02:30 to 03:30.
+   * @param ldt local date-time
+   * @return true if it exists
+   */
+  public static boolean existsLocally(LocalDateTime ldt) {
+    return Timestamp.valueOf(ldt).toLocalDateTime().equals(ldt);
+  }
+
+    private record DtoParse(Temporal dto, boolean isError, Exception ex) {}
 
   private static final Set<JDBCType> dateTimeHandled
       = EnumSet.of(JDBCType.DATE, JDBCType.TIME, JDBCType.TIMESTAMP);
@@ -289,6 +301,10 @@ public class DateTime {
               case LocalDate ld -> LocalDateTime.of(ld, LocalTime.of(0, 0));
               default -> null; // impossible
             };
+            if (dto instanceof LocalDateTime ldt && !existsLocally(ldt)) {
+              logger.log(DEBUG, () -> sf("%s '%s' is in a DST gap", comp.getColumnForLog(), text));
+              return new DtoParse(null, true, null);
+            }
           }
         }
         return new DtoParse(dto, false, null);
@@ -332,10 +348,32 @@ public class DateTime {
     JDBCType jdbcType = comp.getColumnJDBCType();
     return switch (jdbcType) {
       case DATE -> Date.valueOf((LocalDate) dto);
-      case TIME -> Time.valueOf((LocalTime) dto);
+      case TIME -> toTime((LocalTime) dto);
       case TIMESTAMP -> Timestamp.valueOf((LocalDateTime) dto);
       default -> throw new IllegalArgumentException(sf("%s not handled", jdbcType));
     };
+  }
+
+  /**
+   * The LocalTime of a java.sql.Time, with its milliseconds;
+   * {@link Time#toLocalTime()} drops them.
+   * @param time the time
+   * @return local time
+   */
+  public static LocalTime toLocalTime(Time time) {
+    return new Timestamp(time.getTime()).toLocalDateTime().toLocalTime();
+  }
+
+  /**
+   * A java.sql.Time with the LocalTime's milliseconds;
+   * {@link Time#valueOf(LocalTime)} drops them. Finer digits are lost.
+   * @param lt local time
+   * @return time
+   */
+  public static Time toTime(LocalTime lt) {
+    Time t = Time.valueOf(lt);
+    t.setTime(t.getTime() + lt.getNano() / 1_000_000);
+    return t;
   }
 
   /**
@@ -395,7 +433,7 @@ public class DateTime {
       case TIME -> {
         LocalTime lt = jdbcDateTimeObject instanceof LocalTime lt1
                            ? lt1
-                           : ((Time) jdbcDateTimeObject).toLocalTime();
+                           : toLocalTime((Time) jdbcDateTimeObject);
         return lt.format(formatter);
       }
       case DATE -> {

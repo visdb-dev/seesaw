@@ -121,7 +121,11 @@ public class SsTimestampField extends DateTimeField {
     return new MaskFormatterFactory.Builder<>(formatMask)
         .ssFormat(format)
         .stringValidator(DateTimeField::stringValidator)
-        .converter(new DateFormatter(new SimpleDateFormat(editPattern)))
+        .converter(format == SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ
+                   // deprecated, not implemented; java.time can't format a
+                   // timestamp's offset, there is none
+                   ? new DateFormatter(new SimpleDateFormat(editPattern))
+                   : new DateTimeConverter(DateTimeConverter.Kind.TIMESTAMP, editPattern))
         .placeholderCharacter('_')
         .build();
   }

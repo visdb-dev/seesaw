@@ -50,6 +50,7 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -898,12 +899,30 @@ public class RowSetOps {
         dbValue = convertToType(updatedValue, jdbcType);
         //dbValue = updatedValue; // Let DB convert.
       // clang-format on
-      case DATE, TIME, TIMESTAMP -> // TODO: use convertObjectType when...
+      case TIME -> {
+        // Write a LocalTime, which keeps all of the fraction; java.sql.Time
+        // has only milliseconds. A driver without JDBC 4.2 throws.
+        // TODO: DbSupport could say whether LocalTime is supported.
+        // The returned DbUpdate keeps the java.sql.Time, to millis, as
+        // the value seen by events and undo/redo.
+        Object time = getSQLDateTimeObject(updatedValue, comp);
+        if (DateTime.getDateTimeObject(updatedValue, comp) instanceof LocalTime lt) {
+          rowSet.updateObject(columnIndex, lt);
+          return new DbUpdate(time);
+        }
+        dbValue = time;
+      }
+      case DATE, TIMESTAMP -> // TODO: use convertObjectType when...
         dbValue = getSQLDateTimeObject(updatedValue, comp);
       default ->
         // TODO: SSSQLExceptionUnhandledType
         throw new IllegalStateException("switch cases out of sync");
     } // end switch
+    // Not blank, so null means the date/time text did not parse, or is
+    // in a DST gap; don't write null.
+    if (dbValue == null)
+      throw new SqlConversionException(sf("'%s' is not a valid %s for %s",
+                                          updatedValue, jdbcType, comp.getColumnForLog()));
     rowSet.updateObject(columnIndex, dbValue);
     return new DbUpdate(dbValue);
   } // end protected void updateColumnText(String _updatedValue, String _columnName)

@@ -63,6 +63,8 @@ import javax.swing.InputVerifier;
 import javax.swing.JComponent;
 import javax.swing.JFormattedTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DefaultFormatter;
@@ -218,6 +220,19 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
     if (verifyingText)
       return;
 
+    // The first character typed into an empty field, while the null
+    // formatter is in place, is committed as a String to switch to the
+    // field's formatter. Write it only if the field's formatter makes it a
+    // value, for example a one character mask or a number; "1" for a date
+    // is not a value yet.
+    Object switchValue = null;
+    if (pce.getNewValue() instanceof String text
+        && getFormatter() instanceof FormatterFactory.NullFormatter) {
+      switchValue = nullSwitchValue(text);
+      if (switchValue == null)
+        return;
+    }
+
     // TODO: listener's bombarded when getting focus and null involved.
     //		 Use a document listener for doing "checkRowOK()";
     //		 then can avoid the Objects.equals stuff.
@@ -240,7 +255,7 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
       return;
     }
 
-    final Object currentValue = ftf.getValue();
+    final Object currentValue = switchValue != null ? switchValue : ftf.getValue();
 
     logger.log(DEBUG,
                () -> sf("%s: to database '%s' type %s.", getColumnForLog(), currentValue,
@@ -262,6 +277,26 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
     }
     if (someError)
       postColumnChangeStartError(ftf, currentValue);
+  }
+
+  /**
+   * The value the field's own formatter makes of the text typed while the
+   * null formatter is in place.
+   * @param text the typed text
+   * @return the value, null if the text is not a value
+   */
+  private Object nullSwitchValue(String text) {
+    if (!(getFormatterFactory() instanceof DefaultFormatterFactory ff))
+      return null;
+    AbstractFormatter formatter = ff.getEditFormatter() != null
+                                  ? ff.getEditFormatter() : ff.getDefaultFormatter();
+    if (formatter == null)
+      return null;
+    try {
+      return formatter.stringToValue(text);
+    } catch (ParseException ex) {
+      return null;
+    }
   }
 
   /**
@@ -422,6 +457,32 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
     addPropertyChangeListener("editValid", (e) -> {
       logger.log(TRACE, sf("editValid: isValid %s", e.getNewValue()));
       decorate();
+    });
+    // While the text is not valid, editValid does not change as typing
+    // goes on, but the message can, for example from "format mismatch"
+    // to "not a valid time"; decorate after each change.
+    getDocument().addDocumentListener(new DocumentListener() {
+      @Override
+      public void insertUpdate(DocumentEvent e) {
+        decorateIfInvalid();
+      }
+
+      @Override
+      public void removeUpdate(DocumentEvent e) {
+        decorateIfInvalid();
+      }
+
+      @Override
+      public void changedUpdate(DocumentEvent e) {
+      }
+    });
+  }
+
+  /** After the formatter has handled the edit, decorate if not valid. */
+  private void decorateIfInvalid() {
+    SwingUtilities.invokeLater(() -> {
+      if (!isEditValid())
+        decorate();
     });
   }
 

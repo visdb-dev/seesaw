@@ -96,3 +96,50 @@ API changes, not compatible:
   its message.
 - ValidationResult's boolean components and all() and firstFail() are
   replaced; use isValid() for all().
+
+Date, time and timestamp fields parse the text strictly by the field's
+own type with the new DateTimeConverter, instead of a lenient
+SimpleDateFormat; 02/29/2026 or a month of 13 is an error, before it
+rolled over. Before, the text was validated by the column's type, so an
+unbound field, or an SsTimestampField on a DATE column, was never
+valid. A timestamp that does not exist in the JVM's time zone, in the
+gap when the clocks go forward, is an error; before, 02:30 silently
+became 03:30. The value is checked against the column: an error if the
+time of day would be lost (DATE column), the date would be lost (TIME
+column), or a time has no date (DATE or TIMESTAMP column); a warning if
+it has more fraction of second digits than a TIME or TIMESTAMP column's
+scale. Whether the database rounds or truncates differs by server.
+cleanField() sets the current date or time to the second, as the
+field's type; before, a java.util.Date. The deprecated
+TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ format is unchanged.
+The factories' converter is now a DateTimeConverter, not a
+DateFormatter; code that looks for a DateFormatter, for example to call
+setLenient(false), no longer finds one and no longer needs to. The
+column check is in DateTimeField; a field that is not a DateTimeField
+but uses SsDateField.createFormatterFactory, or the time or timestamp
+one, gets the strict parse but not the column check.
+Text that fills the mask but is not a date/time, such as 02/30/2020,
+24:00:00 or a time in the DST gap, throws
+DateTimeConverter.InvalidDateTimeException, a ParseException whose
+reason() is used in the message, "<col>: 02/30/2020 is not a valid
+date"; incomplete text is still "format mismatch".
+
+Formatted fields: the first character typed into an empty field that
+allows null is written only if the field's formatter makes a value of
+it, as for a number or a one character mask; before, it was written as
+text, so "1" in a date field was written as null. While the text is not
+valid, the decoration and its message follow each edit; before, the
+first message stayed until focus was lost.
+
+A TIME column's fraction of a second is kept as text: SsTextField and
+other text components show milliseconds, for example 10:15:30.123, and
+text written to a TIME column keeps all of its fraction. Before, both
+dropped the fraction. Text shows only milliseconds since values are
+java.sql.Time; the whole fraction needs java.time values.
+
+Timestamp text in the DST gap, such as 2026-03-08 02:30:00 in Los
+Angeles, is invalid for a text component, the SsTable cell editor and
+paste (DateTime.existsLocally); before, it was silently written as
+03:30. Text written to a DATE, TIME or TIMESTAMP column that is not a
+valid date/time is now an error, SqlConversionException; before, null
+was written.
