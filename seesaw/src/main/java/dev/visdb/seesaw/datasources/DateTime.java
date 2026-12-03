@@ -35,9 +35,11 @@ import java.sql.JDBCType;
 import java.sql.SQLException;
 import java.sql.Time;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
@@ -355,6 +357,82 @@ public class DateTime {
   }
 
   /**
+   * Parse the text for the column, see {@link #getDateTimeObject(String, RSC)},
+   * as the column's Java type, {@link ConvertType#findJavaTypeClass(JDBCType)}:
+   * by default LocalDate, LocalTime or LocalDateTime.
+   * @param text date/time text
+   * @param comp target column
+   * @return a date/time object, null if can't parse or blank
+   */
+  public static Object getDateTimeValue(String text, RSC comp) {
+    DtoParse dtoParse = internalDateTimeColumnParse(text, comp);
+    Temporal dto = dtoParse.dto();
+    if (dtoParse.isError() || dto == null) // null for blank text
+      return null;
+    try {
+      return ConvertType.convertToType(dto, comp.getColumnJDBCType());
+    } catch (SQLException ex) {
+      return null;
+    }
+  }
+
+  /**
+   * Convert a date/time value to LocalDate, LocalTime or LocalDateTime;
+   * java.sql.Time keeps its milliseconds, java.util.Date is in the JVM's
+   * time zone.
+   * @param value date/time value
+   * @return converted value, null if not a date/time
+   */
+  public static Temporal toJavaTime(Object value) {
+    return switch (value) {
+      case LocalDate ld -> ld;
+      case LocalTime lt -> lt;
+      case LocalDateTime ldt -> ldt;
+      case java.sql.Date d -> d.toLocalDate();
+      case Time t -> toLocalTime(t);
+      case Timestamp ts -> ts.toLocalDateTime();
+      case java.util.Date d -> LocalDateTime.ofInstant(Instant.ofEpochMilli(d.getTime()),
+                                                       ZoneId.systemDefault());
+      case null, default -> null;
+    };
+  }
+
+  /**
+   * Convert a date/time value to the java.time type for a DATE, TIME or
+   * TIMESTAMP column: LocalDate, LocalTime or LocalDateTime. A date for a
+   * timestamp is at midnight; a time for a timestamp is on 1970-01-01.
+   * Losing the time of a timestamp for a DATE, or its date for a TIME,
+   * is allowed.
+   * @param value date/time value
+   * @param jdbcType DATE, TIME or TIMESTAMP
+   * @return converted value, null if the value is not a date/time,
+   *         or is a date for TIME or a time for DATE
+   */
+  public static Temporal toJavaTime(Object value, JDBCType jdbcType) {
+    Temporal t = toJavaTime(value);
+    return switch (t) {
+      case null -> null;
+      case LocalDateTime ldt -> switch (jdbcType) {
+        case DATE -> ldt.toLocalDate();
+        case TIME -> ldt.toLocalTime();
+        case TIMESTAMP -> ldt;
+        default -> null;
+      };
+      case LocalDate ld -> switch (jdbcType) {
+        case DATE -> ld;
+        case TIMESTAMP -> ld.atStartOfDay();
+        default -> null;
+      };
+      case LocalTime lt -> switch (jdbcType) {
+        case TIME -> lt;
+        case TIMESTAMP -> LocalDate.EPOCH.atTime(lt);
+        default -> null;
+      };
+      default -> null;
+    };
+  }
+
+  /**
    * The LocalTime of a java.sql.Time, with its milliseconds;
    * {@link Time#toLocalTime()} drops them.
    * @param time the time
@@ -387,7 +465,7 @@ public class DateTime {
   public static String getDateTimeText(RSC comp) throws SQLException {
     JDBCType jdbcType = comp.getColumnJDBCType();
     // TODO: should there be a way to do a switch on type, use getDate...?
-    Object o = comp.getRowSet().getObject(comp.getColumnIndex());
+    Object o = RowSetOps.readColumn(comp.getRowSet(), comp.getColumnIndex());
     // TODO: derived 3rd arg from comp.getSsFormat
     return getDateTimeText(o, jdbcType, null);
   }
@@ -429,30 +507,11 @@ public class DateTime {
     if (formatter == null)
       throw new IllegalArgumentException(sf("%s not handled", jdbcType));
 
-    switch (jdbcType) {
-      case TIME -> {
-        LocalTime lt = jdbcDateTimeObject instanceof LocalTime lt1
-                           ? lt1
-                           : toLocalTime((Time) jdbcDateTimeObject);
-        return lt.format(formatter);
-      }
-      case DATE -> {
-        LocalDate ld = jdbcDateTimeObject instanceof LocalDate ld1
-                           ? ld1
-                           : ((Date) jdbcDateTimeObject).toLocalDate();
-        return ld.format(formatter);
-      }
-      case TIMESTAMP -> {
-        LocalDateTime ldt = jdbcDateTimeObject instanceof LocalDateTime ldt1
-                                ? ldt1
-                                : ((Timestamp) jdbcDateTimeObject).toLocalDateTime();
-        return ldt.format(formatter);
-      }
-      default -> {
-        // Impossible since have a formatter.
-        throw new IllegalArgumentException(sf("Impossible: %s", jdbcType));
-      }
-    }
+    Temporal t = toJavaTime(jdbcDateTimeObject, jdbcType);
+    if (t == null)
+      throw new IllegalArgumentException(sf("%s: can't format %s", jdbcType,
+                                            jdbcDateTimeObject.getClass().getName()));
+    return formatter.format(t);
   }
 
   // These unused static methods, could be revived and take a JDBCType param.

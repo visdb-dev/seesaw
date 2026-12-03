@@ -90,6 +90,7 @@ public class DstGapTextTest {
       assertFalse(DateTime.dateTimeColumnValidate("2026-03-08 02:30:00", f[0]));
       assertTrue(DateTime.dateTimeColumnValidate("2026-03-08 03:30:00", f[0]));
       assertNull(DateTime.getSQLDateTimeObject("2026-03-08 02:30:00", f[0]));
+      assertNull(DateTime.getDateTimeValue("2026-03-08 02:30:00", f[0]));
 
       // RowSetOps directly; through the component, a dialog reports it
       assertThrows(SqlConversionException.class,
@@ -98,9 +99,9 @@ public class DstGapTextTest {
                    () -> RowSetOps.updateColumnText(f[0], "not a date"));
       RowSetOps.updateColumnText(f[0], "2026-03-08 03:30:00");
       rs[0].updateRow();
-      // Not getString(): H2's session zone may be from another test.
+      // A LocalDateTime is written and read without a time zone.
       assertEquals(LocalDateTime.of(2026, 3, 8, 3, 30),
-                   rs[0].getTimestamp("c_ts").toLocalDateTime());
+                   RowSetOps.readColumn(rs[0], f[0].getColumnIndex()));
     });
   }
 }

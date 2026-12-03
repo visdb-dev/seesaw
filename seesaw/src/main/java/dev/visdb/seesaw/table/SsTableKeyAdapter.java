@@ -56,6 +56,9 @@ import java.lang.System.Logger;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.sql.Date;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -100,7 +103,7 @@ public class SsTableKeyAdapter extends KeyAdapter {
       final RSC comp = RSC.get(ssTable.getRowsModel(),
                                ssTable.convertColumnIndexToModel(column) + 1);
       if (DateTime.isHandledDateTimeJDBCType(comp.getColumnJDBCType())) {
-        final Object dateTime = DateTime.getSQLDateTimeObject(value.trim(), comp);
+        final Object dateTime = DateTime.getDateTimeValue(value.trim(), comp);
         if (dateTime == null)
           throw new IllegalArgumentException(
               sf("not a valid %s", comp.getColumnJDBCType().getName()));
@@ -116,6 +119,12 @@ public class SsTableKeyAdapter extends KeyAdapter {
         // DATE CLASS DOESN'T HAVE A CONSTRUCTOR THAT TAKES A STRING
         if (java.sql.Date.class.isAssignableFrom(objectClass)) {
           newValue = Date.valueOf(value);
+        } else if (objectClass.equals(LocalDate.class)) {
+          newValue = LocalDate.parse(value.trim());
+        } else if (objectClass.equals(LocalTime.class)) {
+          newValue = LocalTime.parse(value.trim());
+        } else if (objectClass.equals(LocalDateTime.class)) {
+          newValue = LocalDateTime.parse(value.trim().replace(' ', 'T'));
         } else if (objectClass.equals(Object.class)) {
           newValue = value;
         } else {

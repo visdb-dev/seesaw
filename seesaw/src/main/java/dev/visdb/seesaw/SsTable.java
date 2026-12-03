@@ -49,7 +49,7 @@ import java.beans.Beans;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.reflect.Constructor;
-import java.sql.Date;
+
 import java.sql.JDBCType;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -91,6 +91,7 @@ import javax.swing.table.TableRowSorter;
 
 import com.raelity.jdk.sun.swing.table.TableSortHeaderRenderer;
 
+import dev.visdb.seesaw.datasources.DateTime;
 import dev.visdb.seesaw.datasources.RSC;
 import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.html.SsHtml;
@@ -104,7 +105,7 @@ import dev.visdb.seesaw.table.SsTableModel;
 import dev.visdb.seesaw.utils.JStuff;
 
 import static dev.visdb.seesaw.datasources.DateTime.getDateTimeText;
-import static dev.visdb.seesaw.datasources.DateTime.getSQLDateTimeObject;
+import static dev.visdb.seesaw.datasources.DateTime.getDateTimeValue;
 import static dev.visdb.seesaw.utils.JStuff.sf;
 import static java.lang.System.Logger.Level.*;
 
@@ -494,7 +495,7 @@ public class SsTable extends JTable {
     @Override
     public Object getCellEditorValue() {
       String strDate = ((JTextField) getComponent()).getText();
-      return (Date) getSQLDateTimeObject(strDate, RSC.get(rowsModel, cIdx + 1));
+      return getDateTimeValue(strDate, RSC.get(rowsModel, cIdx + 1));
     }
 
     @Override
@@ -511,7 +512,7 @@ public class SsTable extends JTable {
     }
 
     public boolean parseDate(String value) {
-      Object dto = getSQLDateTimeObject(value, RSC.get(rowsModel, cIdx + 1));
+      Object dto = getDateTimeValue(value, RSC.get(rowsModel, cIdx + 1));
       return dto != null;
     }
 
@@ -639,8 +640,8 @@ public class SsTable extends JTable {
      */
     @Override
     public void setValue(Object value) {
-      if (value instanceof java.sql.Date date) {
-        String strDate = getDateTimeText(date, RSC.get(rowsModel, cIdx + 1));
+      if (DateTime.toJavaTime(value) != null) {
+        String strDate = getDateTimeText(value, RSC.get(rowsModel, cIdx + 1));
         setHorizontalAlignment(SwingConstants.CENTER);
         setCellText(strDate);
       } else {

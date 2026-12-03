@@ -13,6 +13,7 @@
 package dev.visdb.seesaw.datasources;
 
 import java.awt.EventQueue;
+import java.time.LocalTime;
 import javax.sql.RowSet;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -74,13 +75,13 @@ public class TimeTextTest {
       RowsModel.create(rs[0]).bind(f[0], "c_t");
     });
     onEdt(() -> {
-      // undo/redo is on; its value is a java.sql.Time
-      assertEquals("10:15:30.123", f[0].getColumnText());
+      // undo/redo holds a LocalTime, all of the fraction
+      assertEquals("10:15:30.123456", f[0].getColumnText());
       assertTrue(f[0].setColumnText("11:22:33.456789"));
       rs[0].updateRow();
-      // JdbcRowSetImpl doesn't do getObject(String, Class)
       assertEquals("11:22:33.456789", rs[0].getString("c_t"));
-      assertEquals("11:22:33.456", f[0].getColumnText());
+      assertEquals("11:22:33.456789", f[0].getColumnText());
+      assertEquals(LocalTime.of(11, 22, 33, 456_789_000), f[0].getColumnObject());
     });
   }
 }

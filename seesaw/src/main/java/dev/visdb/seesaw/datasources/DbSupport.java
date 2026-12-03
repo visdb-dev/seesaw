@@ -47,6 +47,11 @@ import java.sql.Connection;
 import java.sql.JDBCType;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.Temporal;
 import java.util.Locale;
 
 import javax.sql.RowSet;
@@ -130,6 +135,44 @@ public interface DbSupport {
   default String createRownumQuery(String selectColumns, String rownumberColumn, String tableName,
                                    String trailingClause) {
     return null;
+  }
+
+  /**
+   * Parse the database's text for a DATE, TIME or TIMESTAMP value, as from
+   * {@code ResultSet.getString}. Used when a java.time value can't be read
+   * directly; the text keeps what a java.sql value can lose: all of the
+   * fraction of a second, a time in the JVM's DST gap, and dates before 1582.
+   * <p>
+   * This default expects ISO: {@code 2026-11-23}, {@code 10:15:30.123456},
+   * {@code 2026-11-23 10:15:30.123456}, with a space or a {@code T}.
+   * Override for a database whose text is not ISO.
+   * @param text the database's text, not null
+   * @param jdbcType DATE, TIME or TIMESTAMP
+   * @return LocalDate, LocalTime or LocalDateTime; null if it can't parse
+   */
+  default Temporal parseDateTime(String text, JDBCType jdbcType) {
+    return parseIsoDateTime(text, jdbcType);
+  }
+
+  /**
+   * The default {@link #parseDateTime(String, JDBCType)}, ISO text.
+   * @param text the database's text
+   * @param jdbcType DATE, TIME or TIMESTAMP
+   * @return LocalDate, LocalTime or LocalDateTime; null if it can't parse
+   */
+  static Temporal parseIsoDateTime(String text, JDBCType jdbcType) {
+    if (text == null)
+      return null;
+    try {
+      return switch (jdbcType) {
+        case DATE -> LocalDate.parse(text.trim());
+        case TIME -> LocalTime.parse(text.trim());
+        case TIMESTAMP -> LocalDateTime.parse(text.trim().replace(' ', 'T'));
+        default -> null;
+      };
+    } catch (DateTimeParseException ex) {
+      return null;
+    }
   }
 
   /**

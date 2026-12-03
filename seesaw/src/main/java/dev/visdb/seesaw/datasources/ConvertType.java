@@ -50,6 +50,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
+import java.time.temporal.Temporal;
 import java.util.Date;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -92,8 +93,46 @@ public class ConvertType {
     overrideJdbcToJavaType.put(JDBCType.TIME_WITH_TIMEZONE, OffsetTime.class);
     overrideJdbcToJavaType.put(JDBCType.TIMESTAMP_WITH_TIMEZONE, OffsetDateTime.class);
 
+    // Date/time values are java.time, the JDBC 4.2 types.
+    overrideJdbcToJavaType.put(JDBCType.DATE, LocalDate.class);
+    overrideJdbcToJavaType.put(JDBCType.TIME, LocalTime.class);
+    overrideJdbcToJavaType.put(JDBCType.TIMESTAMP, LocalDateTime.class);
+
     // overrideJdbcToJavaType.put(JDBCType.SMALLINT, Byte.class);
     // overrideJdbcToJavaType.put(JDBCType.TINYINT, Short.class);
+  }
+
+  /**
+   * Interim, to be removed soon: make DATE, TIME or TIMESTAMP values the
+   * old java.sql type; the default is java.time. Call it once, before
+   * {@code SeeSaw.init()} and before any component is bound; values
+   * already read keep their type.
+   * <p>
+   * For example, for old code that casts to {@code java.sql.Date}:
+   * {@snippet :
+   *   ConvertType.interimSetJavaDateTimeType(JDBCType.DATE, java.sql.Date.class);
+   *   ConvertType.interimSetJavaDateTimeType(JDBCType.TIME, java.sql.Time.class);
+   *   ConvertType.interimSetJavaDateTimeType(JDBCType.TIMESTAMP, java.sql.Timestamp.class);
+   * }
+   * With java.sql.Time, a time has only milliseconds.
+   * @param jdbcType DATE, TIME or TIMESTAMP
+   * @param type the java.sql or the java.time class for jdbcType
+   * @throws IllegalArgumentException if the type does not go with jdbcType
+   * @deprecated A transitional aid while an application moves to java.time;
+   *             convert with {@code java.sql.Date.valueOf(LocalDate)} and
+   *             the like instead.
+   */
+  @Deprecated(forRemoval = true)
+  public static void interimSetJavaDateTimeType(JDBCType jdbcType, Class<?> type) {
+    boolean ok = switch (jdbcType) {
+      case DATE -> type == LocalDate.class || type == java.sql.Date.class;
+      case TIME -> type == LocalTime.class || type == java.sql.Time.class;
+      case TIMESTAMP -> type == LocalDateTime.class || type == java.sql.Timestamp.class;
+      default -> false;
+    };
+    if (!ok)
+      throw new IllegalArgumentException(sf("%s can't be %s", jdbcType, type.getName()));
+    overrideJdbcToJavaType.put(jdbcType, type);
   }
 
   // Only types listed here allowed for "findJavaTypeClass()";
@@ -167,37 +206,30 @@ public class ConvertType {
     return false;
   }
 
-  /** Both source and target are date */
+  /** The column kind of a date/time Clazz; UTILDATE is a TIMESTAMP. */
+  private static JDBCType dateKind(Clazz c) {
+    return switch (c) {
+      case DATE, LOCALDATE -> JDBCType.DATE;
+      case TIME, LOCALTIME -> JDBCType.TIME;
+      case TIMESTAMP, LOCALDATETIME, UTILDATE -> JDBCType.TIMESTAMP;
+      default -> null;
+    };
+  }
+
+  /** Both source and target are date. A java.sql type and its java.time
+   * type are the same; a TIMESTAMP can lose its date or time. */
   // TODO: OFFSETTIME, OFFSETDATETIME
   private static boolean checkConvertFromJdbcDateType(Clazz sourceJDBC, Clazz target) {
-    if (sourceJDBC == target) return true;
+    if (sourceJDBC == target || target == Clazz.UTILDATE) return true;
+    return checkDateKinds(dateKind(sourceJDBC), dateKind(target));
+  }
+
+  private static boolean checkDateKinds(JDBCType source, JDBCType target) {
+    if (source == null || target == null) return false;
+    if (source == target) return true;
     return switch (target) {
-      case UTILDATE -> true;
-      case DATE -> switch (sourceJDBC) {
-          case TIMESTAMP -> true;
-          default -> false;
-        };
-      case TIME -> switch (sourceJDBC) {
-          case TIMESTAMP -> true;
-          default -> false;
-        };
-      case TIMESTAMP -> switch (sourceJDBC) {
-          case DATE, TIME -> true;
-          default -> false;
-        };
-      case LOCALDATE -> switch (sourceJDBC) {
-          case DATE -> true;
-          default -> false;
-        };
-      case LOCALTIME -> switch (sourceJDBC) {
-          case TIME -> true;
-          default -> false;
-        };
-      case LOCALDATETIME -> switch (sourceJDBC) {
-          case TIMESTAMP -> true;
-          case DATE -> true;
-          default -> false;
-        };
+      case DATE, TIME -> source == JDBCType.TIMESTAMP;
+      case TIMESTAMP -> true;
       default -> false;
     };
   }
@@ -247,24 +279,7 @@ public class ConvertType {
   // TODO: OFFSETTIME, OFFSETDATETIME
   private static boolean checkConvertToJdbcDateType(Clazz targetJDBC, Clazz source) {
     if (targetJDBC == source) return true;
-    return switch (targetJDBC) {
-      case DATE ->
-        switch (source) {
-          case TIMESTAMP, UTILDATE, LOCALDATE, LOCALDATETIME -> true;
-          default -> false;
-        };
-      case TIME ->
-        switch (source) {
-          case TIMESTAMP, UTILDATE, LOCALTIME, LOCALDATETIME -> true;
-          default -> false;
-        };
-      case TIMESTAMP ->
-        switch (source) {
-          case DATE, TIME, UTILDATE, LOCALDATETIME -> true;
-          default -> false;
-        };
-      default -> false;
-    };
+    return checkDateKinds(dateKind(source), dateKind(targetJDBC));
   }
 
   /**
@@ -449,81 +464,23 @@ public class ConvertType {
     return CanNotConvert;
   }
 
+  /**
+   * Convert through java.time; a java.sql.Time keeps its milliseconds.
+   * A date for a time, or a time for a date, can not convert.
+   */
   private static Object internalConvertObjectDateType(Object sourceValue, Clazz source,
                                                       Clazz target) {
-    switch (target) {
-      case TIMESTAMP -> {
-        switch (source) {
-          case DATE, TIME, UTILDATE -> {
-            return new java.sql.Timestamp(((Date) sourceValue).getTime());
-          }
-          case LOCALDATETIME -> {
-            return java.sql.Timestamp.valueOf((LocalDateTime) sourceValue);
-          }
-        }
-      }
-      case DATE -> { // year,month,day at midnight - no time
-        // TODO: switch on sourceValue
-        switch (source) {
-          case UTILDATE -> {
-            java.sql.Timestamp ts = new java.sql.Timestamp(((Date) sourceValue).getTime());
-            return java.sql.Date.valueOf(ts.toLocalDateTime().toLocalDate());
-          }
-          case TIMESTAMP -> {
-            java.sql.Timestamp ts = ((java.sql.Timestamp) sourceValue);
-            return java.sql.Date.valueOf(ts.toLocalDateTime().toLocalDate());
-          }
-          case LOCALDATETIME -> {
-            return java.sql.Date.valueOf(((LocalDateTime) sourceValue).toLocalDate());
-          }
-          case LOCALDATE -> {
-            return java.sql.Date.valueOf((LocalDate) sourceValue);
-          }
-        }
-      }
-      case TIME -> {
-        switch (source) {
-          case UTILDATE -> {
-            java.sql.Timestamp ts = new java.sql.Timestamp(((Date) sourceValue).getTime());
-            return java.sql.Time.valueOf(ts.toLocalDateTime().toLocalTime());
-          }
-          case TIMESTAMP -> {
-            java.sql.Timestamp ts = ((java.sql.Timestamp) sourceValue);
-            return java.sql.Time.valueOf(ts.toLocalDateTime().toLocalTime());
-          }
-          case LOCALDATETIME -> {
-            return java.sql.Time.valueOf(((LocalDateTime) sourceValue).toLocalTime());
-          }
-          case LOCALTIME -> {
-            return java.sql.Time.valueOf((LocalTime) sourceValue);
-          }
-        }
-      }
-        // clang-format off
-      case LOCALDATETIME -> {
-        switch(source) {
-          case TIMESTAMP -> { return ((java.sql.Timestamp)sourceValue).toLocalDateTime(); }
-          case DATE -> { return ((java.sql.Date)sourceValue).toLocalDate().atStartOfDay(); }
-        }
-        // case TIME -> {
-        // 	LocalTime lt = ((java.sql.Time)sourceValue).toLocalTime()...;
-        // }
-      }
-      case LOCALDATE -> {
-        switch(source) {
-          //case TIMESTAMP -> { } ???
-          case DATE -> { return ((java.sql.Date)sourceValue).toLocalDate(); }
-        }
-      }
-      case LOCALTIME -> {
-        switch(source) {
-          //case TIMESTAMP -> { } ???
-          case TIME -> { return ((java.sql.Time)sourceValue).toLocalTime(); }
-        }
-      }
-    }
-    // clang-format on
-    return CanNotConvert;
+    Temporal t = DateTime.toJavaTime(sourceValue, dateKind(target));
+    if (t == null)
+      return CanNotConvert;
+    return switch (target) {
+      case LOCALDATE, LOCALTIME, LOCALDATETIME -> t;
+      case DATE -> java.sql.Date.valueOf((LocalDate) t);
+      case TIME -> DateTime.toTime((LocalTime) t);
+      case TIMESTAMP -> java.sql.Timestamp.valueOf((LocalDateTime) t);
+      case UTILDATE -> new Date(java.sql.Timestamp.valueOf((LocalDateTime) t).getTime());
+      default -> CanNotConvert;
+    };
   }
 
   /**

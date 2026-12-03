@@ -49,12 +49,20 @@ import java.sql.JDBCType;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.Temporal;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.sql.RowSet;
@@ -74,7 +82,6 @@ import static com.google.common.collect.Sets.immutableEnumSet;
 import static dev.visdb.seesaw.datasources.ConvertType.convertToType;
 import static dev.visdb.seesaw.datasources.ConvertType.findJavaTypeClass;
 import static dev.visdb.seesaw.datasources.ConvertType.getJDBCType;
-import static dev.visdb.seesaw.datasources.DateTime.getSQLDateTimeObject;
 import static dev.visdb.seesaw.datasources.JdbcDataTypeConversionTables.jdbcTypeToClass;
 import static dev.visdb.seesaw.utils.JStuff.sf;
 import static java.lang.System.Logger.Level.*;
@@ -530,7 +537,157 @@ public class RowSetOps {
         return comp.getColumnReader().apply(comp.getRowSet(), comp.getColumnIndex(), comp);
     }
 
-    return rsc.getRowSet().getObject(rsc.getColumnIndex());
+    return readColumn(rsc.getRowSet(), rsc.getColumnIndex());
+  }
+
+  /**
+   * Read the column's value from the current row. A DATE, TIME or
+   * TIMESTAMP is read as its Java type,
+   * {@link ConvertType#findJavaTypeClass(JDBCType)}, by default
+   * LocalDate, LocalTime or LocalDateTime; other types are
+   * {@code getObject(columnIndex)}.
+   * <p>
+   * A java.time value is read by the first of these steps that works:
+   * <ol>
+   * <li>{@code rowSet.getObject(columnIndex, LocalX.class)}; the JDK's
+   *     rowsets throw SQLFeatureNotSupportedException.
+   * <li>The driver's ResultSet, {@code rowSet.getStatement().getResultSet()},
+   *     if it is on the same row; see {@link #driverResultSet(RowSet)}.
+   * <li>{@link DbSupport#parseDateTime(String, JDBCType)} of
+   *     {@code rowSet.getString(columnIndex)}.
+   * <li>Convert {@code rowSet.getObject(columnIndex)}, a java.sql value. This
+   *     loses fraction of second digits after the milliseconds of a TIME,
+   *     moves a time in the JVM's DST gap, and changes dates before 1582.
+   * </ol>
+   * The step that works is logged, INFO, for each row set and column;
+   * again only if the step changes, for example on the insert row.
+   * @param rowSet row set
+   * @param columnIndex column, starting at 1
+   * @return the value
+   * @throws SQLException if a database access error occurs
+   */
+  public static Object readColumn(RowSet rowSet, int columnIndex) throws SQLException {
+    JDBCType jdbcType = getJDBCColumnType(rowSet, columnIndex);
+    if (jdbcType != JDBCType.DATE && jdbcType != JDBCType.TIME && jdbcType != JDBCType.TIMESTAMP)
+      return rowSet.getObject(columnIndex);
+    Class<?> type = findJavaTypeClass(jdbcType);
+    Class<? extends Temporal> javaTime = switch (jdbcType) {
+      case DATE -> LocalDate.class;
+      case TIME -> LocalTime.class;
+      default -> LocalDateTime.class;
+    };
+    ReadSteps steps = readSteps(rowSet);
+    Temporal t = null;
+    int step = 0;
+    if (!steps.typedGetObjectUnsupported) {
+      try {
+        t = rowSet.getObject(columnIndex, javaTime);
+        step = 1;
+      } catch (SQLFeatureNotSupportedException ex) {
+        steps.typedGetObjectUnsupported = true;
+      } catch (SQLException ex) {
+        // try the next step
+      }
+    }
+    if (step == 0) {
+      ResultSet rs = driverResultSet(rowSet);
+      if (rs != null) {
+        try {
+          t = rs.getObject(columnIndex, javaTime);
+          step = 2;
+        } catch (SQLException ex) {
+          // try the next step
+        }
+      }
+    }
+    if (step == 0) {
+      String text = rowSet.getString(columnIndex);
+      if (text == null) {
+        t = null;
+        step = 3;
+      } else {
+        t = parseDateTime(text, jdbcType);
+        if (t != null)
+          step = 3;
+      }
+    }
+    if (step == 0) {
+      t = DateTime.toJavaTime(rowSet.getObject(columnIndex), jdbcType);
+      step = 4;
+    }
+    steps.logStep(rowSet, columnIndex, step);
+    return t == null ? null : convertToType(t, type);
+  }
+
+  /**
+   * The driver's ResultSet under the row set, on the same row; or null.
+   * <p>
+   * A JDBC RowSet, such as the JDK's {@code JdbcRowSetImpl}, executes its
+   * command with a statement; {@code getStatement()} and the statement's
+   * {@code getResultSet()} are public JDBC API. A driver may return null
+   * from getResultSet() after executeQuery; and a disconnected row set,
+   * such as a CachedRowSet, has no statement.
+   * <p>
+   * Other ways to the ResultSet, for future reference:
+   * <ul>
+   * <li>Reflection on JdbcRowSetImpl's protected {@code getResultSet()}
+   *     works only with {@code --add-opens java.sql.rowset/com.sun.rowset=ALL-UNNAMED};
+   *     MethodHandles.privateLookupIn needs the same.
+   * <li>A subclass of JdbcRowSetImpl needs
+   *     {@code --add-exports java.sql.rowset/com.sun.rowset=ALL-UNNAMED}.
+   * <li>{@code unwrap(ResultSet.class)} returns null and isWrapperFor
+   *     is false for the JDK's row sets.
+   * <li>A proxy can't reach into the row set; a proxy for the Connection
+   *     could capture the ResultSet as it is created, but misses row sets
+   *     built from a URL or DataSource.
+   * </ul>
+   * An application that controls the JVM's options could use the first two.
+   * @param rowSet row set
+   * @return the driver's result set, or null
+   */
+  static ResultSet driverResultSet(RowSet rowSet) {
+    try {
+      Statement st = rowSet.getStatement();
+      if (st == null)
+        return null;
+      ResultSet rs = st.getResultSet();
+      if (rs == null || rs == rowSet || rs.getRow() != rowSet.getRow() || rs.getRow() == 0)
+        return null;
+      return rs;
+    } catch (SQLException | RuntimeException ex) {
+      return null;
+    }
+  }
+
+  private static Temporal parseDateTime(String text, JDBCType jdbcType) {
+    DbSupport dbSupport;
+    try {
+      dbSupport = SsUtils.dbSupport();
+    } catch (IllegalStateException ex) {
+      dbSupport = null;
+    }
+    return dbSupport != null ? dbSupport.parseDateTime(text, jdbcType)
+                             : DbSupport.parseIsoDateTime(text, jdbcType);
+  }
+
+  /** For each row set: whether typed getObject is supported, the logged steps. */
+  private static class ReadSteps {
+    volatile boolean typedGetObjectUnsupported;
+    private final Map<Integer, Integer> logged = new ConcurrentHashMap<>();
+
+    void logStep(RowSet rowSet, int columnIndex, int step) {
+      Integer prev = logged.put(columnIndex, step);
+      if (prev == null || prev != step)
+        logger.log(INFO, () -> sf("%s column %d: date/time read step %d",
+                                  SsUtils.objectID(rowSet), columnIndex, step));
+    }
+  }
+
+  private static final Map<RowSet, ReadSteps> readSteps
+      = Collections.synchronizedMap(new WeakHashMap<>());
+
+  private static ReadSteps readSteps(RowSet rowSet) {
+    return readSteps.computeIfAbsent(rowSet, rs -> new ReadSteps());
   }
 
   ///////////////////////////////////////////////////////////////////////
@@ -557,7 +714,7 @@ public class RowSetOps {
 
       Object objectValue = UndoRedo.isUndoRedoEnabled(comp)
                                ? UndoRedo.fetchCurrentChange(comp).value()
-                               : comp.getRowSet().getObject(comp.getColumnIndex());
+                               : readColumn(comp.getRowSet(), comp.getColumnIndex());
       if (objectValue == null)
         return null;
 
@@ -606,7 +763,7 @@ public class RowSetOps {
    */
   public static Object getColumnObject(RSC comp) throws SQLException {
     return UndoRedo.isUndoRedoEnabled(comp) ? UndoRedo.fetchCurrentChange(comp).value()
-                                            : comp.getRowSet().getObject(comp.getColumnIndex());
+                                            : readColumn(comp.getRowSet(), comp.getColumnIndex());
   }
 
   //
@@ -652,7 +809,7 @@ public class RowSetOps {
   // 	Object objectValue = getColumnObject(comp);
   // 	// Object objectValue = UndoRedo.isUndoRedoEnabled(comp)
   // 	// 		? UndoRedo.fetchCurrentChange(comp).value()
-  // 	// 		: comp.getRowSet().getObject(comp.getColumnIndex());
+  // 	// 		: readColumn(comp.getRowSet(), comp.getColumnIndex());
   // 	return convertToType(objectValue, type);
   // }
 
@@ -781,7 +938,7 @@ public class RowSetOps {
    * {@link RowSet#updateObject(int, java.lang.Object) }
    * or {@link RowSet#updateNull(int) } is used.
    * <p>
-   * When the user changes/edits the SwingSet column this method propagates the
+   * When the user changes/edits the SeeSaw column this method propagates the
    * change to the RowSet. A separate call is required to flush/commit the change
    * to the database.
    *
@@ -802,10 +959,10 @@ public class RowSetOps {
   }
 
   /**
-   * Method used by SwingSet component listeners to update the underlying
+   * Method used by SeeSaw component listeners to update the underlying
    * RowSet.
    * <p>
-   * When the user changes/edits the SwingSet column this method propagates the
+   * When the user changes/edits the SeeSaw column this method propagates the
    * change to the RowSet. A separate call is required to flush/commit the change
    * to the database.
    *
@@ -899,21 +1056,11 @@ public class RowSetOps {
         dbValue = convertToType(updatedValue, jdbcType);
         //dbValue = updatedValue; // Let DB convert.
       // clang-format on
-      case TIME -> {
-        // Write a LocalTime, which keeps all of the fraction; java.sql.Time
-        // has only milliseconds. A driver without JDBC 4.2 throws.
-        // TODO: DbSupport could say whether LocalTime is supported.
-        // The returned DbUpdate keeps the java.sql.Time, to millis, as
-        // the value seen by events and undo/redo.
-        Object time = getSQLDateTimeObject(updatedValue, comp);
-        if (DateTime.getDateTimeObject(updatedValue, comp) instanceof LocalTime lt) {
-          rowSet.updateObject(columnIndex, lt);
-          return new DbUpdate(time);
-        }
-        dbValue = time;
-      }
-      case DATE, TIMESTAMP -> // TODO: use convertObjectType when...
-        dbValue = getSQLDateTimeObject(updatedValue, comp);
+      case DATE, TIME, TIMESTAMP ->
+        // The column's Java type, by default java.time; LocalTime keeps all
+        // of the fraction. A driver without JDBC 4.2 throws.
+        // TODO: DbSupport could say whether java.time is supported.
+        dbValue = DateTime.getDateTimeValue(updatedValue, comp);
       default ->
         // TODO: SSSQLExceptionUnhandledType
         throw new IllegalStateException("switch cases out of sync");
@@ -928,10 +1075,10 @@ public class RowSetOps {
   } // end protected void updateColumnText(String _updatedValue, String _columnName)
 
   /**
-   * Method used by SwingSet component listeners to update the underlying
+   * Method used by SeeSaw component listeners to update the underlying
    * RowSet.
    * <p>
-   * When the user changes/edits the SwingSet column this method propagates the
+   * When the user changes/edits the SeeSaw column this method propagates the
    * change to the RowSet. A separate call is required to flush/commit the change
    * to the database.
    *
@@ -981,10 +1128,10 @@ public class RowSetOps {
   }
 
   /**
-   * Method used by SwingSet component listeners to update the underlying
+   * Method used by SeeSaw component listeners to update the underlying
    * RowSet.
    * <p>
-   * When the user changes/edits the SwingSet column this method propagates the
+   * When the user changes/edits the SeeSaw column this method propagates the
    * change to the RowSet. A separate call is required to flush/commit the change
    * to the database.
    *
@@ -1001,10 +1148,10 @@ public class RowSetOps {
   }
 
   /**
-   * Method used by SwingSet component listeners to update the underlying
+   * Method used by SeeSaw component listeners to update the underlying
    * RowSet.
    * <p>
-   * When the user changes/edits the SwingSet column this method propagates the
+   * When the user changes/edits the SeeSaw column this method propagates the
    * change to the RowSet. A separate call is required to flush/commit the change
    * to the database.
    *
@@ -1074,7 +1221,7 @@ public class RowSetOps {
    */
   public static Object getColumnObjectDirect(RSC comp) throws SQLException {
     if (Boolean.TRUE)
-      return comp.getRowSet().getObject(comp.getColumnIndex());
+      return readColumn(comp.getRowSet(), comp.getColumnIndex());
     else
       return RowSetOps_NOT_USED.getColumnObject2(comp);
   }

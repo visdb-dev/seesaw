@@ -131,11 +131,9 @@ text, so "1" in a date field was written as null. While the text is not
 valid, the decoration and its message follow each edit; before, the
 first message stayed until focus was lost.
 
-A TIME column's fraction of a second is kept as text: SsTextField and
-other text components show milliseconds, for example 10:15:30.123, and
-text written to a TIME column keeps all of its fraction. Before, both
-dropped the fraction. Text shows only milliseconds since values are
-java.sql.Time; the whole fraction needs java.time values.
+A TIME column's fraction of a second is kept: text components show
+all of it, for example 10:15:30.123456, and text written to a TIME
+column keeps all of it. Before, both dropped the fraction.
 
 Timestamp text in the DST gap, such as 2026-03-08 02:30:00 in Los
 Angeles, is invalid for a text component, the SsTable cell editor and
@@ -143,3 +141,36 @@ paste (DateTime.existsLocally); before, it was silently written as
 03:30. Text written to a DATE, TIME or TIMESTAMP column that is not a
 valid date/time is now an error, SqlConversionException; before, null
 was written.
+
+API change, not compatible: date/time values are java.time.
+- A DATE, TIME or TIMESTAMP column's value is a LocalDate, LocalTime or
+  LocalDateTime everywhere: date/time field values, getColumnObject(),
+  undo/redo and events, SsTable cells and getColumnClass(), paste.
+  Before, java.sql.Date, Time and Timestamp. Code that casts to the
+  java.sql types fails with ClassCastException; convert instead, for
+  example java.sql.Date.valueOf(localDate), or localDate from
+  sqlDate.toLocalDate().
+- Values are read with all of the database's value:
+  RowSetOps.readColumn tries getObject(idx, LocalX.class), then the
+  driver's ResultSet (rowSet.getStatement().getResultSet()), then
+  DbSupport.parseDateTime of getString(), then converts getObject(idx).
+  The JDK's row sets don't support getObject(idx, Class). A java.sql
+  value loses the fraction of a second after milliseconds, moves a time
+  in the JVM's DST gap and changes dates before 1582; a CachedRowSet
+  holds java.sql values, so these are lost when it is populated.
+- New DbSupport.parseDateTime(String, JDBCType): parse the database's
+  text for a date/time; the default expects ISO, null if it can't parse.
+- Values are written as java.time; a driver without JDBC 4.2 throws.
+- Interim, deprecated for removal:
+  ConvertType.interimSetJavaDateTimeType(JDBCType, Class), called before
+  SeeSaw.init(), keeps the java.sql type for DATE, TIME or TIMESTAMP;
+  a TIME then has only milliseconds. It is a transitional aid and will
+  be removed soon.
+- ConvertType converts between the java.sql and java.time types both
+  ways; a java.sql.Time keeps its milliseconds, and a timestamp converts
+  to a date or a time.
+- DateTime.getDateTimeValue(text, comp) parses to the column's Java
+  type; DateTime.toJavaTime(value) and toJavaTime(value, jdbcType).
+  getSQLDateTimeObject still returns the java.sql type.
+- SsTable copy of a LocalDateTime cell gives ISO text, 2026-11-23T10:15:30,
+  which paste accepts.

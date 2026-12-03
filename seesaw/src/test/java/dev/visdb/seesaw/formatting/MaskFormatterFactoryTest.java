@@ -45,7 +45,6 @@ package dev.visdb.seesaw.formatting;
 import java.sql.JDBCType;
 import java.sql.Timestamp;
 import java.text.ParseException;
-import java.util.Date;
 import java.util.List;
 
 import javax.swing.SwingUtilities;
@@ -222,7 +221,7 @@ public class MaskFormatterFactoryTest {
       assertTrue(DateTime.dateTimeColumnValidate(field.getText(), field));
       Object value = assertDoesNotThrow(
           () -> field.getFormatter().stringToValue(field.getText()));
-      assertEquals(timestamp.getTime(), ((Date)value).getTime());
+      assertEquals(timestamp.toLocalDateTime(), value);
     });
   }
 

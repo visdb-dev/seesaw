@@ -39,7 +39,9 @@
  * <p>
  * The date/time and masked fields use one mask for display and edit.
  * A date/time field's text is parsed strictly by the field's own type, with
- * {@code DateTimeConverter}; a timestamp in the DST gap is an error. The
+ * {@code DateTimeConverter}; a timestamp in the DST gap is an error. Its
+ * value is a {@link java.time.LocalDate}, {@link java.time.LocalTime} or
+ * {@link java.time.LocalDateTime}. The
  * value must fit the bound column: losing the time of day, or the date, is
  * an error; more fraction of second digits than the column's scale is a
  * warning.

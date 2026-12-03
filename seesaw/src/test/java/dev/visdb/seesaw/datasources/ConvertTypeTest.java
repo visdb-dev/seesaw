@@ -275,6 +275,50 @@ public class ConvertTypeTest {
   @SuppressWarnings({"ThrowableResultIgnored", "UseOfSystemOutOrSystemErr"})
   public void testConvertObjectType_Object_JDBCType() throws Exception {
     System.out.println("convertObjectType_JDBCType");
+    // The java.sql types, as with the interim setting.
+    setJavaSqlDateTimeTypes(true);
+    try {
+      convertObjectTypeJavaSql();
+    } finally {
+      setJavaSqlDateTimeTypes(false);
+    }
+  }
+
+  @SuppressWarnings("removal")
+  static void setJavaSqlDateTimeTypes(boolean javaSql) {
+    ConvertType.interimSetJavaDateTimeType(
+        JDBCType.DATE, javaSql ? java.sql.Date.class : LocalDate.class);
+    ConvertType.interimSetJavaDateTimeType(
+        JDBCType.TIME, javaSql ? java.sql.Time.class : LocalTime.class);
+    ConvertType.interimSetJavaDateTimeType(
+        JDBCType.TIMESTAMP, javaSql ? java.sql.Timestamp.class : LocalDateTime.class);
+  }
+
+  /** Date/time values are java.time by default. */
+  @Test
+  public void testConvertObjectType_JavaTimeDefault() throws Exception {
+    LocalDateTime ldt = LocalDateTime.of(2111, 11, 11, 11, 11, 11, 123_000_000);
+    java.sql.Timestamp ts = Timestamp.valueOf(ldt);
+    assertEquals(ldt, convertToType(ts, JDBCType.TIMESTAMP));
+    assertEquals(ldt.toLocalDate(), convertToType(java.sql.Date.valueOf(ldt.toLocalDate()),
+                                                  JDBCType.DATE));
+    // java.sql.Time's milliseconds are kept
+    java.sql.Time t = new java.sql.Time(java.sql.Time.valueOf("11:11:11").getTime() + 123);
+    assertEquals(ldt.toLocalTime(), convertToType(t, JDBCType.TIME));
+    assertEquals(t.getTime(), convertToType(ldt.toLocalTime(), java.sql.Time.class).getTime());
+    assertEquals(LocalDate.class, findJavaTypeClass(JDBCType.DATE));
+    assertEquals(LocalTime.class, findJavaTypeClass(JDBCType.TIME));
+    assertEquals(LocalDateTime.class, findJavaTypeClass(JDBCType.TIMESTAMP));
+    assertThrows(IllegalArgumentException.class, () -> setInterim(JDBCType.DATE, Timestamp.class));
+    assertThrows(IllegalArgumentException.class, () -> setInterim(JDBCType.INTEGER, Long.class));
+  }
+
+  @SuppressWarnings("removal")
+  private static void setInterim(JDBCType jdbcType, Class<?> type) {
+    ConvertType.interimSetJavaDateTimeType(jdbcType, type);
+  }
+
+  private void convertObjectTypeJavaSql() throws Exception {
     Object rv;
 
     LocalDateTime ldt = LocalDateTime.of(2111, 11, 11, 11, 11, 11);
@@ -308,9 +352,11 @@ public class ConvertTypeTest {
     assertEquals(java.sql.Timestamp.class, rv.getClass());
     assertEquals(ts, rv);
 
-    assertThrows(SqlConversionException.class, () -> convertToType(ld, JDBCType.TIMESTAMP));
+    rv = convertToType(ld, JDBCType.TIMESTAMP);
+    assertEquals(java.sql.Timestamp.valueOf(ld.atStartOfDay()), rv);
 
-    assertThrows(SqlConversionException.class, () -> convertToType(lt, JDBCType.TIMESTAMP));
+    rv = convertToType(lt, JDBCType.TIMESTAMP);
+    assertEquals(java.sql.Timestamp.valueOf(lt.atDate(LocalDate.EPOCH)), rv);
 
     // to java.sql.DATE
     rv = convertToType(ud, JDBCType.DATE);
@@ -392,11 +438,12 @@ public class ConvertTypeTest {
     assertEquals(LocalDateTime.class, rv.getClass());
     assertEquals(ld.atStartOfDay(), rv);
 
-    assertThrows(SqlConversionException.class, () -> convertToType(t, LocalDateTime.class));
+    rv = convertToType(t, LocalDateTime.class);
+    assertEquals(lt.atDate(LocalDate.EPOCH), rv);
 
     // to LocalDate
-    // TODO???
-    assertThrows(SqlConversionException.class, () -> convertToType(ts, LocalDate.class));
+    rv = convertToType(ts, LocalDate.class);
+    assertEquals(ld, rv);
 
     rv = convertToType(d, LocalDate.class);
     assertEquals(LocalDate.class, rv.getClass());
@@ -405,8 +452,8 @@ public class ConvertTypeTest {
     assertThrows(SqlConversionException.class, () -> convertToType(t, LocalDate.class));
 
     // to LocalTime
-    // TODO???
-    assertThrows(SqlConversionException.class, () -> convertToType(ts, LocalTime.class));
+    rv = convertToType(ts, LocalTime.class);
+    assertEquals(lt, rv);
 
     assertThrows(SqlConversionException.class, () -> convertToType(d, LocalTime.class));
 

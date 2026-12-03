@@ -595,7 +595,9 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
             || (newValue instanceof Float) || (newValue instanceof Double)
             || (newValue instanceof Integer) || (newValue instanceof Long)
             || (newValue instanceof java.math.BigDecimal) || (newValue instanceof java.sql.Date)
-            || (newValue instanceof java.sql.Time) || (newValue instanceof java.sql.Timestamp)) {
+            || (newValue instanceof java.sql.Time) || (newValue instanceof java.sql.Timestamp)
+            || (newValue instanceof java.time.LocalDate) || (newValue instanceof java.time.LocalTime)
+            || (newValue instanceof java.time.LocalDateTime)) {
           Object finalNewValue = newValue;
           logger.log(DEBUG, () -> sf("%s: getObject() - %s", getColumnForLog(), finalNewValue));
           setValue(newValue);

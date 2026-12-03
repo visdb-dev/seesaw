@@ -13,8 +13,9 @@ package dev.visdb.seesaw.formatting;
 
 import java.awt.EventQueue;
 import java.math.BigDecimal;
-import java.sql.Time;
-import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Locale;
 import java.util.function.Supplier;
 
@@ -89,10 +90,10 @@ public class NullFieldTypingTest {
                new BigDecimal("0.1200")),
       new Case("ssn", () -> new SsSSNField(), "c_s", "111223333", "111-22-3333"),
       new Case("date", () -> new SsDateField(SsFormat.DATE_YYYYMMDD_STROKE), "c_d", "20261123",
-               java.sql.Date.valueOf("2026-11-23")),
-      new Case("time", () -> new SsTimeField(), "c_t", "101530", Time.valueOf("10:15:30")),
+               LocalDate.of(2026, 11, 23)),
+      new Case("time", () -> new SsTimeField(), "c_t", "101530", LocalTime.of(10, 15, 30)),
       new Case("timestamp", () -> new SsTimestampField(), "c_ts", "20261123101530",
-               Timestamp.valueOf("2026-11-23 10:15:30")),
+               LocalDateTime.of(2026, 11, 23, 10, 15, 30)),
     };
   }
 

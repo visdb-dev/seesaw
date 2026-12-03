@@ -14,12 +14,10 @@ import java.awt.EventQueue;
 import java.lang.System.Logger;
 import java.math.BigDecimal;
 import java.sql.SQLException;
-import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.Date;
 
 import javax.sql.RowSet;
@@ -98,10 +96,10 @@ public class RowSetOpsTest {
 
     Object fetch;
     // Expected from the database
-    Date d1 = Date.from(LocalDate.of(2000, 1, 11).atStartOfDay(ZoneId.systemDefault()).toInstant());
-    Time t1 = java.sql.Time.valueOf(LocalTime.of(11, 11, 11));
-    Date d2 = Date.from(LocalDate.of(2000, 2, 22).atStartOfDay(ZoneId.systemDefault()).toInstant());
-    Time t2 = java.sql.Time.valueOf(LocalTime.of(22, 22, 22));
+    LocalDate d1 = LocalDate.of(2000, 1, 11);
+    LocalTime t1 = LocalTime.of(11, 11, 11);
+    LocalDate d2 = LocalDate.of(2000, 2, 22);
+    LocalTime t2 = LocalTime.of(22, 22, 22);
 
     fetch = RowSetOps.getColumnObject(RSC.getEx(rowsModel, 4));
     assertEquals(d1, fetch);
@@ -163,9 +161,9 @@ public class RowSetOpsTest {
     Timestamp fetch2;
     fetch = RowSetOps.getColumnObject(RSC.getEx(rowsModel, "c_date"));
     fetch2 = RowSetOps.getColumnObject(RSC.getEx(rowsModel, "c_date"), Timestamp.class);
-    assertTrue(fetch instanceof java.sql.Date);
+    assertTrue(fetch instanceof LocalDate);
     assertTrue(fetch2 instanceof java.sql.Timestamp);
-    assertEquals(fetch, new Date(fetch2.getTime()));
+    assertEquals(((LocalDate) fetch).atStartOfDay(), fetch2.toLocalDateTime());
   }
 
   RowsModel g_rm;
@@ -297,11 +295,11 @@ public class RowSetOpsTest {
 
     Object co;
     co = RowSetOps.getColumnObject(comp1);
-    assertEquals(java.sql.Date.valueOf(sDate), co);
+    assertEquals(LocalDate.parse(sDate), co);
     co = RowSetOps.getColumnObject(comp2);
-    assertEquals(java.sql.Time.valueOf(sTime), co);
+    assertEquals(LocalTime.parse(sTime), co);
     co = RowSetOps.getColumnObject(comp3);
-    assertEquals(java.sql.Timestamp.valueOf(sTimestamp), co);
+    assertEquals(java.sql.Timestamp.valueOf(sTimestamp).toLocalDateTime(), co);
   }
 
   /**

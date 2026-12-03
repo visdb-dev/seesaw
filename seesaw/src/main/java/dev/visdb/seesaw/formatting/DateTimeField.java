@@ -12,7 +12,7 @@ package dev.visdb.seesaw.formatting;
 
 import java.sql.JDBCType;
 import java.text.ParseException;
-import java.sql.Timestamp;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -21,6 +21,7 @@ import java.time.temporal.Temporal;
 import java.util.List;
 import java.util.Optional;
 
+import dev.visdb.seesaw.datasources.ConvertType;
 import dev.visdb.seesaw.datasources.RSC;
 import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.formatting.DateTimeConverter.Kind;
@@ -77,11 +78,12 @@ abstract public class DateTimeField extends Field {
     }
     LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
     Kind kind = getKind();
-    setValue(kind == null ? Timestamp.valueOf(now) : switch (kind) {
-      case DATE -> java.sql.Date.valueOf(now.toLocalDate());
-      case TIME -> java.sql.Time.valueOf(now.toLocalTime());
-      case TIMESTAMP -> Timestamp.valueOf(now);
-    });
+    try {
+      setValue(ConvertType.convertToType(now, kind == null ? JDBCType.TIMESTAMP
+                                                           : kind.jdbcType()));
+    } catch (SQLException ex) {
+      setValue(now);
+    }
   }
 
   /**
@@ -101,14 +103,6 @@ abstract public class DateTimeField extends Field {
     }
   }
 
-  /**
-   * {@inheritDoc }
-   * Also check that the value fits the column. An error if part of the
-   * value would be lost: the time of day for a DATE column, the date for
-   * a TIME column, or a time with no date for a DATE or TIMESTAMP column.
-   * A warning if the value has more fraction of second digits than the
-   * column's scale; the database rounds or truncates it.
-   */
   /**
    * {@inheritDoc }
    * Text that has the form of a date/time but is not one, such as
@@ -138,6 +132,14 @@ abstract public class DateTimeField extends Field {
     return null;
   }
 
+  /**
+   * {@inheritDoc }
+   * Also check that the value fits the column. An error if part of the
+   * value would be lost: the time of day for a DATE column, the date for
+   * a TIME column, or a time with no date for a DATE or TIMESTAMP column.
+   * A warning if the value has more fraction of second digits than the
+   * column's scale; the database rounds or truncates it.
+   */
   @Override
   public ValidationCheck componentValidate() {
     ValidationCheck check = super.componentValidate();

@@ -73,7 +73,7 @@ public class DateTimeFieldTest {
   void testStrictParse() throws Exception {
     onEdt(() -> {
       SsDateField f = new SsDateField(SsFormat.DATE_MMDDYYYY_SLASH);
-      assertEquals(java.sql.Date.valueOf("2024-02-29"), edit(f).stringToValue("02/29/2024"));
+      assertEquals(LocalDate.of(2024, 2, 29), edit(f).stringToValue("02/29/2024"));
       // SimpleDateFormat rolled these over
       assertThrows(ParseException.class, () -> edit(f).stringToValue("02/29/2026"));
       assertThrows(ParseException.class, () -> edit(f).stringToValue("13/45/2026"));
@@ -81,11 +81,11 @@ public class DateTimeFieldTest {
       assertEquals("11/23/2026", edit(f).valueToString(LocalDate.of(2026, 11, 23)));
 
       SsTimeField t = new SsTimeField();
-      assertEquals(Time.valueOf("10:15:30"), edit(t).stringToValue("10:15:30"));
+      assertEquals(LocalTime.of(10, 15, 30), edit(t).stringToValue("10:15:30"));
       assertThrows(ParseException.class, () -> edit(t).stringToValue("24:15:30"));
 
       SsTimestampField ts = new SsTimestampField();
-      assertEquals(Timestamp.valueOf("2026-11-23 10:15:30"),
+      assertEquals(LocalDateTime.of(2026, 11, 23, 10, 15, 30),
                    edit(ts).stringToValue("2026-11-23 10:15:30"));
       assertEquals("2026-11-23 10:15:30",
                    edit(ts).valueToString(LocalDateTime.of(2026, 11, 23, 10, 15, 30)));
@@ -94,7 +94,7 @@ public class DateTimeFieldTest {
                    edit(ts).valueToString(java.sql.Date.valueOf("2026-11-23")));
 
       SsTimestampField tsDate = new SsTimestampField(SsFormat.TIMESTAMP_YYYYMMDD_STROKE);
-      assertEquals(Timestamp.valueOf("2026-11-23 00:00:00"),
+      assertEquals(LocalDateTime.of(2026, 11, 23, 0, 0),
                    edit(tsDate).stringToValue("2026-11-23"));
     });
   }
@@ -168,7 +168,7 @@ public class DateTimeFieldTest {
         assertTrue(ts.baseValidate().msg().endsWith(
             ": 2026-03-08 02:30:00 does not exist in time zone America/Los_Angeles"),
                    ts.baseValidate().msg());
-        assertEquals(Timestamp.valueOf("2026-03-08 03:30:00"),
+        assertEquals(LocalDateTime.of(2026, 3, 8, 3, 30),
                      edit(ts).stringToValue("2026-03-08 03:30:00"));
       });
     } finally {
@@ -194,11 +194,11 @@ public class DateTimeFieldTest {
       SsDateField f = new SsDateField();
       f.setAllowNull(false);
       f.cleanField();
-      assertEquals(java.sql.Date.valueOf(LocalDate.now()), f.getValue());
+      assertEquals(LocalDate.now(), f.getValue());
       SsTimeField t = new SsTimeField();
       t.setAllowNull(false);
       t.cleanField();
-      assertInstanceOf(Time.class, t.getValue());
+      assertInstanceOf(LocalTime.class, t.getValue());
     });
   }
 

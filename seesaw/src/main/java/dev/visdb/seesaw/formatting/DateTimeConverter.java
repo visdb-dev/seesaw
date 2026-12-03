@@ -10,10 +10,11 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.formatting;
 
+import java.sql.JDBCType;
+import java.sql.SQLException;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.text.ParseException;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -26,6 +27,7 @@ import java.util.Objects;
 
 import javax.swing.text.DefaultFormatter;
 
+import dev.visdb.seesaw.datasources.ConvertType;
 import dev.visdb.seesaw.datasources.DateTime;
 
 import static dev.visdb.seesaw.utils.JStuff.sf;
@@ -37,9 +39,11 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
  * as month 13, is an error; SimpleDateFormat, used before, is lenient and
  * rolled it over.
  * <p>
- * The value is a {@link java.sql.Date}, {@link Time} or {@link Timestamp},
- * by {@link Kind}. Formatting accepts those, {@link java.util.Date},
- * and {@link LocalDate}, {@link LocalTime} or {@link LocalDateTime}.
+ * The value is a {@link LocalDate}, {@link LocalTime} or {@link LocalDateTime},
+ * by {@link Kind}; or the Java type set by
+ * {@code ConvertType.interimSetJavaDateTimeType}. Formatting accepts those,
+ * {@link java.sql.Date}, {@link Time}, {@link Timestamp} and
+ * {@link java.util.Date}.
  * <p>
  * A timestamp that does not exist in the JVM's time zone, a time in the gap
  * when the clocks go forward, is an error; {@link Timestamp#valueOf(LocalDateTime)}
@@ -49,12 +53,23 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
 public class DateTimeConverter extends DefaultFormatter {
   /** What the field holds. */
   public enum Kind {
-    /** {@link java.sql.Date} */
+    /** A DATE: {@link LocalDate} */
     DATE,
-    /** {@link Time} */
+    /** A TIME: {@link LocalTime} */
     TIME,
-    /** {@link Timestamp} */
+    /** A TIMESTAMP: {@link LocalDateTime} */
     TIMESTAMP;
+
+    /**
+     * @return the JDBCType of the kind
+     */
+    public JDBCType jdbcType() {
+      return switch (this) {
+        case DATE -> JDBCType.DATE;
+        case TIME -> JDBCType.TIME;
+        case TIMESTAMP -> JDBCType.TIMESTAMP;
+      };
+    }
 
     /**
      * The kind for an {@link SsFormat} type, such as {@link SsFormat#DATE}.
@@ -104,7 +119,7 @@ public class DateTimeConverter extends DefaultFormatter {
   /**
    * Parse the unmasked text.
    * @param text unmasked text
-   * @return a java.sql.Date, Time or Timestamp; null for null text
+   * @return the kind's value, see the class description; null for null text
    * @throws ParseException if not a valid date/time
    */
   @Override
@@ -112,13 +127,18 @@ public class DateTimeConverter extends DefaultFormatter {
     if (text == null)
       return null;
     try {
-      return switch (kind) {
-        case DATE -> java.sql.Date.valueOf(LocalDate.parse(text, formatter));
-        case TIME -> DateTime.toTime(LocalTime.parse(text, formatter));
-        case TIMESTAMP -> toTimestamp(dateOnly
+      Temporal t = switch (kind) {
+        case DATE -> LocalDate.parse(text, formatter);
+        case TIME -> LocalTime.parse(text, formatter);
+        case TIMESTAMP -> checkExists(dateOnly
                                       ? LocalDate.parse(text, formatter).atStartOfDay()
                                       : LocalDateTime.parse(text, formatter));
       };
+      return ConvertType.convertToType(t, kind.jdbcType());
+    } catch (SQLException ex) {
+      ParseException pex = new ParseException(ex.getMessage(), 0);
+      pex.initCause(ex);
+      throw pex;
     } catch (DateTimeParseException ex) {
       ParseException pex = new InvalidDateTimeException(
           ex.getMessage(), "is not a valid " + kind.name().toLowerCase(), ex.getErrorIndex());
@@ -167,21 +187,17 @@ public class DateTimeConverter extends DefaultFormatter {
   }
 
   /**
-   * A {@link Timestamp} for the local date-time, which must exist in the
-   * JVM's time zone.
+   * The local date-time, which must exist in the JVM's time zone.
    * @param ldt local date-time
-   * @return the timestamp
+   * @return ldt
    * @throws ParseException if ldt is in a DST gap
    */
-  static Timestamp toTimestamp(LocalDateTime ldt) throws ParseException {
-    Timestamp ts = Timestamp.valueOf(ldt);
-    // Timestamp.valueOf moves a time in the gap forward; if it doesn't
-    // come back the same, the local time does not exist.
-    if (!ts.toLocalDateTime().equals(ldt)) {
+  static LocalDateTime checkExists(LocalDateTime ldt) throws ParseException {
+    if (!DateTime.existsLocally(ldt)) {
       String reason = sf("does not exist in time zone %s", ZoneId.systemDefault());
       throw new InvalidDateTimeException(sf("%s %s", ldt, reason), reason, 0);
     }
-    return ts;
+    return ldt;
   }
 
   /**
@@ -193,46 +209,7 @@ public class DateTimeConverter extends DefaultFormatter {
    * @return converted value, null if the value is not a date/time
    */
   static Temporal toKind(Object value, Kind kind) {
-    Temporal t = toJavaTime(value);
-    return switch (t) {
-      case null -> null;
-      case LocalDateTime ldt -> switch (kind) {
-        case DATE -> ldt.toLocalDate();
-        case TIME -> ldt.toLocalTime();
-        case TIMESTAMP -> ldt;
-      };
-      case LocalDate ld -> switch (kind) {
-        case DATE -> ld;
-        case TIME -> null;
-        case TIMESTAMP -> ld.atStartOfDay();
-      };
-      case LocalTime lt -> switch (kind) {
-        case DATE -> null;
-        case TIME -> lt;
-        case TIMESTAMP -> LocalDate.EPOCH.atTime(lt);
-      };
-      default -> null;
-    };
-  }
-
-  /**
-   * Convert a date/time value to LocalDate, LocalTime or LocalDateTime;
-   * java.util.Date is in the JVM's time zone.
-   * @param value date/time value
-   * @return converted value, null if not a date/time
-   */
-  static Temporal toJavaTime(Object value) {
-    return switch (value) {
-      case LocalDate ld -> ld;
-      case LocalTime lt -> lt;
-      case LocalDateTime ldt -> ldt;
-      case java.sql.Date d -> d.toLocalDate();
-      case Time t -> DateTime.toLocalTime(t);
-      case Timestamp ts -> ts.toLocalDateTime();
-      case java.util.Date d -> LocalDateTime.ofInstant(Instant.ofEpochMilli(d.getTime()),
-                                                       ZoneId.systemDefault());
-      case null, default -> null;
-    };
+    return DateTime.toJavaTime(value, kind.jdbcType());
   }
 }
 // vi: sw=2 ts=8
