@@ -84,11 +84,23 @@ public class SsTimeField extends DateTimeField {
 
   /**
    * Create TIME formatter factory with specified format pattern.
+   * A _FRAC format starts with 3 fraction digits; the field sets the
+   * column's scale when it is bound.
    * @param _format - Format to use for time while in editing mode.
    * @return a DefaultFormatterFactory for the specified time format
    */
-  @SuppressWarnings("LoggerStringConcat")
   public static DefaultFormatterFactory createFormatterFactory(SsFormat _format) {
+    return createFormatterFactory(_format, -1);
+  }
+
+  /**
+   * Create TIME formatter factory.
+   * @param _format format
+   * @param fractionDigits for a _FRAC format; -1 for the default
+   * @return factory
+   */
+  @SuppressWarnings("LoggerStringConcat")
+  static DefaultFormatterFactory createFormatterFactory(SsFormat _format, int fractionDigits) {
     SsFormat format = _format;
     if (_format.getType() != SsFormat.TIME) {
       logger.log(Level.ERROR, () -> sf("%s is not a TIME, using default", _format.toString()));
@@ -98,7 +110,7 @@ public class SsTimeField extends DateTimeField {
     String formatMask;
     String editPattern;
     switch (format) {
-      case TIME_HHMMSS -> {
+      case TIME_HHMMSS, TIME_HHMMSS_SSS, TIME_HHMMSS_SSSSSS, TIME_HHMMSS_FRAC -> {
         formatMask = "##:##:##";
         editPattern = "HHmmss";
       }
@@ -107,12 +119,8 @@ public class SsTimeField extends DateTimeField {
         return null;
       }
     }
-    return new MaskFormatterFactory.Builder<>(formatMask)
-        .ssFormat(format)
-        .stringValidator(DateTimeField::stringValidator)
-        .converter(new DateTimeConverter(DateTimeConverter.Kind.TIME, editPattern))
-        .placeholderCharacter('_')
-        .build();
+    return DateTimeField.createFormatterFactory(format, DateTimeConverter.Kind.TIME,
+                                                formatMask, editPattern, fractionDigits);
   }
 }
 // vi: sw=2 ts=8

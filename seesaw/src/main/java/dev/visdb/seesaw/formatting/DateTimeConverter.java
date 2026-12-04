@@ -20,8 +20,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.time.temporal.ChronoField;
 import java.time.temporal.Temporal;
 import java.util.Objects;
 
@@ -48,6 +50,13 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
  * A timestamp that does not exist in the JVM's time zone, a time in the gap
  * when the clocks go forward, is an error; {@link Timestamp#valueOf(LocalDateTime)}
  * would silently move it, for example 02:30 to 03:30.
+ * <p>
+ * A fraction of second, see {@link #DateTimeConverter(Kind, String, int)},
+ * follows the seconds; the text is the edit pattern's digits followed by
+ * the fraction's digits. It is formatted with all of its digits, extra
+ * digits of the value are dropped, not rounded. When parsing, trailing
+ * placeholders, {@code '_'}, are dropped: "12_" is .120; a placeholder
+ * between digits is an error.
  */
 @SuppressWarnings("serial")
 public class DateTimeConverter extends DefaultFormatter {
@@ -88,6 +97,8 @@ public class DateTimeConverter extends DefaultFormatter {
 
   private final Kind kind;
   private final DateTimeFormatter formatter;
+  private final DateTimeFormatter parser;
+  private final int fractionDigits;
   /** The pattern has a date and no time; a TIMESTAMP at midnight. */
   private final boolean dateOnly;
 
@@ -98,12 +109,39 @@ public class DateTimeConverter extends DefaultFormatter {
    *        {@link java.text.SimpleDateFormat}; for example "yyyyMMddHHmmss"
    */
   public DateTimeConverter(Kind kind, String editPattern) {
+    this(kind, editPattern, 0);
+  }
+
+  /**
+   * Create a converter with a fraction of second.
+   * @param kind what the field holds
+   * @param editPattern the edit pattern, letters as in
+   *        {@link java.text.SimpleDateFormat}, ending with the seconds;
+   *        for example "HHmmss"
+   * @param fractionDigits fraction of second digits, 0 to 9
+   */
+  public DateTimeConverter(Kind kind, String editPattern, int fractionDigits) {
     this.kind = Objects.requireNonNull(kind);
     // In java.time "yyyy" is the year of an era and the strict resolver
     // then needs the era; "uuuu" is the proleptic year.
     String pattern = editPattern.replace('y', 'u');
-    this.formatter = DateTimeFormatter.ofPattern(pattern)
-        .withResolverStyle(ResolverStyle.STRICT);
+    if (fractionDigits < 0 || fractionDigits > 9
+        || fractionDigits > 0 && !pattern.endsWith("ss"))
+      throw new IllegalArgumentException(sf("%s: %d fraction digits", editPattern,
+                                            fractionDigits));
+    this.fractionDigits = fractionDigits;
+    if (fractionDigits == 0) {
+      this.formatter = DateTimeFormatter.ofPattern(pattern)
+          .withResolverStyle(ResolverStyle.STRICT);
+      this.parser = formatter;
+    } else {
+      this.formatter = builder(pattern)
+          .appendFraction(ChronoField.NANO_OF_SECOND, fractionDigits, fractionDigits, false)
+          .toFormatter().withResolverStyle(ResolverStyle.STRICT);
+      this.parser = builder(pattern)
+          .appendFraction(ChronoField.NANO_OF_SECOND, 0, fractionDigits, false)
+          .toFormatter().withResolverStyle(ResolverStyle.STRICT);
+    }
     this.dateOnly = kind == Kind.TIMESTAMP && pattern.indexOf('H') < 0;
     setOverwriteMode(false);
   }
@@ -117,22 +155,46 @@ public class DateTimeConverter extends DefaultFormatter {
   }
 
   /**
+   * Fraction of second digits shown.
+   * @return digits, 0 for none
+   */
+  public int getFractionDigits() {
+    return fractionDigits;
+  }
+
+  /**
+   * Whether the text has the seconds; not for a date, or a timestamp
+   * shown as a date.
+   * @return true if the seconds are shown
+   */
+  public boolean showsSeconds() {
+    return kind != Kind.DATE && !dateOnly;
+  }
+
+  /**
    * Parse the unmasked text.
-   * @param text unmasked text
+   * @param _text unmasked text
    * @return the kind's value, see the class description; null for null text
    * @throws ParseException if not a valid date/time
    */
   @Override
-  public Object stringToValue(String text) throws ParseException {
-    if (text == null)
+  public Object stringToValue(String _text) throws ParseException {
+    if (_text == null)
       return null;
+    String text = _text;
+    if (fractionDigits > 0) {
+      text = stripTrailing(text, '_');
+      int gap = text.indexOf('_');
+      if (gap >= 0)
+        throw new ParseException(sf("'%s': blank before a digit", text), gap);
+    }
     try {
       Temporal t = switch (kind) {
-        case DATE -> LocalDate.parse(text, formatter);
-        case TIME -> LocalTime.parse(text, formatter);
+        case DATE -> LocalDate.parse(text, parser);
+        case TIME -> LocalTime.parse(text, parser);
         case TIMESTAMP -> checkExists(dateOnly
-                                      ? LocalDate.parse(text, formatter).atStartOfDay()
-                                      : LocalDateTime.parse(text, formatter));
+                                      ? LocalDate.parse(text, parser).atStartOfDay()
+                                      : LocalDateTime.parse(text, parser));
       };
       return ConvertType.convertToType(t, kind.jdbcType());
     } catch (SQLException ex) {
@@ -145,6 +207,30 @@ public class DateTimeConverter extends DefaultFormatter {
       pex.initCause(ex);
       throw pex;
     }
+  }
+
+  /**
+   * A builder for the pattern, with a four digit year. A "uuuu" year may
+   * have more digits, it would take digits from a fraction that follows.
+   */
+  private static DateTimeFormatterBuilder builder(String pattern) {
+    DateTimeFormatterBuilder b = new DateTimeFormatterBuilder();
+    int i = pattern.indexOf("uuuu");
+    if (i < 0)
+      return b.appendPattern(pattern);
+    if (i > 0)
+      b.appendPattern(pattern.substring(0, i));
+    b.appendValue(ChronoField.YEAR, 4);
+    if (i + 4 < pattern.length())
+      b.appendPattern(pattern.substring(i + 4));
+    return b;
+  }
+
+  private static String stripTrailing(String text, char c) {
+    int end = text.length();
+    while (end > 0 && text.charAt(end - 1) == c)
+      end--;
+    return text.substring(0, end);
   }
 
   /**

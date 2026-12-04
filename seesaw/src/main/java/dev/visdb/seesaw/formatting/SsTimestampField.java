@@ -86,11 +86,23 @@ public class SsTimestampField extends DateTimeField {
 
   /**
    * Create TIMESTAMP formatter factory with specified format pattern.
+   * A _FRAC format starts with 3 fraction digits; the field sets the
+   * column's scale when it is bound.
    * @param _format - Format to use for timestamp while in editing mode.
    * @return a DefaultFormatterFactory for the specified time format
    */
-  @SuppressWarnings({"deprecation", "LoggerStringConcat"}) // TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ
   public static DefaultFormatterFactory createFormatterFactory(SsFormat _format) {
+    return createFormatterFactory(_format, -1);
+  }
+
+  /**
+   * Create TIMESTAMP formatter factory.
+   * @param _format format
+   * @param fractionDigits for a _FRAC format; -1 for the default
+   * @return factory
+   */
+  @SuppressWarnings({"deprecation", "LoggerStringConcat"}) // TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ
+  static DefaultFormatterFactory createFormatterFactory(SsFormat _format, int fractionDigits) {
     SsFormat format = _format;
     if (_format.getType() != SsFormat.TIMESTAMP) {
       logger.log(Level.ERROR, () -> sf("%s is not a TIMESTAMP, using default", _format.toString()));
@@ -105,7 +117,8 @@ public class SsTimestampField extends DateTimeField {
         // TODO: try "xxx" not "Z".
         editPattern = "yyyyMMddHHmmssSSSZ";
       }
-      case TIMESTAMP_YYYYMMDD_STROKE_HHMMSS -> {
+      case TIMESTAMP_YYYYMMDD_STROKE_HHMMSS, TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSS,
+           TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSSSS, TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC -> {
         formatMask = "####-##-## ##:##:##";
         editPattern = "yyyyMMddHHmmss";
       }
@@ -118,16 +131,17 @@ public class SsTimestampField extends DateTimeField {
         return null;
       }
     }
-    return new MaskFormatterFactory.Builder<>(formatMask)
-        .ssFormat(format)
-        .stringValidator(DateTimeField::stringValidator)
-        .converter(format == SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ
-                   // deprecated, not implemented; java.time can't format a
-                   // timestamp's offset, there is none
-                   ? new DateFormatter(new SimpleDateFormat(editPattern))
-                   : new DateTimeConverter(DateTimeConverter.Kind.TIMESTAMP, editPattern))
-        .placeholderCharacter('_')
-        .build();
+    if (format == SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ)
+      // deprecated, not implemented; java.time can't format a
+      // timestamp's offset, there is none
+      return new MaskFormatterFactory.Builder<>(formatMask)
+          .ssFormat(format)
+          .stringValidator(DateTimeField::stringValidator)
+          .converter(new DateFormatter(new SimpleDateFormat(editPattern)))
+          .placeholderCharacter('_')
+          .build();
+    return DateTimeField.createFormatterFactory(format, DateTimeConverter.Kind.TIMESTAMP,
+                                                formatMask, editPattern, fractionDigits);
   }
 }
 // vi: sw=2 ts=8

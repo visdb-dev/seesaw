@@ -94,6 +94,12 @@ public class NullFieldTypingTest {
       new Case("time", () -> new SsTimeField(), "c_t", "101530", LocalTime.of(10, 15, 30)),
       new Case("timestamp", () -> new SsTimestampField(), "c_ts", "20261123101530",
                LocalDateTime.of(2026, 11, 23, 10, 15, 30)),
+      // TIME(3), the last digit left blank
+      new Case("time, fraction", () -> new SsTimeField(SsFormat.TIME_HHMMSS_FRAC), "c_t3",
+               "10153012", LocalTime.of(10, 15, 30, 120_000_000)),
+      new Case("timestamp, fraction",
+               () -> new SsTimestampField(SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC), "c_ts",
+               "20261123101530123456", LocalDateTime.of(2026, 11, 23, 10, 15, 30, 123_456_000)),
     };
   }
 
@@ -109,9 +115,9 @@ public class NullFieldTypingTest {
           (
               tbl_pk INTEGER PRIMARY KEY,
               c_i INTEGER, c_n DECIMAL(10, 2), c_p DECIMAL(10, 4),
-              c_s VARCHAR(11), c_d DATE, c_t TIME, c_ts TIMESTAMP
+              c_s VARCHAR(11), c_d DATE, c_t TIME, c_ts TIMESTAMP, c_t3 TIME(3)
           );
-          INSERT INTO tbl VALUES (1, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+          INSERT INTO tbl VALUES (1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
           """);
       rs[0].setCommand("SELECT * FROM tbl ORDER BY tbl_pk");
       f[0] = c.field().get();

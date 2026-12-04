@@ -87,7 +87,6 @@ import dev.visdb.seesaw.navigate.RowsModel;
  */
 // TODO: rename SsDbCustomOps
 public interface DbOps {
-  /** For an event, to specify which field changed. */
   /** The allow Fields. Used in event notification, see {@link DbOpsChangeEvent} */
   public enum Allow {
     /** update */ UPDATE,

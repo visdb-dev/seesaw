@@ -36,6 +36,16 @@ field was marked as an error. TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ is
 deprecated, not yet implemented. Editing a value with a fraction of a
 second drops the fraction.
 
+New TIME and TIMESTAMP formats show a fraction of a second:
+TIME_HHMMSS_SSS, TIME_HHMMSS_SSSSSS, TIME_HHMMSS_FRAC, and the same for
+TIMESTAMP_YYYYMMDD_STROKE_HHMMSS. _SSS and _SSSSSS show 3 and 6 digits.
+_FRAC shows as many digits as the column's scale, 3 if not known; the
+field rebuilds its formatter when it is bound, and
+DateTimeField.setFractionDigits overrides the scale. All of the digits are
+shown, "10:15:30.120"; when typing, trailing digits may be left blank,
+"10:15:30.12_" is .120. A value with more digits than the format shows is
+a warning, an edit would drop them. The defaults are unchanged.
+
 A component is decorated when it, or a panel holding it, is added to a
 decorator panel. Before, a component bound before it was in the
 decorator panel, as the demos do, showed no error until the next

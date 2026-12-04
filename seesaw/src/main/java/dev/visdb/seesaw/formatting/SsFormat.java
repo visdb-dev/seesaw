@@ -45,7 +45,12 @@ package dev.visdb.seesaw.formatting;
 /**
  * The various formats that are supported for use in JFormattedTextField.
  * There are Types, such as DATE and subtypes such as DATE_MMDDYYYY.
- * If the type is used, this is the default format.
+ * If the type is used, this is the default format:
+ * <ul>
+ * <li>{@link #DATE}: {@link #DATE_MMDDYYYY_SLASH}
+ * <li>{@link #TIME}: {@link #TIME_HHMMSS}
+ * <li>{@link #TIMESTAMP}: {@link #TIMESTAMP_YYYYMMDD_STROKE_HHMMSS}
+ * </ul>
  */
 // TODO: Need to make Format available for when somethings parsed by DateTime,
 //		 consider MMDDYYYY vs DDMMYYYY. The "editPattern" with the "*Field"
@@ -69,10 +74,28 @@ public enum SsFormat {
   /** Date YYYYMMDD */
   DATE_YYYYMMDD_STROKE(DATE),
 
+  /*
+   * Adding a TIME or TIMESTAMP format: also update the switch in
+   * SsTimeField or SsTimestampField createFormatterFactory, and
+   * fractionDigits() below.
+   */
+
   /** default time format */
   TIME,
   /** Time HHMMSS */
   TIME_HHMMSS(TIME),
+  /** Time HHMMSS with 3 fraction of second digits; see {@link #TIME_HHMMSS_FRAC} */
+  TIME_HHMMSS_SSS(TIME),
+  /** Time HHMMSS with 6 fraction of second digits; see {@link #TIME_HHMMSS_FRAC} */
+  TIME_HHMMSS_SSSSSS(TIME),
+  /**
+   * Time HHMMSS with as many fraction of second digits as the column's
+   * scale, 3 if not known; see
+   * {@link DateTimeField#setFractionDigits(Integer)}.
+   * The fraction is shown with all of its digits; when typing, trailing
+   * digits may be left blank.
+   */
+  TIME_HHMMSS_FRAC(TIME),
 
   /** default timestamp format, {@link #TIMESTAMP_YYYYMMDD_STROKE_HHMMSS} */
   TIMESTAMP,
@@ -85,6 +108,24 @@ public enum SsFormat {
   TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ(TIMESTAMP),
   /** Timestamp date-time, no milliseconds, no offset */
   TIMESTAMP_YYYYMMDD_STROKE_HHMMSS(TIMESTAMP),
+  /**
+   * Timestamp date-time with 3 fraction of second digits; see
+   * {@link #TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC}
+   */
+  TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSS(TIMESTAMP),
+  /**
+   * Timestamp date-time with 6 fraction of second digits; see
+   * {@link #TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC}
+   */
+  TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSSSS(TIMESTAMP),
+  /**
+   * Timestamp date-time with as many fraction of second digits as the
+   * column's scale, 3 if not known; see
+   * {@link DateTimeField#setFractionDigits(Integer)}.
+   * The fraction is shown with all of its digits; when typing, trailing
+   * digits may be left blank.
+   */
+  TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC(TIMESTAMP),
   /** Timestamp date, no date, milliseconds, timezone */
   TIMESTAMP_YYYYMMDD_STROKE(TIMESTAMP),
   ;
@@ -107,6 +148,22 @@ public enum SsFormat {
    */
   public static SsFormat getActualFormat(SsFormat format) {
     return format.isBase() ? getDefaultFormat(format) : format;
+  }
+
+  /** {@link #fractionDigits()} of a format that takes the column's scale. */
+  static final int FRACTION_FROM_COLUMN = -1;
+
+  /**
+   * Fraction of second digits of a TIME or TIMESTAMP format.
+   * @return digits, 0 if none, {@link #FRACTION_FROM_COLUMN} for a _FRAC format
+   */
+  int fractionDigits() {
+    return switch (this) {
+      case TIME_HHMMSS_SSS, TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSS -> 3;
+      case TIME_HHMMSS_SSSSSS, TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSSSS -> 6;
+      case TIME_HHMMSS_FRAC, TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC -> FRACTION_FROM_COLUMN;
+      default -> 0;
+    };
   }
 
   final private SsFormat type;

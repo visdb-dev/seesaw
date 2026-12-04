@@ -698,11 +698,6 @@ final class NavigateState {
   // External control.
   //
 
-  /**
-   * Indicator to cause the navigator to skip the execute() function call on the
-   * specified RowSet. Must be false for MySQL (see FAQ).
-   */
-
   /** Indicator to force confirmation of RowSet deletions. */
   private boolean confirmDeletes = true;
 

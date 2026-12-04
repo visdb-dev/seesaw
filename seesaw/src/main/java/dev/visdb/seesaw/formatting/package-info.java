@@ -45,6 +45,11 @@
  * value must fit the bound column: losing the time of day, or the date, is
  * an error; more fraction of second digits than the column's scale is a
  * warning.
+ * A TIME or TIMESTAMP format may show a fraction of second: _SSS and
+ * _SSSSSS show 3 and 6 digits, _FRAC as many as the column's scale, for
+ * example {@link SsFormat#TIME_HHMMSS_FRAC}. All of the digits are shown;
+ * when typing, trailing digits may be left blank. A value with more digits
+ * than the format shows is a warning, an edit would drop them.
  * The number fields have two formats: the edit format, used while the field
  * has focus, shows the exact value; the display format may show fewer fraction
  * digits, and SsCurrencyField shows the currency symbol. SsCurrencyField's

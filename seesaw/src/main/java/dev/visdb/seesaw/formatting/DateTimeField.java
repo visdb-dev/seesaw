@@ -16,7 +16,6 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +38,11 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
 abstract public class DateTimeField extends Field {
   /** The column's fraction of second digits, scale; null if not known. */
   private Integer columnFractionDigits;
+  /** The application's fraction of second digits for a _FRAC format. */
+  private Integer appFractionDigits;
+
+  /** Fraction of second digits of a _FRAC format when the column's are not known. */
+  public static final int DEFAULT_FRACTION_DIGITS = 3;
 
   /**
    * Create.
@@ -68,7 +72,7 @@ abstract public class DateTimeField extends Field {
   /**
    * Sets the value of the field to an initial state consistent with
    * the AllowNull property. If not AllowNull then the current date
-   * and/or time, to the second.
+   * and/or time, to the fraction of second digits the field shows.
    */
   @Override
   public void cleanField() {
@@ -76,7 +80,9 @@ abstract public class DateTimeField extends Field {
       setValue(null);
       return;
     }
-    LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+    LocalDateTime now = LocalDateTime.now();
+    int unit = (int) Math.pow(10, 9 - getShownFractionDigits());
+    now = now.withNano(now.getNano() / unit * unit);
     Kind kind = getKind();
     try {
       setValue(ConvertType.convertToType(now, kind == null ? JDBCType.TIMESTAMP
@@ -88,7 +94,8 @@ abstract public class DateTimeField extends Field {
 
   /**
    * Read the fraction of second digits, the scale, of a TIME or
-   * TIMESTAMP column.
+   * TIMESTAMP column. A _FRAC format, such as
+   * {@link SsFormat#TIME_HHMMSS_FRAC}, then shows that many digits.
    */
   @Override
   public void metadataChange() {
@@ -101,6 +108,93 @@ abstract public class DateTimeField extends Field {
         columnFractionDigits = scale.orElse(null);
       }
     }
+    updateFractionDigits();
+  }
+
+  /**
+   * The fraction of second digits of a _FRAC format, such as
+   * {@link SsFormat#TIME_HHMMSS_FRAC}; this overrides the column's scale.
+   * Ignored for other formats.
+   * @param fractionDigits 0 to 9; null to use the column's scale, or
+   *        {@link #DEFAULT_FRACTION_DIGITS} if not known
+   */
+  public void setFractionDigits(Integer fractionDigits) {
+    if (fractionDigits != null && (fractionDigits < 0 || fractionDigits > 9))
+      throw new IllegalArgumentException("fraction digits: " + fractionDigits);
+    appFractionDigits = fractionDigits;
+    updateFractionDigits();
+  }
+
+  /**
+   * The application's fraction of second digits for a _FRAC format.
+   * @return digits, null if not set
+   */
+  public Integer getFractionDigits() {
+    return appFractionDigits;
+  }
+
+  /**
+   * The fraction of second digits shown.
+   * @return digits; 0 if none, or no seconds are shown
+   */
+  public int getShownFractionDigits() {
+    DateTimeConverter dtc = getConverter();
+    return dtc != null && dtc.showsSeconds() ? dtc.getFractionDigits() : 0;
+  }
+
+  private DateTimeConverter getConverter() {
+    return getFormatterFactory() instanceof FormatterFactory ff
+           && ff.getConverter() instanceof DateTimeConverter dtc ? dtc : null;
+  }
+
+  /** For a _FRAC format, rebuild the formatter if the digits change. */
+  private void updateFractionDigits() {
+    SsFormat format = getSsFormat();
+    DateTimeConverter dtc = getConverter();
+    if (format == null || dtc == null
+        || format.fractionDigits() != SsFormat.FRACTION_FROM_COLUMN)
+      return;
+    int digits = appFractionDigits != null ? appFractionDigits
+                 : columnFractionDigits != null ? Math.min(9, Math.max(0, columnFractionDigits))
+                 : DEFAULT_FRACTION_DIGITS;
+    if (digits == dtc.getFractionDigits())
+      return;
+    AbstractFormatterFactory factory = switch (dtc.getKind()) {
+      case TIME -> SsTimeField.createFormatterFactory(format, digits);
+      case TIMESTAMP -> SsTimestampField.createFormatterFactory(format, digits);
+      case DATE -> null;
+    };
+    if (factory == null)
+      return;
+    setFormatterFactory(factory);
+    FormatterAssist.adjustNullFormatter(this);
+    revalidate();
+  }
+
+  /**
+   * Create a date/time formatter factory; a fraction of second follows
+   * the mask and edit pattern.
+   * @param format format
+   * @param kind what the field holds
+   * @param mask mask without the fraction
+   * @param editPattern edit pattern without the fraction
+   * @param fractionDigits for a _FRAC format; -1 for
+   *        {@link #DEFAULT_FRACTION_DIGITS}
+   * @return factory
+   */
+  static MaskFormatterFactory createFormatterFactory(SsFormat format, Kind kind, String mask,
+                                                     String editPattern, int fractionDigits) {
+    int digits = format.fractionDigits();
+    if (digits == SsFormat.FRACTION_FROM_COLUMN)
+      digits = fractionDigits >= 0 ? fractionDigits : DEFAULT_FRACTION_DIGITS;
+    return new MaskFormatterFactory.Builder<>(
+        digits == 0 ? mask : mask + "." + "*".repeat(digits))
+        .ssFormat(format)
+        .stringValidator(DateTimeField::stringValidator)
+        .converter(new DateTimeConverter(kind, editPattern, digits))
+        .validCharacters(digits == 0 ? null : "0123456789_")
+        .placeholderCharacter('_')
+        .build();
   }
 
   /**
@@ -139,13 +233,33 @@ abstract public class DateTimeField extends Field {
    * a TIME column, or a time with no date for a DATE or TIMESTAMP column.
    * A warning if the value has more fraction of second digits than the
    * column's scale; the database rounds or truncates it.
+   * <p>
+   * A warning if the format has a fraction of second, such as
+   * {@link SsFormat#TIME_HHMMSS_SSS}, and the value has more digits than
+   * it shows; an edit would drop them.
    */
   @Override
   public ValidationCheck componentValidate() {
     ValidationCheck check = super.componentValidate();
     if (check.isError())
       return check;
-    return check.worse(checkColumnFit());
+    return check.worse(checkColumnFit()).worse(checkShown());
+  }
+
+  private ValidationCheck checkShown() {
+    DateTimeConverter dtc = getConverter();
+    if (dtc == null || !dtc.showsSeconds() || dtc.getFractionDigits() == 0
+        || getValue() == null)
+      return ValidationCheck.OK;
+    int digits = switch (DateTimeConverter.toKind(getValue(), dtc.getKind())) {
+      case LocalDateTime ldt -> fractionDigits(ldt.getNano());
+      case LocalTime lt -> fractionDigits(lt.getNano());
+      case null, default -> 0;
+    };
+    int shown = dtc.getFractionDigits();
+    return digits <= shown ? ValidationCheck.OK
+           : ValidationCheck.warning(sf("%s: shows %d of %d second decimals",
+                                        getDisplayColumnName(), shown, digits));
   }
 
   private ValidationCheck checkColumnFit() {
@@ -182,7 +296,7 @@ abstract public class DateTimeField extends Field {
       int nanos = switch (value) {
         case LocalDateTime ldt -> ldt.getNano();
         case LocalTime lt -> lt.getNano();
-        case LocalDate ld -> 0;
+        case LocalDate _ -> 0;
         default -> 0;
       };
       int digits = fractionDigits(nanos);
@@ -194,7 +308,8 @@ abstract public class DateTimeField extends Field {
   }
 
   /** Fraction of second digits, without trailing zeros. */
-  private static int fractionDigits(int nanos) {
+  private static int fractionDigits(int _nanos) {
+    int nanos = _nanos;
     if (nanos == 0)
       return 0;
     int digits = 9;
