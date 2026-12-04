@@ -43,8 +43,11 @@
 package dev.visdb.seesaw.formatting;
 
 import java.awt.Font;
+import java.awt.datatransfer.DataFlavor;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.lang.System.Logger;
@@ -451,6 +454,18 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
       }
     });
 
+    // A click in the field dismisses a paste warning.
+    addMouseListener(new MouseAdapter() {
+      @Override
+      public void mousePressed(MouseEvent e) {
+        if (pasteWarning == null)
+          return;
+        pasteWarning = null;
+        pasteWarningText = null;
+        decorate();
+      }
+    });
+
     // Setting inputVerifier to lock focus until valid.
     setInputVerifier(new FormattedTextFieldVerifier());
 
@@ -464,17 +479,37 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
     getDocument().addDocumentListener(new DocumentListener() {
       @Override
       public void insertUpdate(DocumentEvent e) {
+        clearPasteWarning();
         decorateIfInvalid();
       }
 
       @Override
       public void removeUpdate(DocumentEvent e) {
+        clearPasteWarning();
         decorateIfInvalid();
       }
 
       @Override
       public void changedUpdate(DocumentEvent e) {
       }
+    });
+  }
+
+  /**
+   * The document changed, other than by a paste; if the text is not the
+   * same, the warning goes. A commit, such as when focus is lost, sets
+   * the same text again.
+   */
+  private void clearPasteWarning() {
+    if (pasting || pasteWarning == null)
+      return;
+    // check after the change is complete; a set text removes then inserts
+    SwingUtilities.invokeLater(() -> {
+      if (pasteWarning == null || getText().equals(pasteWarningText))
+        return;
+      pasteWarning = null;
+      pasteWarningText = null;
+      decorate();
     });
   }
 
@@ -667,11 +702,167 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
     return new NegativeNumberTextDecorator();
   }
 
-  /** {@inheritDoc} */
+  /**
+   * {@inheritDoc}
+   * A warning if the last paste did not fit the mask, until the text
+   * changes or the field is clicked.
+   */
   @Override
   public ValidationCheck baseValidate() {
-    return ValidationCheck.errorUnless(isEditValid(),
-        () -> sf("%s: format mismatch, %s", getDisplayColumnName(), getFormatPattern()));
+    if (!isEditValid())
+      return ValidationCheck.error(sf("%s: format mismatch, %s", getDisplayColumnName(),
+                                      getFormatPattern()));
+    return pasteWarning == null ? ValidationCheck.OK
+           : ValidationCheck.warning(sf("%s: paste, %s", getDisplayColumnName(), pasteWarning));
+  }
+
+  /** Why the last paste did not fit the mask; null if it did. */
+  private String pasteWarning;
+  /** The text when the paste warning was set. */
+  private String pasteWarningText;
+  private boolean pasting;
+
+  /**
+   * {@inheritDoc}
+   * With a mask, see {@link MaskFormatterFactory}, text that does not fit
+   * the mask from the caret, too long or with a character the mask does
+   * not allow, beeps and is a warning; the mask drops what does not fit.
+   * A paste into an empty field, a null value, uses the mask; before, it
+   * was dropped.
+   */
+  @Override
+  public void paste() {
+    pasteWarning = null;
+    if (!(getFormatterFactory() instanceof MaskFormatterFactory ff)) {
+      super.paste();
+      return;
+    }
+    String text = clipboardText();
+    pasting = true;
+    try {
+      // An empty field has the null formatter, which does not take a
+      // paste; use the mask. The null formatter is not switched to until
+      // the paste is done.
+      if (getFormatter() instanceof FormatterFactory.NullFormatter) {
+        setFormatter(ff.getDefaultFormatter());
+        setCaretPosition(0);
+      }
+      String problem = text == null ? null : pasteProblem(text);
+      super.paste();
+      if (problem != null)
+        setPasteWarning(problem);
+      if (getAllowNull() && !containsUserText())
+        setValue(null);
+      if (pasteWarning != null)
+        pasteWarningText = getText();
+    } finally {
+      pasting = false;
+    }
+  }
+
+  /**
+   * In a paste; the null formatter is not switched to while the text is
+   * empty.
+   * @return true if in a paste
+   */
+  boolean isPasting() {
+    return pasting;
+  }
+
+  /**
+   * Beep and show a paste warning; for tests.
+   * @param problem what did not fit
+   */
+  void setPasteWarning(String problem) {
+    logger.log(DEBUG, () -> sf("%s: paste, %s", getColumnForLog(), problem));
+    SsUtils.beep();
+    pasteWarning = problem;
+    pasteWarningText = getText();
+    decorate();
+  }
+
+  private String clipboardText() {
+    try {
+      return (String)getToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
+    } catch (Exception ex) {
+      return null;
+    }
+  }
+
+  /**
+   * Why text pasted at the caret does not fit the mask.
+   * @param text text to paste
+   * @return why, null if it fits or there is no mask
+   */
+  String pasteProblem(String text) {
+    MaskFormatter mf = getFormatter() instanceof MaskFormatter f ? f
+                       : getFormatterFactory() instanceof MaskFormatterFactory ff
+                         && ff.getDefaultFormatter() instanceof MaskFormatter f ? f
+                       : null;
+    return mf == null ? null : pasteProblem(mf, getSelectionStart(), text);
+  }
+
+  /**
+   * Why text, put in the mask at start, does not fit. A character that
+   * matches a literal of the mask, such as the ':' of a time, is the
+   * literal; other literals are skipped.
+   * @param mf mask formatter
+   * @param start position in the text
+   * @param text text to put
+   * @return why, null if it fits
+   */
+  static String pasteProblem(MaskFormatter mf, int start, String text) {
+    String mask = mf.getMask();
+    StringBuilder chars = new StringBuilder();
+    StringBuilder literal = new StringBuilder(); // 'y' or 'n' per position
+    for (int i = 0; i < mask.length(); i++) {
+      char m = mask.charAt(i);
+      if (m == '\'' && i + 1 < mask.length()) {
+        chars.append(mask.charAt(++i));
+        literal.append('y');
+      } else {
+        chars.append(m);
+        literal.append("#ULA?*H".indexOf(m) >= 0 ? 'n' : 'y');
+      }
+    }
+    int pos = Math.max(0, start);
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      while (pos < chars.length() && literal.charAt(pos) == 'y' && chars.charAt(pos) != c)
+        pos++;
+      if (pos >= chars.length()) {
+        // the rest is too many; a literal of the mask is not counted
+        long excess = text.substring(i).chars()
+            .filter(ch -> !isLiteral(chars, literal, (char)ch)).count();
+        return excess == 0 ? null
+               : sf("%d character%s too many", excess, excess == 1 ? "" : "s");
+      }
+      if (literal.charAt(pos) == 'n' && !maskAccepts(mf, chars.charAt(pos), c))
+        return sf("'%c' not allowed", c);
+      pos++;
+    }
+    return null;
+  }
+
+  private static boolean isLiteral(CharSequence chars, CharSequence literal, char c) {
+    for (int i = 0; i < chars.length(); i++)
+      if (literal.charAt(i) == 'y' && chars.charAt(i) == c)
+        return true;
+    return false;
+  }
+
+  private static boolean maskAccepts(MaskFormatter mf, char m, char c) {
+    boolean ok = switch (m) {
+      case '#' -> Character.isDigit(c);
+      case 'U', 'L', '?' -> Character.isLetter(c);
+      case 'A' -> Character.isLetterOrDigit(c);
+      case 'H' -> Character.digit(c, 16) >= 0;
+      default -> true;
+    };
+    String valid = mf.getValidCharacters();
+    String invalid = mf.getInvalidCharacters();
+    return ok && (valid == null || valid.indexOf(c) >= 0)
+           && (invalid == null || invalid.indexOf(c) < 0);
   }
 
   private static final int MAX_PATTERN_FRACTION_DIGITS = 9;

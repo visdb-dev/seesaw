@@ -73,7 +73,7 @@ interface FormatterAssist {
     // If empty and allows null, flip to NullFormatter
     if (ftf instanceof SsFormattedTextField ssftf) {
       // If doesn't allow null, don't even consider switching value
-      if (!ssftf.getAllowNull()) {
+      if (!ssftf.getAllowNull() || ssftf.isPasting()) {
         return;
       }
       if (ssftf.containsUserText()) {
