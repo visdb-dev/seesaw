@@ -42,40 +42,43 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.formatting;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
-
 import javax.swing.text.DefaultFormatterFactory;
 
-import dev.visdb.seesaw.utils.JStuff;
-
-import static dev.visdb.seesaw.utils.JStuff.sf;
+import dev.visdb.seesaw.formatting.DateTimeConverter.Kind;
 
 /**
  * Used to link a SsTimeField to a time column in a database.
+ * See {@link SsDateTimeFormat} for the format.
  */
 @SuppressWarnings("serial")
 public class SsTimeField extends DateTimeField {
-  /** Logger for component */
-  private static final Logger logger = JStuff.getLogger();
-
   /**
-   * Create an SSTimeField using the default format.
+   * Create an SsTimeField using the default format; it shows as many
+   * fraction of second digits as the column's scale.
    */
   public SsTimeField() {
-    this(SsFormat.TIME);
+    this(SsDateTimeFormat.time().build());
   }
 
   /**
-   *  Creates an SSTimeField with the specified format.
-   *  @param format - an enum format to be used while the date field is in edit mode
+   * Create an SsTimeField with the specified format.
+   * @param format a TIME format
    */
   public SsTimeField(SsFormat format) {
-    this(createFormatterFactory(format));
+    this(toFormat(format, Kind.TIME));
   }
 
   /**
-   * Creates an object of SSTimeField with the specified formatter factory
+   * Create an SsTimeField with the specified format.
+   * @param format a time format, {@link SsDateTimeFormat#time()}
+   * @throws SsFormatException if not a time format
+   */
+  public SsTimeField(SsDateTimeFormat format) {
+    super(format, Kind.TIME);
+  }
+
+  /**
+   * Creates an object of SsTimeField with the specified formatter factory
    * @param factory - formatter factory to be used
    */
   public SsTimeField(AbstractFormatterFactory factory) {
@@ -83,44 +86,13 @@ public class SsTimeField extends DateTimeField {
   }
 
   /**
-   * Create TIME formatter factory with specified format pattern.
-   * A _FRAC format starts with 3 fraction digits; the field sets the
-   * column's scale when it is bound.
-   * @param _format - Format to use for time while in editing mode.
+   * Create TIME formatter factory with specified format.
+   * The factory has no fraction of second, unless the format sets one.
+   * @param format - Format to use for time while in editing mode.
    * @return a DefaultFormatterFactory for the specified time format
    */
-  public static DefaultFormatterFactory createFormatterFactory(SsFormat _format) {
-    return createFormatterFactory(_format, -1);
-  }
-
-  /**
-   * Create TIME formatter factory.
-   * @param _format format
-   * @param fractionDigits for a _FRAC format; -1 for the default
-   * @return factory
-   */
-  @SuppressWarnings("LoggerStringConcat")
-  static DefaultFormatterFactory createFormatterFactory(SsFormat _format, int fractionDigits) {
-    SsFormat format = _format;
-    if (_format.getType() != SsFormat.TIME) {
-      logger.log(Level.ERROR, () -> sf("%s is not a TIME, using default", _format.toString()));
-      format = SsFormat.TIME;
-    }
-    format = SsFormat.getActualFormat(format);
-    String formatMask;
-    String editPattern;
-    switch (format) {
-      case TIME_HHMMSS, TIME_HHMMSS_SSS, TIME_HHMMSS_SSSSSS, TIME_HHMMSS_FRAC -> {
-        formatMask = "##:##:##";
-        editPattern = "HHmmss";
-      }
-      default -> {
-        logger.log(Level.ERROR, "Unknown date format type of " + format);
-        return null;
-      }
-    }
-    return DateTimeField.createFormatterFactory(format, DateTimeConverter.Kind.TIME,
-                                                formatMask, editPattern, fractionDigits);
+  public static DefaultFormatterFactory createFormatterFactory(SsFormat format) {
+    return toFormat(format, Kind.TIME).createFormatterFactory(null);
   }
 }
 // vi: sw=2 ts=8

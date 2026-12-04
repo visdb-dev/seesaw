@@ -42,39 +42,42 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.formatting;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
-
 import javax.swing.text.DefaultFormatterFactory;
 
-import dev.visdb.seesaw.utils.JStuff;
+import dev.visdb.seesaw.formatting.DateTimeConverter.Kind;
 
 /**
  * Used to link a SSFormattedTextField to a date column in a database.
+ * See {@link SsDateTimeFormat} for the format.
  */
-
 @SuppressWarnings("serial")
 public class SsDateField extends DateTimeField {
-  /** Logger for component */
-  private static final Logger logger = JStuff.getLogger();
-
   /**
-   *  Creates a default SSDateField object using the default date format.
+   *  Creates a default SsDateField object using the default date format.
    */
   public SsDateField() {
-    this(SsFormat.DATE);
+    this(SsDateTimeFormat.date().build());
   }
 
   /**
-   *  Creates a new instance of SSDateField with the specified format.
-   *  @param _format - an enum format to be used while the date field is in edit mode
+   *  Creates a new instance of SsDateField with the specified format.
+   *  @param format a DATE format
    */
-  public SsDateField(SsFormat _format) {
-    this(createFormatterFactory(_format));
+  public SsDateField(SsFormat format) {
+    this(toFormat(format, Kind.DATE));
   }
 
   /**
-   * Creates an object of SSDateField with the specified formatter factory
+   * Create an SsDateField with the specified format.
+   * @param format a date format, {@link SsDateTimeFormat#date()}
+   * @throws SsFormatException if not a date format
+   */
+  public SsDateField(SsDateTimeFormat format) {
+    super(format, Kind.DATE);
+  }
+
+  /**
+   * Creates an object of SsDateField with the specified formatter factory
    * @param factory - formatter factory to be used
    */
   public SsDateField(AbstractFormatterFactory factory) {
@@ -82,50 +85,12 @@ public class SsDateField extends DateTimeField {
   }
 
   /**
-   * Create DATE formatter factory with specified format pattern.
-   * See https://docs.oracle.com/javase/8/docs/api/java/text/SimpleDateFormat.html
-   * @param _format - Format to be used for date while in editing mode.
+   * Create DATE formatter factory with specified format.
+   * @param format - Format to be used for date while in editing mode.
    * @return a DefaultFormatterFactory for the specified date format
    */
-  @SuppressWarnings("LoggerStringConcat")
-  public static DefaultFormatterFactory createFormatterFactory(SsFormat _format) {
-    SsFormat format = _format;
-    if (_format.getType() != SsFormat.DATE) {
-      // I'd be inclined to exception
-      // throw new IllegalArgumentException(
-      // 		String.format("% is not a DATE", _format.toString()));
-      logger.log(Level.ERROR,
-                 () -> String.format("%s is not a DATE, using default", _format.toString()));
-      format = SsFormat.DATE;
-    }
-    format = SsFormat.getActualFormat(format);
-    String formatMask;
-    String editPattern;
-    switch (format) {
-      case DATE_MMDDYYYY_SLASH -> {
-        formatMask = "##/##/####";
-        editPattern = "MMddyyyy";
-      }
-      case DATE_DDMMYYYY_SLASH -> {
-        formatMask = "##/##/####";
-        editPattern = "ddMMyyyy";
-      }
-      case DATE_YYYYMMDD_STROKE -> {
-        formatMask = "####-##-##";
-        editPattern = "yyyyMMdd";
-      }
-      default -> {
-        logger.log(Level.ERROR, "Unknown date format type of " + format);
-        return null;
-      }
-    }
-
-    return new MaskFormatterFactory.Builder<>(formatMask)
-        .ssFormat(format)
-        .stringValidator(DateTimeField::stringValidator)
-        .converter(new DateTimeConverter(DateTimeConverter.Kind.DATE, editPattern))
-        .placeholderCharacter('_')
-        .build();
+  public static DefaultFormatterFactory createFormatterFactory(SsFormat format) {
+    return toFormat(format, Kind.DATE).createFormatterFactory(null);
   }
 }
 // vi: sw=2 ts=8

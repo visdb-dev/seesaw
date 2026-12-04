@@ -42,106 +42,77 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.formatting;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.text.SimpleDateFormat;
 
 import javax.swing.text.DateFormatter;
 import javax.swing.text.DefaultFormatterFactory;
 
-import dev.visdb.seesaw.utils.JStuff;
-
-import static dev.visdb.seesaw.utils.JStuff.sf;
+import dev.visdb.seesaw.formatting.DateTimeConverter.Kind;
 
 /**
  * Used to link a SsTimestampField to a timestamp column in a database.
+ * See {@link SsDateTimeFormat} for the format.
  */
 @SuppressWarnings("serial")
 public class SsTimestampField extends DateTimeField {
-  /** Logger for component */
-  private static final Logger logger = JStuff.getLogger();
-
   /**
-   * Create an SSTimestampField using the default format.
+   * Create an SsTimestampField using the default format; it shows as many
+   * fraction of second digits as the column's scale.
    */
   public SsTimestampField() {
-    this(SsFormat.TIMESTAMP);
+    this(SsDateTimeFormat.timestamp().build());
   }
 
   /**
-   * Create an SSTimestampField using the specified format.
-   *  @param format - an enum format for the timestamp field
+   * Create an SsTimestampField using the specified format.
+   *  @param format a TIMESTAMP format
    */
+  @SuppressWarnings("deprecation") // TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ
   public SsTimestampField(SsFormat format) {
-    this(createFormatterFactory(format));
+    this(format == SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ ? null
+         : toFormat(format, Kind.TIMESTAMP), createFormatterFactory(format));
   }
 
   /**
-   * Creates an instance of SSTimestampField with the specified formatter factory
+   * Create an SsTimestampField with the specified format.
+   * @param format a timestamp format, {@link SsDateTimeFormat#timestamp()}
+   * @throws SsFormatException if not a timestamp format
+   */
+  public SsTimestampField(SsDateTimeFormat format) {
+    super(format, Kind.TIMESTAMP);
+  }
+
+  /**
+   * Creates an instance of SsTimestampField with the specified formatter factory
    * @param factory - formatter factory to be used
    */
   public SsTimestampField(AbstractFormatterFactory factory) {
     super(factory);
   }
 
-  /**
-   * Create TIMESTAMP formatter factory with specified format pattern.
-   * A _FRAC format starts with 3 fraction digits; the field sets the
-   * column's scale when it is bound.
-   * @param _format - Format to use for timestamp while in editing mode.
-   * @return a DefaultFormatterFactory for the specified time format
-   */
-  public static DefaultFormatterFactory createFormatterFactory(SsFormat _format) {
-    return createFormatterFactory(_format, -1);
+  private SsTimestampField(SsDateTimeFormat format, AbstractFormatterFactory factory) {
+    super(format, factory);
   }
 
   /**
-   * Create TIMESTAMP formatter factory.
-   * @param _format format
-   * @param fractionDigits for a _FRAC format; -1 for the default
-   * @return factory
+   * Create TIMESTAMP formatter factory with specified format.
+   * The factory has no fraction of second, unless the format sets one.
+   * @param format - Format to use for timestamp while in editing mode.
+   * @return a DefaultFormatterFactory for the specified time format
    */
-  @SuppressWarnings({"deprecation", "LoggerStringConcat"}) // TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ
-  static DefaultFormatterFactory createFormatterFactory(SsFormat _format, int fractionDigits) {
-    SsFormat format = _format;
-    if (_format.getType() != SsFormat.TIMESTAMP) {
-      logger.log(Level.ERROR, () -> sf("%s is not a TIMESTAMP, using default", _format.toString()));
-      format = SsFormat.TIMESTAMP;
-    }
-    format = SsFormat.getActualFormat(format);
-    String formatMask;
-    String editPattern;
-    switch (format) {
-      case TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ -> {
-        formatMask = "####-##-## ##:##:##.### *##:##";
-        // TODO: try "xxx" not "Z".
-        editPattern = "yyyyMMddHHmmssSSSZ";
-      }
-      case TIMESTAMP_YYYYMMDD_STROKE_HHMMSS, TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSS,
-           TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSSSS, TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC -> {
-        formatMask = "####-##-## ##:##:##";
-        editPattern = "yyyyMMddHHmmss";
-      }
-      case TIMESTAMP_YYYYMMDD_STROKE -> {
-        formatMask = "####-##-##";
-        editPattern = "yyyyMMdd";
-      }
-      default -> {
-        logger.log(Level.ERROR, "Unknown date format type of " + format);
-        return null;
-      }
-    }
+  @SuppressWarnings("deprecation") // TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ
+  public static DefaultFormatterFactory createFormatterFactory(SsFormat format) {
     if (format == SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSZ)
       // deprecated, not implemented; java.time can't format a
       // timestamp's offset, there is none
-      return new MaskFormatterFactory.Builder<>(formatMask)
+      // TODO: try "xxx" not "Z".
+      return new MaskFormatterFactory.Builder<>("####-##-## ##:##:##.### *##:##")
           .ssFormat(format)
           .stringValidator(DateTimeField::stringValidator)
-          .converter(new DateFormatter(new SimpleDateFormat(editPattern)))
+          .converter(new DateFormatter(new SimpleDateFormat("yyyyMMddHHmmssSSSZ")))
           .placeholderCharacter('_')
           .build();
-    return DateTimeField.createFormatterFactory(format, DateTimeConverter.Kind.TIMESTAMP,
-                                                formatMask, editPattern, fractionDigits);
+    return toFormat(format, Kind.TIMESTAMP).createFormatterFactory(null);
   }
 }
 // vi: sw=2 ts=8

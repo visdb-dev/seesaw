@@ -34,8 +34,8 @@ import static dev.visdb.seesaw.utils.SsComponent.ValidationSeverity.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * TIME and TIMESTAMP formats with a fraction of second: _SSS, _SSSSSS and
- * _FRAC, which takes the column's scale.
+ * TIME and TIMESTAMP formats with a fraction of second: a fixed number of
+ * digits, or the column's scale, the default.
  */
 public class FractionFormatTest {
   @BeforeAll
@@ -70,13 +70,21 @@ public class FractionFormatTest {
     return ((MaskFormatter)edit(f)).getMask();
   }
 
+  private static SsDateTimeFormat time(int fraction) {
+    return SsDateTimeFormat.time().fraction(fraction).build();
+  }
+
+  private static SsDateTimeFormat timestamp(int fraction) {
+    return SsDateTimeFormat.timestamp().fraction(fraction).build();
+  }
+
   private static final LocalTime T = LocalTime.of(10, 15, 30, 123_456_789);
   private static final LocalDateTime TS = LocalDateTime.of(2026, 11, 23, 10, 15, 30, 123_456_789);
 
   @Test
   void testFixed() throws Exception {
     onEdt(() -> {
-      SsTimeField t = new SsTimeField(SsFormat.TIME_HHMMSS_SSS);
+      SsTimeField t = new SsTimeField(time(3));
       assertEquals("##:##:##.***", mask(t));
       // all of the digits shown; extra digits dropped, not rounded
       assertEquals("10:15:30.123", edit(t).valueToString(T));
@@ -91,7 +99,7 @@ public class FractionFormatTest {
       assertThrows(ParseException.class, () -> edit(t).stringToValue("10:15:30.12x"));
       assertThrows(ParseException.class, () -> edit(t).stringToValue("10:15:3_.123"));
 
-      SsTimestampField ts = new SsTimestampField(SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSSSS);
+      SsTimestampField ts = new SsTimestampField(timestamp(6));
       assertEquals("####-##-## ##:##:##.******", mask(ts));
       assertEquals("2026-11-23 10:15:30.123456", edit(ts).valueToString(TS));
       assertEquals(LocalDateTime.of(2026, 11, 23, 10, 15, 30, 123_400_000),
@@ -102,28 +110,21 @@ public class FractionFormatTest {
   }
 
   @Test
-  void testUnboundFrac() throws Exception {
+  void testUnbound() throws Exception {
     onEdt(() -> {
-      SsTimeField t = new SsTimeField(SsFormat.TIME_HHMMSS_FRAC);
-      assertEquals("##:##:##.***", mask(t));
-      assertEquals(3, t.getShownFractionDigits());
-      t.setValue(T);
-      t.setFractionDigits(5);
-      assertEquals("##:##:##.*****", mask(t));
-      assertEquals("10:15:30.12345", t.getText());
-      t.setFractionDigits(0);
+      // from the column, not bound: no fraction
+      SsTimeField t = new SsTimeField();
       assertEquals("##:##:##", mask(t));
-      assertEquals("10:15:30", t.getText());
-      assertEquals(T, t.getValue());
-      assertThrows(IllegalArgumentException.class, () -> t.setFractionDigits(10));
+      assertEquals(0, t.getShownFractionDigits());
+      SsTimestampField ts = new SsTimestampField(SsFormat.TIMESTAMP);
+      assertEquals("####-##-## ##:##:##", mask(ts));
 
-      // ignored for other formats
-      SsTimeField sss = new SsTimeField(SsFormat.TIME_HHMMSS_SSS);
-      sss.setFractionDigits(6);
-      assertEquals("##:##:##.***", mask(sss));
-      SsTimeField plain = new SsTimeField();
-      plain.setFractionDigits(6);
-      assertEquals("##:##:##", mask(plain));
+      SsTimeField t5 = new SsTimeField(time(5));
+      assertEquals("##:##:##.*****", mask(t5));
+      t5.setValue(T);
+      assertEquals("10:15:30.12345", t5.getText());
+      assertEquals(T, t5.getValue());
+      assertEquals("##:##:##", mask(new SsTimeField(time(0))));
     });
   }
 
@@ -131,9 +132,8 @@ public class FractionFormatTest {
   @Test
   void testCleanFieldNow() throws Exception {
     onEdt(() -> {
-      SsTimeField t = new SsTimeField(SsFormat.TIME_HHMMSS_FRAC);
+      SsTimeField t = new SsTimeField(time(3));
       t.setAllowNull(false);
-      t.setFractionDigits(3);
       t.cleanField();
       assertEquals(0, ((LocalTime)t.getValue()).getNano() % 1_000_000);
       SsTimeField plain = new SsTimeField();
@@ -162,15 +162,14 @@ public class FractionFormatTest {
   }
 
   @Test
-  void testBoundFrac() throws Exception {
+  void testBound() throws Exception {
     DateTimeField[] f = new DateTimeField[5];
     onEdt(() -> {
-      f[0] = new SsTimeField(SsFormat.TIME_HHMMSS_FRAC);
-      f[1] = new SsTimeField(SsFormat.TIME_HHMMSS_FRAC);
-      f[2] = new SsTimestampField(SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC);
-      f[3] = new SsTimestampField(SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC);
-      f[4] = new SsTimestampField(SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC);
-      f[4].setFractionDigits(4);
+      f[0] = new SsTimeField();
+      f[1] = new SsTimeField(SsFormat.TIME_HHMMSS);
+      f[2] = new SsTimestampField(SsDateTimeFormat.timestamp().fractionFromColumn().build());
+      f[3] = new SsTimestampField();
+      f[4] = new SsTimestampField(timestamp(4));
       RowsModel rowsModel = RowsModel.create(rowSet());
       rowsModel.bind(f[0], "c_t");
       rowsModel.bind(f[1], "c_t3");
@@ -194,11 +193,6 @@ public class FractionFormatTest {
       ValidationCheck check = f[4].componentValidate();
       assertEquals(WARNING, check.severity());
       assertEquals("c_ts: shows 4 of 6 second decimals", check.msg());
-
-      // back to the column's scale
-      f[4].setFractionDigits(null);
-      assertEquals("2026-11-23 10:15:30.123456", f[4].getText());
-      assertTrue(f[4].componentValidate().isOk());
     });
   }
 
@@ -207,8 +201,8 @@ public class FractionFormatTest {
   void testFixedVsScale() throws Exception {
     DateTimeField[] f = new DateTimeField[2];
     onEdt(() -> {
-      f[0] = new SsTimestampField(SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSS);
-      f[1] = new SsTimestampField(SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_SSSSSS);
+      f[0] = new SsTimestampField(timestamp(3));
+      f[1] = new SsTimestampField(timestamp(6));
       RowsModel rowsModel = RowsModel.create(rowSet());
       rowsModel.bind(f[0], "c_ts");
       rowsModel.bind(f[1], "c_ts3");

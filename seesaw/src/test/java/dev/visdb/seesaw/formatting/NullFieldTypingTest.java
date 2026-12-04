@@ -95,10 +95,9 @@ public class NullFieldTypingTest {
       new Case("timestamp", () -> new SsTimestampField(), "c_ts", "20261123101530",
                LocalDateTime.of(2026, 11, 23, 10, 15, 30)),
       // TIME(3), the last digit left blank
-      new Case("time, fraction", () -> new SsTimeField(SsFormat.TIME_HHMMSS_FRAC), "c_t3",
+      new Case("time, fraction", () -> new SsTimeField(), "c_t3",
                "10153012", LocalTime.of(10, 15, 30, 120_000_000)),
-      new Case("timestamp, fraction",
-               () -> new SsTimestampField(SsFormat.TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC), "c_ts",
+      new Case("timestamp, fraction", () -> new SsTimestampField(), "c_ts",
                "20261123101530123456", LocalDateTime.of(2026, 11, 23, 10, 15, 30, 123_456_000)),
     };
   }
