@@ -37,12 +37,17 @@
  ******************************************************************************/
 package dev.visdb.seesaw.demo;
 
+import java.awt.BorderLayout;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 
 import javax.sql.RowSet;
 import javax.swing.JFrame;
@@ -83,20 +88,20 @@ public class Example7 extends JFrame {
    */
   @SuppressWarnings("LeakingThisInConstructor")
   public Example7(Connection _dbConn) {
-    // SET SCREEN TITLE
+    // Set screen title
     super("SeeSaw Example7");
     DemoUtil.initExampleFrame(this, null);
 
-    // SET CONNECTION
+    // Set connection
     connection = _dbConn;
 
-    // SET SCREEN DIMENSIONS
+    // Set screen dimensions
     setSize(MainClass.childScreenWidth, MainClass.childScreenHeight);
 
-    // SET SCREEN POSITION
+    // Set screen position
     DemoUtil.setChildScreenLocation(this);
 
-    // INITIALIZE SCREEN & DATAGRID
+    // Initialize screen & datagrid
     init();
   }
 
@@ -104,33 +109,37 @@ public class Example7 extends JFrame {
    * Initialize the screen & datagrid
    */
   private void init() {
-    // INTERACT WITH DATABASE IN TRY/CATCH BLOCK
+    // Interact with database in try/catch block
     try {
-      // INITIALIZE DATABASE CONNECTION AND COMPONENTS
+      // Initialize database connection and components
       RowSet rowset = DemoUtil.getNewRowSet(connection);
-      rowset.setCommand("SELECT supplier_part_id, supplier_id, part_id, quantity, ship_date FROM "
-                        + "supplier_part_data ORDER BY supplier_id, part_id;");
+      rowset.setCommand("SELECT supplier_part_id, supplier_id, part_id, quantity, ordered,"
+                        + " ship_date, ship_time FROM supplier_part_data"
+                        + " ORDER BY supplier_id, part_id;");
       rowset.execute();
       rowsModel = RowsModel.create(rowset, null);
 
-      // SETUP THE DATA GRID - SET THE HEADER BEFORE SETTING THE ROWSET
+      // Setup the data grid - set the header before setting the RowSet
       dataGrid = new SsTable();
       dataGrid.setHeaders(
-          new String[] {"Supplier-Part ID", "Supplier Name", "Part Name", "Quantity", "Ship Date"});
+          new String[] {"Supplier-Part ID", "Supplier Name", "Part Name", "Quantity", "Ordered",
+                        "Ship Date", "Ship Time"});
       dataGrid.setRowsModel(rowsModel);
       dataGrid.setDialogParent(this);
 
-      // DISABLES NEW INSERTIONS TO THE DATABASE. - NOT CURRENTLY WORKING FOR H2
+      // No insert row at first; a button shows it
       dataGrid.setInsertion(false);
 
-      // MAKE THE SUPPLIER-PART ID UNEDITABLE
+      // Make the supplier-part ID uneditable
       dataGrid.setUneditableColumns(new String[] {"supplier_part_id"});
 
-      // SET A DATE RENDERER FOR ship_date
+      // Set a date renderer for ordered, ship_date, ship_time
+      dataGrid.setDateRenderer("ordered");
       dataGrid.setDateRenderer("ship_date");
+      dataGrid.setDateRenderer("ship_time");
 
-      // BUILD COMBO RENDERERS FOR SUPPLIER AND PART
-      // ADDED STATEMENT "SCROLL INSENSITIVITY" FOR EXAMPLE TO BE COMPATIBLE WITH H2 DATABASE DEFAULT SETTINGS.
+      // Build combo renderers for supplier and part
+      // Added statement "scroll insensitivity" for example to be compatible with H2 database default settings.
       try (Statement stmt = connection.createStatement(ResultSet.TYPE_SCROLL_INSENSITIVE,
                                                        ResultSet.CONCUR_UPDATABLE)) {
         String[] displayItems;
@@ -171,17 +180,37 @@ public class Example7 extends JFrame {
         }
       }
 
+      // Setup the container and add the datagrid
+      getContentPane().setLayout(new BorderLayout());
+      getContentPane().add(dataGrid.getComponent(), BorderLayout.CENTER);
+
+      // Insert row, sorting and delete buttons. Defaults for the date/time
+      // columns; ship_time and ordered are NOT NULL.
+      LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
+      DataGridExampleSupport.setup(logger, getContentPane(), rowset, dataGrid, 0,
+                                   () -> getNewPrimaryKey(),
+                                   new String[] {"ordered", "ship_date", "ship_time"},
+                                   new Object[] {now, LocalDate.now(), LocalTime.from(now)});
+
     } catch (final SQLException se) {
       logger.log(Level.ERROR, "SQL Exception.", se);
     }
 
-    // SETUP THE CONTAINER AND ADD THE DATAGRID
-    getContentPane().add(dataGrid.getComponent());
-
     // pack();
-    // Position the screen and make the jframe visible.
+    // Position the screen and make the JFrame visible.
     DemoUtil.setChildScreenLocation(this);
     setVisible(true);
+  }
+
+  private Object getNewPrimaryKey() {
+    try (final ResultSet rs = connection.createStatement()
+               .executeQuery("SELECT nextval('supplier_part_data_seq') as nextVal;")) {
+      rs.next();
+      return rs.getInt("nextVal");
+    } catch (final SQLException se) {
+      logger.log(Level.ERROR, "SQL Exception occured initializing new record.", se);
+    }
+    return null;
   }
 }
 // vi: sw=2 ts=8

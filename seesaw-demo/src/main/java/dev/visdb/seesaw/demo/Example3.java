@@ -57,12 +57,14 @@ import dev.visdb.seesaw.datasources.DbOps;
 import dev.visdb.seesaw.datasources.products.DbOpsBase;
 import dev.visdb.seesaw.formatting.SsDateField;
 import dev.visdb.seesaw.formatting.SsIntegerField;
+import dev.visdb.seesaw.formatting.SsTimeField;
+import dev.visdb.seesaw.formatting.SsTimestampField;
 import dev.visdb.seesaw.navigate.RowsModel;
 import dev.visdb.seesaw.utils.JStuff;
 import dev.visdb.seesaw.SsDataNavigator;
 import dev.visdb.seesaw.utils.SsUtils;
 
-import static dev.visdb.seesaw.formatting.SsFormat.DATE_MMDDYYYY_SLASH;
+import static dev.visdb.seesaw.formatting.SsFormat.*;
 import static java.lang.System.Logger.Level.*;
 
 /**
@@ -88,6 +90,8 @@ public class Example3 extends JFrame {
   JLabel lblPartName = new JLabel("Part");
   JLabel lblQuantity = new JLabel("Quantity");
   JLabel lblShipDate = new JLabel("Ship Date");
+  JLabel lblShipTime = new JLabel("Ship Time");
+  JLabel lblOrdered = new JLabel("Ordered");
 
   /**
    * bound component declarations
@@ -98,6 +102,9 @@ public class Example3 extends JFrame {
 
   SsIntegerField txtQuantity = new SsIntegerField();
   SsDateField txtShipDate = new SsDateField(DATE_MMDDYYYY_SLASH);
+  // Fraction of second digits from the column: TIME(3), TIMESTAMP(6)
+  SsTimeField txtShipTime = new SsTimeField(TIME_HHMMSS_FRAC);
+  SsTimestampField txtOrdered = new SsTimestampField(TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC);
 
   /**
    * database component declarations
@@ -118,14 +125,14 @@ public class Example3 extends JFrame {
    */
   @SuppressWarnings("LeakingThisInConstructor")
   public Example3(Connection _dbConn) {
-    // SET SCREEN TITLE
+    // Set screen title
     super("SeeSaw Example3");
     DemoUtil.initExampleFrame(this, null);
 
-    // SET CONNECTION
+    // Set connection
     connection = _dbConn;
 
-    // INITIALIZE DATABASE CONNECTION AND COMPONENTS
+    // Initialize database connection and components
     try {
       RowSet rowset = DemoUtil.getNewRowSet(connection);
       rowset.setCommand("SELECT * FROM supplier_part_data");
@@ -136,7 +143,7 @@ public class Example3 extends JFrame {
       logger.log(Level.ERROR, "SQL Exception.", se);
     }
 
-    // SETUP DB COMBO QUERIES
+    // Setup DB combo queries
     String query = "SELECT * FROM supplier_data;";
     // (connection, query, "supplier_id", "supplier_name");
     cmbSupplierName = new SsDbComboBox2.Builder<Long, Object, Object>() {}
@@ -155,7 +162,7 @@ public class Example3 extends JFrame {
                       .displayColumnName("part_name")
                       .build();
 
-    // BIND THE COMPONENTS TO THE DATABASE COLUMNS
+    // Bind the components to the database columns
     cmbPartName.setAllowNull(false);
 
     rowsModel.bind(txtSupplierPartID, "supplier_part_id");
@@ -163,8 +170,10 @@ public class Example3 extends JFrame {
     rowsModel.bind(cmbPartName, "part_id");
     rowsModel.bind(txtQuantity, "quantity");
     rowsModel.bind(txtShipDate, "ship_date");
+    rowsModel.bind(txtShipTime, "ship_time");
+    rowsModel.bind(txtOrdered, "ordered");
 
-    // RUN DB COMBO QUERIES
+    // Run DB combo queries
     try {
       cmbPartName.execute();
       cmbSupplierName.execute();
@@ -175,21 +184,25 @@ public class Example3 extends JFrame {
       logger.log(Level.ERROR, "Exception.", e);
     }
 
-    // SET LABEL DIMENSIONS
+    // Set label dimensions
     lblSupplierPartID.setPreferredSize(MainClass.labelDim);
     lblSupplierName.setPreferredSize(MainClass.labelDim);
     lblPartName.setPreferredSize(MainClass.labelDim);
     lblQuantity.setPreferredSize(MainClass.labelDim);
     lblShipDate.setPreferredSize(MainClass.labelDim);
+    lblShipTime.setPreferredSize(MainClass.labelDim);
+    lblOrdered.setPreferredSize(MainClass.labelDim);
 
-    // SET BOUND COMPONENT DIMENSIONS
+    // Set bound component dimensions
     txtSupplierPartID.setPreferredSize(MainClass.ssDim);
     cmbSupplierName.setPreferredSize(MainClass.ssDim);
     cmbPartName.setPreferredSize(MainClass.ssDim);
     txtQuantity.setPreferredSize(MainClass.ssDim);
     txtShipDate.setPreferredSize(MainClass.ssDim);
+    txtShipTime.setPreferredSize(MainClass.ssDim);
+    txtOrdered.setPreferredSize(MainClass.ssDim);
 
-    // SETUP THE CONTAINER AND LAYOUT THE COMPONENTS
+    // Setup the container and layout the components
     final Container uiPanel = new JPanel(new GridBagLayout());
     setContentPane(SsUtils.createDecoratorPanel(uiPanel));
 
@@ -206,7 +219,11 @@ public class Example3 extends JFrame {
     constraints.gridy = 3;
     uiPanel.add(lblQuantity, constraints);
     constraints.gridy = 4;
+    uiPanel.add(lblOrdered, constraints);
+    constraints.gridy = 5;
     uiPanel.add(lblShipDate, constraints);
+    constraints.gridy = 6;
+    uiPanel.add(lblShipTime, constraints);
 
     constraints.gridx = 1;
     constraints.gridy = 0;
@@ -221,21 +238,25 @@ public class Example3 extends JFrame {
     constraints.gridy = 3;
     uiPanel.add(txtQuantity, constraints);
     constraints.gridy = 4;
+    uiPanel.add(txtOrdered, constraints);
+    constraints.gridy = 5;
     uiPanel.add(txtShipDate, constraints);
+    constraints.gridy = 6;
+    uiPanel.add(txtShipTime, constraints);
 
     constraints.gridx = 0;
-    constraints.gridy = 5;
+    constraints.gridy = 7;
     constraints.gridwidth = 2;
     uiPanel.add(navigator, constraints);
 
-    // DISABLE THE PRIMARY KEY
+    // Disable the primary key
     txtSupplierPartID.setEnabled(false);
 
     //			cmbSupplierName.addDisplayValue("Adams2", (long)5);
     //			cmbSupplierName.updateDisplayValue((long)55, "Hello");
 
     pack();
-    // Position the screen and make the jframe visible.
+    // Position the screen and make the JFrame visible.
     DemoUtil.setChildScreenLocation(this);
     setVisible(true);
   }
@@ -255,7 +276,7 @@ public class Example3 extends JFrame {
         // SSDBNavImpl will clear the component values
         super.performPreInsertOps();
 
-        // GET THE NEW RECORD ID.
+        // Get the new record ID.
         // .createStatement(ResultSet.TYPE_SCROLL_SENSITIVE, ResultSet.CONCUR_UPDATABLE)
         try (ResultSet rs = connection.createStatement().executeQuery(
                  "SELECT nextval('supplier_part_data_seq') as nextVal;")) {
@@ -267,7 +288,7 @@ public class Example3 extends JFrame {
         } catch (final Exception e) {
           logger.log(Level.ERROR, "Exception occured initializing new record.", e);
         }
-        // SET OTHER DEFAULTS
+        // Set other defaults
         logger.log(DEBUG, "Setting default for Supplier Name mapping to 2.");
         cmbSupplierName.setChosenKey((long) 2);
         //					 cmbPartName.setSelectedValue(0);

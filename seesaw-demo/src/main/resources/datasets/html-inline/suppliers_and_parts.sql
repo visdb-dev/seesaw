@@ -114,21 +114,23 @@ CREATE TABLE IF NOT EXISTS supplier_part_data
     part_id INT, 
     quantity SMALLINT, 
     ship_date DATE,
+    ship_time TIME(3) NOT NULL,
+    ordered TIMESTAMP NOT NULL,
     FOREIGN KEY (supplier_id) REFERENCES supplier_data(supplier_id), 
     FOREIGN KEY (part_id) REFERENCES part_data(part_id)
 );
 
-MERGE INTO supplier_part_data VALUES (8, 3, 2, 700, '2003-10-15');
-MERGE INTO supplier_part_data VALUES (7, 2, 1, 400, '2004-09-15');
-MERGE INTO supplier_part_data VALUES (4, 4, 6, 700, '2004-03-15');
-MERGE INTO supplier_part_data VALUES (5, 5, 5, 100, '2004-03-25');
-MERGE INTO supplier_part_data VALUES (1, 1, 4, 100, '2003-10-20');
-MERGE INTO supplier_part_data VALUES (3, 3, 3, 400, '2003-01-05');
-MERGE INTO supplier_part_data VALUES (2, 2, 2, 200, '2003-01-01');
-MERGE INTO supplier_part_data VALUES (6, 1, 1, 700, '2003-12-12');
-MERGE INTO supplier_part_data VALUES (9, 4, 3, 700, '2003-12-12');
-MERGE INTO supplier_part_data VALUES (12, 2, 5, 400, '2003-12-12');
-MERGE INTO supplier_part_data VALUES (11, 1, 4, 300, '2003-12-12');
-MERGE INTO supplier_part_data VALUES (10, 5, 2, 200, '2003-12-12');
+MERGE INTO supplier_part_data VALUES (8, 3, 2, 700, '2003-10-15', '08:39:19.011', '2003-10-08 04:57:32.248154');
+MERGE INTO supplier_part_data VALUES (7, 2, 1, 400, '2004-09-15', '14:15:00.308', '2004-09-10 17:02:54.349485');
+MERGE INTO supplier_part_data VALUES (4, 4, 6, 700, '2004-03-15', '16:09:09.076', '2004-03-09 02:43:21.325557');
+MERGE INTO supplier_part_data VALUES (5, 5, 5, 100, '2004-03-25', '16:43:23.510', '2004-03-20 07:28:43.557558');
+MERGE INTO supplier_part_data VALUES (1, 1, 4, 100, '2003-10-20', '10:27:07.392', '2003-10-14 21:41:36.888082');
+MERGE INTO supplier_part_data VALUES (3, 3, 3, 400, '2003-01-05', '08:24:30.178', '2003-01-01 06:17:50.492522');
+MERGE INTO supplier_part_data VALUES (2, 2, 2, 200, '2003-01-01', '13:12:27.337', '2002-12-29 02:06:54.750897');
+MERGE INTO supplier_part_data VALUES (6, 1, 1, 700, '2003-12-12', '10:17:27.363', '2003-12-07 19:51:29.291410');
+MERGE INTO supplier_part_data VALUES (9, 4, 3, 700, '2003-12-12', '10:29:09.280', '2003-12-07 00:25:12.488743');
+MERGE INTO supplier_part_data VALUES (12, 2, 5, 400, '2003-12-12', '10:11:43.386', '2003-12-06 22:56:50.767333');
+MERGE INTO supplier_part_data VALUES (11, 1, 4, 300, '2003-12-12', '07:07:55.068', '2003-12-06 10:10:34.581206');
+MERGE INTO supplier_part_data VALUES (10, 5, 2, 200, '2003-12-12', '07:46:59.923', '2003-12-05 14:36:51.260089');
 
 /* SELECT * FROM supplier_part_data; */
