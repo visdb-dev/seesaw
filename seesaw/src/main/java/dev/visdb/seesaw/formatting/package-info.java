@@ -26,9 +26,29 @@
  * <tr><td>SsFormattedTextField</td><td>Anything, with a formatter you supply</td></tr>
  * </tbody>
  * </table>
- * {@code SsFormat} names the built-in formats and can be passed to a field's
- * constructor. A date/time field also takes an {@link SsDateTimeFormat},
- * made with a builder.
+ *
+ * <h2>Formatter families and constructors</h2>
+ * There are two families of formatted fields; each field also has a
+ * constructor that takes a formatter factory, for a custom format.
+ * <dl>
+ * <dt>Mask: SsDateField, SsTimeField, SsTimestampField, SsSSNField</dt>
+ * <dd>A {@code MaskFormatterFactory} gives one mask for display and edit;
+ * typing fills the mask's places. A date/time field's constructor takes an
+ * {@link SsDateTimeFormat}, made with a builder: date order and separator,
+ * or a locale, and the fraction of second digits, by default the column's
+ * scale. It also takes an {@link SsFormat} constant, a preset, such as
+ * {@link SsFormat#DATE_DDMMYYYY_SLASH}; with no argument it uses the
+ * default. A paste that does not fit the mask is a warning.
+ * SsSSNField has a fixed mask.</dd>
+ * <dt>Number: SsIntegerField, SsNumericField, SsCurrencyField, SsPercentField</dt>
+ * <dd>An {@code SsFormatterFactory} gives a {@link java.text.DecimalFormat}
+ * edit format, and a display format used while the field does not have
+ * focus. The constructors take the integer and fraction digit limits,
+ * and a locale; a limit not given comes from the column's precision and
+ * scale. See {@code NumberField}.</dd>
+ * </dl>
+ * {@code SsFormattedTextField} itself takes a formatter or a formatter
+ * factory.
  *
  * <h2>Behaviour</h2>
  * A formatted field checks the text as it is typed, shows the result through its
@@ -99,9 +119,54 @@
  * with their {@code Builder} and take care of null handling.
  * {@code SsNumberFormatter} accepts a number only if the whole text parses.
  *
- * <h2>Writing a field</h2>
- * Extend {@code SsFormattedTextField}, or {@code NumberField} for numbers, and
- * supply a formatter factory. {@code SsDateField} is a short example.
+ * <h2>Creating a field component</h2>
+ * To implement a format that's not offered, you can pass a formatter
+ * factory to the field's factory constructor. To make it a class, extend
+ * the field and pass the factory to {@code super}, as {@code SsSSNField}
+ * does. By family:
+ * <dl>
+ * <dt>Date/time</dt>
+ * <dd>A {@code MaskFormatterFactory} with a {@link DateTimeConverter};
+ * the converter's edit pattern is the mask's places, in order. For
+ * example, a 2 digit year:
+ * <pre>{@code
+ * SsDateField field = new SsDateField(new MaskFormatterFactory.Builder<>("##/##/##")
+ *     .ssFormat(SsFormat.DATE)
+ *     .stringValidator(DateTimeField::stringValidator)
+ *     .converter(new DateTimeConverter(DateTimeConverter.Kind.DATE, "MMddyy"))
+ *     .placeholderCharacter('_')
+ *     .build());
+ * }</pre>
+ * A 2 digit year is 2000 to 2099, so a 1999 value shows as 99 and an
+ * edit makes it 2099. A field made this way does not take its fraction
+ * of second digits from the column; that needs an {@link SsDateTimeFormat}.</dd>
+ * <dt>Mask</dt>
+ * <dd>A {@code MaskFormatterFactory}; the value is a String. For example,
+ * a part number such as AB-1234, stored with the '-':
+ * <pre>{@code
+ * SsFormattedTextField field = new SsFormattedTextField(
+ *     new MaskFormatterFactory.Builder<>("UU-####")
+ *         .ssFormat(SsFormat.CUSTOM)
+ *         .valueContainsLiterals(true)
+ *         .placeholderCharacter('_')
+ *         .build());
+ * }</pre></dd>
+ * <dt>Number</dt>
+ * <dd>An {@code SsFormatterFactory} with an {@code SsNumberFormatter} for
+ * edit and for display. For example, a display with a unit, 1,234.5 kg:
+ * <pre>{@code
+ * SsNumericField field = new SsNumericField(new SsFormatterFactory.Builder<>()
+ *     .ssFormat(SsFormat.CUSTOM)
+ *     .displayFormatter(new SsNumberFormatter(new DecimalFormat("#,##0.### kg")))
+ *     .editFormatter(new SsNumberFormatter(new DecimalFormat("0.#########")))
+ *     .build());
+ * }</pre>
+ * The field sets the formats' fraction digits from its limits,
+ * {@code NumberField.setFractionDigits} or the column's scale; the
+ * pattern's fraction digits are not used.</dd>
+ * </dl>
+ * {@code ssFormat} is required: the type, such as {@link SsFormat#DATE},
+ * or {@link SsFormat#CUSTOM}.
  */
 package dev.visdb.seesaw.formatting;
 
