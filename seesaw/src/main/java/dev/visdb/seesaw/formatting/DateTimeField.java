@@ -10,6 +10,8 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.formatting;
 
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.sql.JDBCType;
 import java.text.ParseException;
 import java.sql.SQLException;
@@ -24,6 +26,7 @@ import dev.visdb.seesaw.datasources.ConvertType;
 import dev.visdb.seesaw.datasources.RSC;
 import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.formatting.DateTimeConverter.Kind;
+import dev.visdb.seesaw.utils.JStuff;
 
 import static dev.visdb.seesaw.utils.JStuff.sf;
 
@@ -36,20 +39,72 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
  */
 @SuppressWarnings("serial")
 abstract public class DateTimeField extends Field {
+  private static final Logger logger = JStuff.getLogger();
   /** The column's fraction of second digits, scale; null if not known. */
   private Integer columnFractionDigits;
-  /** The application's fraction of second digits for a _FRAC format. */
-  private Integer appFractionDigits;
-
-  /** Fraction of second digits of a _FRAC format when the column's are not known. */
-  public static final int DEFAULT_FRACTION_DIGITS = 3;
+  /** The format; null if made with a formatter factory. */
+  private final SsDateTimeFormat dateTimeFormat;
 
   /**
    * Create.
    * @param factory formatter factory
    */
   public DateTimeField(AbstractFormatterFactory factory) {
+    this(null, factory);
+  }
+
+  /**
+   * Create.
+   * @param format the format; its kind must be the field's
+   * @param kind the field's kind
+   * @throws SsFormatException if the format is another kind
+   */
+  DateTimeField(SsDateTimeFormat format, Kind kind) {
+    this(checkKind(format, kind), format.createFormatterFactory(null));
+  }
+
+  /**
+   * Create.
+   * @param format the format of the factory; null if not known
+   * @param factory formatter factory
+   */
+  DateTimeField(SsDateTimeFormat format, AbstractFormatterFactory factory) {
     super(factory);
+    dateTimeFormat = format;
+  }
+
+  /**
+   * The format of an {@link SsFormat}; a format of another type logs an
+   * error and the kind's default is used.
+   * @param format format
+   * @param kind the field's kind
+   * @return the format
+   */
+  static SsDateTimeFormat toFormat(SsFormat format, Kind kind) {
+    SsFormat type = switch (kind) {
+      case DATE -> SsFormat.DATE;
+      case TIME -> SsFormat.TIME;
+      case TIMESTAMP -> SsFormat.TIMESTAMP;
+    };
+    if (format.getType() != type) {
+      logger.log(Level.ERROR, () -> sf("%s is not a %s, using default", format, type));
+      return SsDateTimeFormat.of(type);
+    }
+    return SsDateTimeFormat.of(format);
+  }
+
+  private static SsDateTimeFormat checkKind(SsDateTimeFormat format, Kind kind) {
+    if (format.getKind() != kind)
+      throw new SsFormatException(sf("%s: is not a %s format", format, kind));
+    return format;
+  }
+
+  /**
+   * The format the field was created with.
+   * @return the format; null if the field was made with a formatter factory
+   */
+  public SsDateTimeFormat getDateTimeFormat() {
+    return dateTimeFormat;
   }
 
   /**
@@ -94,8 +149,9 @@ abstract public class DateTimeField extends Field {
 
   /**
    * Read the fraction of second digits, the scale, of a TIME or
-   * TIMESTAMP column. A _FRAC format, such as
-   * {@link SsFormat#TIME_HHMMSS_FRAC}, then shows that many digits.
+   * TIMESTAMP column. A format that takes the fraction from the column,
+   * see {@link SsDateTimeFormat.Builder#fractionFromColumn()}, then shows
+   * that many digits.
    */
   @Override
   public void metadataChange() {
@@ -112,28 +168,6 @@ abstract public class DateTimeField extends Field {
   }
 
   /**
-   * The fraction of second digits of a _FRAC format, such as
-   * {@link SsFormat#TIME_HHMMSS_FRAC}; this overrides the column's scale.
-   * Ignored for other formats.
-   * @param fractionDigits 0 to 9; null to use the column's scale, or
-   *        {@link #DEFAULT_FRACTION_DIGITS} if not known
-   */
-  public void setFractionDigits(Integer fractionDigits) {
-    if (fractionDigits != null && (fractionDigits < 0 || fractionDigits > 9))
-      throw new IllegalArgumentException("fraction digits: " + fractionDigits);
-    appFractionDigits = fractionDigits;
-    updateFractionDigits();
-  }
-
-  /**
-   * The application's fraction of second digits for a _FRAC format.
-   * @return digits, null if not set
-   */
-  public Integer getFractionDigits() {
-    return appFractionDigits;
-  }
-
-  /**
    * The fraction of second digits shown.
    * @return digits; 0 if none, or no seconds are shown
    */
@@ -147,54 +181,19 @@ abstract public class DateTimeField extends Field {
            && ff.getConverter() instanceof DateTimeConverter dtc ? dtc : null;
   }
 
-  /** For a _FRAC format, rebuild the formatter if the digits change. */
+  /** If the fraction comes from the column, rebuild the formatter if it changes. */
   private void updateFractionDigits() {
-    SsFormat format = getSsFormat();
     DateTimeConverter dtc = getConverter();
-    if (format == null || dtc == null
-        || format.fractionDigits() != SsFormat.FRACTION_FROM_COLUMN)
+    if (dateTimeFormat == null || dtc == null
+        || dateTimeFormat.fractionDigits(columnFractionDigits) == dtc.getFractionDigits())
       return;
-    int digits = appFractionDigits != null ? appFractionDigits
-                 : columnFractionDigits != null ? Math.min(9, Math.max(0, columnFractionDigits))
-                 : DEFAULT_FRACTION_DIGITS;
-    if (digits == dtc.getFractionDigits())
-      return;
-    AbstractFormatterFactory factory = switch (dtc.getKind()) {
-      case TIME -> SsTimeField.createFormatterFactory(format, digits);
-      case TIMESTAMP -> SsTimestampField.createFormatterFactory(format, digits);
-      case DATE -> null;
-    };
-    if (factory == null)
-      return;
-    setFormatterFactory(factory);
+    logger.log(Level.DEBUG, () -> sf("%s: fraction digits %d to %d, column scale %s",
+                                     getColumnForLog(), dtc.getFractionDigits(),
+                                     dateTimeFormat.fractionDigits(columnFractionDigits),
+                                     columnFractionDigits));
+    setFormatterFactory(dateTimeFormat.createFormatterFactory(columnFractionDigits));
     FormatterAssist.adjustNullFormatter(this);
     revalidate();
-  }
-
-  /**
-   * Create a date/time formatter factory; a fraction of second follows
-   * the mask and edit pattern.
-   * @param format format
-   * @param kind what the field holds
-   * @param mask mask without the fraction
-   * @param editPattern edit pattern without the fraction
-   * @param fractionDigits for a _FRAC format; -1 for
-   *        {@link #DEFAULT_FRACTION_DIGITS}
-   * @return factory
-   */
-  static MaskFormatterFactory createFormatterFactory(SsFormat format, Kind kind, String mask,
-                                                     String editPattern, int fractionDigits) {
-    int digits = format.fractionDigits();
-    if (digits == SsFormat.FRACTION_FROM_COLUMN)
-      digits = fractionDigits >= 0 ? fractionDigits : DEFAULT_FRACTION_DIGITS;
-    return new MaskFormatterFactory.Builder<>(
-        digits == 0 ? mask : mask + "." + "*".repeat(digits))
-        .ssFormat(format)
-        .stringValidator(DateTimeField::stringValidator)
-        .converter(new DateTimeConverter(kind, editPattern, digits))
-        .validCharacters(digits == 0 ? null : "0123456789_")
-        .placeholderCharacter('_')
-        .build();
   }
 
   /**
@@ -234,9 +233,8 @@ abstract public class DateTimeField extends Field {
    * A warning if the value has more fraction of second digits than the
    * column's scale; the database rounds or truncates it.
    * <p>
-   * A warning if the format has a fraction of second, such as
-   * {@link SsFormat#TIME_HHMMSS_SSS}, and the value has more digits than
-   * it shows; an edit would drop them.
+   * A warning if the format has a fraction of second and the value has
+   * more digits than it shows; an edit would drop them.
    */
   @Override
   public ValidationCheck componentValidate() {

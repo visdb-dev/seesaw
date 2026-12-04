@@ -27,7 +27,8 @@
  * </tbody>
  * </table>
  * {@code SsFormat} names the built-in formats and can be passed to a field's
- * constructor.
+ * constructor. A date/time field also takes an {@link SsDateTimeFormat},
+ * made with a builder.
  *
  * <h2>Behaviour</h2>
  * A formatted field checks the text as it is typed, shows the result through its
@@ -45,11 +46,11 @@
  * value must fit the bound column: losing the time of day, or the date, is
  * an error; more fraction of second digits than the column's scale is a
  * warning.
- * A TIME or TIMESTAMP format may show a fraction of second: _SSS and
- * _SSSSSS show 3 and 6 digits, _FRAC as many as the column's scale, for
- * example {@link SsFormat#TIME_HHMMSS_FRAC}. All of the digits are shown;
+ * A TIME or TIMESTAMP field shows as many fraction of second digits as the
+ * column's scale, none if not bound, or the digits its
+ * {@link SsDateTimeFormat} sets. All of the digits are shown;
  * when typing, trailing digits may be left blank. A value with more digits
- * than the format shows is a warning, an edit would drop them.
+ * than the field shows is a warning, an edit would drop them.
  * The number fields have two formats: the edit format, used while the field
  * has focus, shows the exact value; the display format may show fewer fraction
  * digits, and SsCurrencyField shows the currency symbol. SsCurrencyField's

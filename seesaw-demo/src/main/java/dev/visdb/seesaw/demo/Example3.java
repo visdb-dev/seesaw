@@ -56,6 +56,7 @@ import dev.visdb.seesaw.SsTextField;
 import dev.visdb.seesaw.datasources.DbOps;
 import dev.visdb.seesaw.datasources.products.DbOpsBase;
 import dev.visdb.seesaw.formatting.SsDateField;
+import dev.visdb.seesaw.formatting.SsDateTimeFormat;
 import dev.visdb.seesaw.formatting.SsIntegerField;
 import dev.visdb.seesaw.formatting.SsTimeField;
 import dev.visdb.seesaw.formatting.SsTimestampField;
@@ -102,9 +103,11 @@ public class Example3 extends JFrame {
 
   SsIntegerField txtQuantity = new SsIntegerField();
   SsDateField txtShipDate = new SsDateField(DATE_MMDDYYYY_SLASH);
-  // Fraction of second digits from the column: TIME(3), TIMESTAMP(6)
-  SsTimeField txtShipTime = new SsTimeField(TIME_HHMMSS_FRAC);
-  SsTimestampField txtOrdered = new SsTimestampField(TIMESTAMP_YYYYMMDD_STROKE_HHMMSS_FRAC);
+  // Fraction of second digits from the column: TIME(3), TIMESTAMP(6).
+  // An SsDateTimeFormat sets the format, for example 3 digits:
+  //     SsDateTimeFormat.timestamp().fraction(3).build()
+  SsTimeField txtShipTime = new SsTimeField();
+  SsTimestampField txtOrdered = new SsTimestampField(SsDateTimeFormat.timestamp().build());
 
   /**
    * database component declarations
