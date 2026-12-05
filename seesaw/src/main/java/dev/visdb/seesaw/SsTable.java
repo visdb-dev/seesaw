@@ -72,6 +72,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.RowFilter;
 import javax.swing.RowSorter;
@@ -941,6 +942,23 @@ public class SsTable extends JTable {
   }
 
   /**
+   * {@inheritDoc}
+   * <p>
+   * Track the viewport width only while the viewport is wider than the
+   * columns' preferred widths. So the columns stretch to fill a wide
+   * viewport, and a narrow viewport gets a horizontal scroll bar instead
+   * of squeezed columns. With {@link #AUTO_RESIZE_OFF} the viewport width
+   * is never tracked.
+   */
+  @Override
+  public boolean getScrollableTracksViewportWidth() {
+    if (getAutoResizeMode() == AUTO_RESIZE_OFF)
+      return false;
+    return getParent() instanceof JViewport viewport
+           && getPreferredSize().width < viewport.getWidth();
+  }
+
+  /**
    * Constructs a data grid with the data source set to the given RowsModel.
    *
    * @param rowsModel RowSet from which values have to be retrieved.
@@ -1310,9 +1328,7 @@ public class SsTable extends JTable {
         col.setPreferredWidth(0);
       } else {
         // TODO: Does this belong in init()?
-        if (getAutoResizeMode() == AUTO_RESIZE_OFF) {
-          col.setPreferredWidth(columnWidth);
-        }
+        col.setPreferredWidth(columnWidth);
         // Restore the column to some visibility
         if (col.getMinWidth() == 0 && col.getMaxWidth() <= 15) {
           // If the column used to be hidden, then restore it to defaults
@@ -1381,9 +1397,10 @@ public class SsTable extends JTable {
     // ERROR MESSAGES.
     getModel().setDialogParent(dialogParent);
 
-    // THIS CAUSES THE JTABLE TO DISPLAY THE HORIZONTAL SCROLL BAR AS NEEDED.
-    // CODE IN HIDECOLUMNS FUNCTION DEPENDS ON THIS VARIABLE.
-    setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+    // Columns stretch to fill a viewport wider than the table; in a narrower
+    // viewport they keep their widths and the horizontal scroll bar shows.
+    // See getScrollableTracksViewportWidth().
+    setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
 
     // ADD THE JTABLE TO A SCROLL BAR
     scrollPane = new JScrollPane(this, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
