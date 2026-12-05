@@ -265,6 +265,8 @@ public class MainClass extends JFrame {
 
   /** component dimension */
   protected static final int gridColumnWidth = 60;
+  /** empty rows of room below the data when a grid example opens */
+  protected static final int gridExtraRows = 5;
 
   private static final int labelHeight = 20;
   private static final int labelHeightTall = 100; // used for lists, textareas
@@ -291,8 +293,6 @@ public class MainClass extends JFrame {
   /** component dimension for images */
   protected static final Dimension ssDimVeryTall = new Dimension(ssWidth, ssHeightVeryTall);
 
-  /** component dimension */
-  protected static final int childScreenHeight = 400;
   /** component dimension */
   protected static final int childScreenHeightTall = 800;
   /** component dimension */

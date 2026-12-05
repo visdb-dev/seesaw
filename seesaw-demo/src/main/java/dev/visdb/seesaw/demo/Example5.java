@@ -87,9 +87,6 @@ public class Example5 extends JFrame {
     // SET CONNECTION
     connection = _dbConn;
 
-    // SET SCREEN DIMENSIONS
-    setSize(MainClass.childScreenWidth, MainClass.childScreenHeight);
-
     // INITIALIZE SCREEN & DATAGRID
     init();
   }
@@ -146,9 +143,8 @@ public class Example5 extends JFrame {
       logger.log(Level.ERROR, "SQL Exception.", se);
     }
 
-    //pack();
-    // Position the screen and make the jframe visible.
-    DemoUtil.setChildScreenLocation(this);
+    // Size the screen from the grid, position it and make the jframe visible.
+    DemoUtil.packGrid(this, dataGrid, MainClass.gridExtraRows);
     setVisible(true);
   }
 }

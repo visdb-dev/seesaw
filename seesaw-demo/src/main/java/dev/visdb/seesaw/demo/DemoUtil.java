@@ -15,6 +15,7 @@
  */
 package dev.visdb.seesaw.demo;
 
+import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.awt.GraphicsConfiguration;
 import java.awt.Point;
@@ -67,6 +68,7 @@ import com.raelity.logman.LogUtil;
 import com.raelity.logman.ui.LogUI;
 import com.raelity.logman.ui.SwingLogTree;
 
+import dev.visdb.seesaw.SsTable;
 import dev.visdb.seesaw.utils.Globals;
 
 import static dev.visdb.seesaw.utils.JStuff.sf;
@@ -587,6 +589,40 @@ public class DemoUtil {
   private final static int cornerTranslate = MainClass.buttonHeight;
   private static int childCount;
   private static int openWindowCount;
+
+  /** Fraction of the screen a packed grid window may use. */
+  private static final double GRID_SCREEN_FRACTION = 0.8;
+
+  /**
+   * Size a frame holding a data grid from the grid's content, then position
+   * it with {@link #setChildScreenLocation(Window)}. Does not make the
+   * frame visible.
+   * <p>
+   * The grid's viewport is set to show every column and the current rows
+   * plus {@code extraRows}; then the frame is packed. A frame larger than
+   * {@code GRID_SCREEN_FRACTION} of the screen is clamped to it, and the
+   * grid's scroll bars take over.
+   *
+   * @param frame the frame containing the grid
+   * @param grid the data grid
+   * @param extraRows number of empty rows of room below the data
+   */
+  public static void packGrid(JFrame frame, SsTable grid, int extraRows) {
+    // The table's preferred width is the sum of the columns' preferred widths.
+    grid.setPreferredScrollableViewportSize(new Dimension(
+        grid.getPreferredSize().width,
+        grid.getRowHeight() * (grid.getRowCount() + extraRows)));
+    frame.pack();
+
+    Rectangle screen = Screens.getPrefScreen().getBounds();
+    int maxWidth = (int) (screen.width * GRID_SCREEN_FRACTION);
+    int maxHeight = (int) (screen.height * GRID_SCREEN_FRACTION);
+    Dimension size = frame.getSize();
+    if (size.width > maxWidth || size.height > maxHeight)
+      frame.setSize(Math.min(size.width, maxWidth), Math.min(size.height, maxHeight));
+
+    setChildScreenLocation(frame);
+  }
 
   /**
    * Provide a point with the child screen location based on the class name.
