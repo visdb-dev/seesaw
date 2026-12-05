@@ -51,6 +51,7 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
+import dev.visdb.seesaw.SsDataNavigator;
 import dev.visdb.seesaw.SsDbComboBox2;
 import dev.visdb.seesaw.SsTextField;
 import dev.visdb.seesaw.datasources.DbOps;
@@ -62,7 +63,6 @@ import dev.visdb.seesaw.formatting.SsTimeField;
 import dev.visdb.seesaw.formatting.SsTimestampField;
 import dev.visdb.seesaw.navigate.RowsModel;
 import dev.visdb.seesaw.utils.JStuff;
-import dev.visdb.seesaw.SsDataNavigator;
 import dev.visdb.seesaw.utils.SsUtils;
 
 import static dev.visdb.seesaw.formatting.SsFormat.*;
@@ -108,6 +108,8 @@ public class Example3 extends JFrame {
   //     SsDateTimeFormat.timestamp().fraction(3).build()
   SsTimeField txtShipTime = new SsTimeField();
   SsTimestampField txtOrdered = new SsTimestampField(SsDateTimeFormat.timestamp().build());
+  // SsTimeField txtShipTime = new SsTimeField(SsDateTimeFormat.time().fraction(2).build());
+  // SsTimestampField txtOrdered = new SsTimestampField(SsDateTimeFormat.timestamp().fraction(3).build());
 
   /**
    * database component declarations

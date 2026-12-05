@@ -781,6 +781,7 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
     decorate();
   }
 
+  @SuppressWarnings({"BroadCatchBlock", "TooBroadCatch", "UseSpecificCatch"})
   private String clipboardText() {
     try {
       return (String)getToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
@@ -811,6 +812,7 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
    * @param text text to put
    * @return why, null if it fits
    */
+  @SuppressWarnings("AssignmentToForLoopParameter")
   static String pasteProblem(MaskFormatter mf, int start, String text) {
     String mask = mf.getMask();
     StringBuilder chars = new StringBuilder();
@@ -818,7 +820,7 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
     for (int i = 0; i < mask.length(); i++) {
       char m = mask.charAt(i);
       if (m == '\'' && i + 1 < mask.length()) {
-        chars.append(mask.charAt(++i));
+        chars.append(mask.charAt(++i)); // "AssignmentToForLoopParameter"
         literal.append('y');
       } else {
         chars.append(m);

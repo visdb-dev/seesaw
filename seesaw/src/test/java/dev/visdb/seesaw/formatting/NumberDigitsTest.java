@@ -32,7 +32,6 @@ import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
 import dev.visdb.seesaw.utils.SsComponent.ValidationStep;
 
 import static dev.visdb.seesaw.utils.SsComponent.ValidationSeverity.*;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
