@@ -39,6 +39,7 @@ package dev.visdb.seesaw;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
@@ -157,6 +158,55 @@ import static java.lang.System.Logger.Level.*;
  * {@snippet class=DataGridSnippets region=init1}
  *
  * Also See Examples 5, 6, 7 in the demo.
+ *
+ * <h2>Scroll pane and differences from JTable defaults</h2>
+ * An SsTable creates its own {@link JScrollPane}, with both scroll bars
+ * shown as needed. Add {@link #getComponent()} to the container,
+ * not the table itself. Placed where it can grow, such as
+ * {@code BorderLayout.CENTER}, the table follows the container's size.
+ * <p>
+ * Compared with a new {@link JTable}, an SsTable is configured as follows.
+ * <ul>
+ * <li>Auto-resize mode is {@link #AUTO_RESIZE_SUBSEQUENT_COLUMNS}, and
+ *     {@link #getScrollableTracksViewportWidth()} is true only while the
+ *     viewport is wider than the columns' preferred widths. So the columns
+ *     stretch to fill a wide viewport, and a narrow viewport shows a
+ *     horizontal scroll bar instead of squeezing the columns.
+ *     {@code setAutoResizeMode(AUTO_RESIZE_OFF)} keeps the columns at their
+ *     widths in any viewport.
+ * <li>Columns start at a preferred width of {@link #getColumnWidth()},
+ *     100 pixels, rather than JTable's 75.
+ * <li>{@link #getFillsViewportHeight() fillsViewportHeight} is true, so the
+ *     table's background fills the viewport below the last row.
+ * <li>With {@link #setVisibleRowCount(int)} greater than zero, the preferred
+ *     viewport size is computed from the columns and that many rows,
+ *     rather than JTable's fixed 450 x 400.
+ * <li>{@link #getSurrendersFocusOnKeystroke() surrendersFocusOnKeystroke}
+ *     is true: typing in a cell gives the editor focus.
+ * <li>Text cells are rendered through {@link SsHtml}, so database text that
+ *     looks like HTML is not rendered as HTML by default; see
+ *     {@link #setSsHtml(SsHtml)}.
+ * <li>The table header draws arrows for multi-key sorting; sorting itself
+ *     is off until {@link #setSorting(boolean) setSorting(true)}.
+ * <li>An extra row for inserting new rows is shown; see
+ *     {@link #setInsertion(boolean)}.
+ * <li>Control-X deletes the selected rows after confirming; see
+ *     {@link #setAllowDeletion(boolean)}. Copy and paste of rectangular
+ *     regions is supported.
+ * <li>{@code setComboRenderer} sets the row height to 20 pixels.
+ * </ul>
+ * <h2>Commonly used settings</h2>
+ * <ul>
+ * <li>{@link #setVisibleRowCount(int)}: rows shown when the window is packed.
+ * <li>{@link #setColumnWidth(int)}: starting width of each column.
+ * <li>{@link #setAutoResizeMode(int)}: how columns share extra width.
+ * <li>{@link #setHiddenColumns(List)} and {@link #setUneditableColumns(String[])}.
+ * <li>{@link #setInsertion(boolean)}, {@link #setAllowDeletion(boolean)},
+ *     {@link #setSorting(boolean)}.
+ * <li>{@link #setDialogParent(java.awt.Component)}: parent for error and
+ *     confirmation dialogs.
+ * <li>{@link #setRowHeight(int)}, inherited from JTable.
+ * </ul>
  */
 @SuppressWarnings("serial")
 public class SsTable extends JTable {
@@ -815,6 +865,11 @@ public class SsTable extends JTable {
   private int columnWidth = 100;
 
   /**
+   * Rows to size the preferred viewport for; 0 uses JTable's behavior.
+   */
+  private int visibleRowCount = 0;
+
+  /**
    * Column numbers that have to be hidden.
    */
   private List<Integer> hiddenColumnsList = Collections.emptyList();
@@ -956,6 +1011,50 @@ public class SsTable extends JTable {
       return false;
     return getParent() instanceof JViewport viewport
            && getPreferredSize().width < viewport.getWidth();
+  }
+
+  /**
+   * {@inheritDoc}
+   * <p>
+   * When {@link #getVisibleRowCount()} is greater than zero, the size is
+   * the table's preferred width, every column, by that many rows of
+   * {@link #getRowHeight()}; any size given to
+   * {@link #setPreferredScrollableViewportSize(Dimension)} is not used.
+   * Otherwise JTable's behavior.
+   */
+  @Override
+  public Dimension getPreferredScrollableViewportSize() {
+    if (visibleRowCount <= 0)
+      return super.getPreferredScrollableViewportSize();
+    return new Dimension(getPreferredSize().width, getRowHeight() * visibleRowCount);
+  }
+
+  /**
+   * Returns the number of rows the preferred viewport size is computed for.
+   *
+   * @return the visible row count; 0 means JTable's behavior
+   * @see #setVisibleRowCount(int)
+   */
+  public int getVisibleRowCount() {
+    return visibleRowCount;
+  }
+
+  /**
+   * Sets the number of rows the scroll pane asks room for, much like
+   * {@link javax.swing.JList#setVisibleRowCount(int)}. With a count greater
+   * than zero, the preferred viewport size is every column's preferred
+   * width by that many rows, so a packed window shows all columns and
+   * those rows. With 0, the default, the preferred viewport size is
+   * JTable's, as set by
+   * {@link #setPreferredScrollableViewportSize(Dimension)}.
+   *
+   * @param visibleRowCount rows to show; 0 for JTable's behavior
+   */
+  public void setVisibleRowCount(int visibleRowCount) {
+    final int oldValue = this.visibleRowCount;
+    this.visibleRowCount = Math.max(0, visibleRowCount);
+    firePropertyChange("visibleRowCount", oldValue, this.visibleRowCount);
+    revalidate();
   }
 
   /**
@@ -1401,6 +1500,9 @@ public class SsTable extends JTable {
     // viewport they keep their widths and the horizontal scroll bar shows.
     // See getScrollableTracksViewportWidth().
     setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
+
+    // The table's background, not the viewport's, below the last row.
+    setFillsViewportHeight(true);
 
     // ADD THE JTABLE TO A SCROLL BAR
     scrollPane = new JScrollPane(this, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
