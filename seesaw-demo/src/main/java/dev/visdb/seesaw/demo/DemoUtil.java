@@ -598,8 +598,9 @@ public class DemoUtil {
    * it with {@link #setChildScreenLocation(Window)}. Does not make the
    * frame visible.
    * <p>
-   * The grid's viewport is set to show every column and the current rows
-   * plus {@code extraRows}; then the frame is packed. A frame larger than
+   * The grid's visible row count is set to the current rows plus
+   * {@code extraRows}, so its viewport asks for every column and those
+   * rows; then the frame is packed. A frame larger than
    * {@code GRID_SCREEN_FRACTION} of the screen is clamped to it, and the
    * grid's scroll bars take over.
    *
@@ -608,10 +609,7 @@ public class DemoUtil {
    * @param extraRows number of empty rows of room below the data
    */
   public static void packGrid(JFrame frame, SsTable grid, int extraRows) {
-    // The table's preferred width is the sum of the columns' preferred widths.
-    grid.setPreferredScrollableViewportSize(new Dimension(
-        grid.getPreferredSize().width,
-        grid.getRowHeight() * (grid.getRowCount() + extraRows)));
+    grid.setVisibleRowCount(grid.getRowCount() + extraRows);
     frame.pack();
 
     Rectangle screen = Screens.getPrefScreen().getBounds();
