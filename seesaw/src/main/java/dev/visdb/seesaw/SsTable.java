@@ -1041,9 +1041,37 @@ public class SsTable extends JTable {
     }
   }
 
+  /**
+   * JDK 27's {@code JTable.doLayout()} treats the layout as an initial one,
+   * and ignores the column being dragged, whenever any column's width is
+   * exactly 75 while its preferred width is not 75 (a check added by
+   * JDK-8375573; current JDK master no longer has it). While dragging, the
+   * squeezed columns often land on 75, and then no column edge can be
+   * dragged until the window is resized.
+   */
+  private static final boolean JDK27_LAYOUT_BUG = Runtime.version().feature() == 27;
+
+  /**
+   * Defeat JDK 27's 75 pixel check during a column drag by making such a
+   * column's preferred width 75 too. Harmless: at the end of a drag
+   * layout, JTable recomputes every preferred width from the widths.
+   */
+  private void avoidJdk27LayoutBug() {
+    JTableHeader header = getTableHeader();
+    if (header == null || header.getResizingColumn() == null)
+      return;
+    for (int i = 0; i < columnModel.getColumnCount(); i++) {
+      TableColumn col = columnModel.getColumn(i);
+      if (col.getWidth() == 75 && col.getPreferredWidth() != 75)
+        col.setPreferredWidth(75);
+    }
+  }
+
   /** {@inheritDoc} See {@link #dragWhileScrolling()}. */
   @Override
   public void doLayout() {
+    if (JDK27_LAYOUT_BUG)
+      avoidJdk27LayoutBug();
     if (!dragWhileScrolling()) {
       super.doLayout();
       return;
