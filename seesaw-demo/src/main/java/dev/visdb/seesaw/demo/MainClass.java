@@ -185,7 +185,7 @@ public class MainClass extends JFrame {
         //   e7JFrame.add(example7);
         //   e7JFrame.setLocation(DemoUtil.getChildScreenLocation("Example7UsingHelper"));
         //   example7.showUp(e7JFrame);
-        //   //e7JFrame.pack(); // NOT USING .pack() FOR DATA GRID SCREENS
+        //   //e7JFrame.pack(); // Not using .pack() for data grid screens
         //   e7JFrame.setSize(MainClass.childScreenWidth, MainClass.childScreenHeight);
         //   e7JFrame.setVisible(true);
       } else if (source == btnTestBase) {
@@ -265,6 +265,8 @@ public class MainClass extends JFrame {
 
   /** component dimension */
   protected static final int gridColumnWidth = 60;
+  /** empty rows of room below the data when a grid example opens */
+  protected static final int gridExtraRows = 5;
 
   private static final int labelHeight = 20;
   private static final int labelHeightTall = 100; // used for lists, textareas
@@ -291,8 +293,6 @@ public class MainClass extends JFrame {
   /** component dimension for images */
   protected static final Dimension ssDimVeryTall = new Dimension(ssWidth, ssHeightVeryTall);
 
-  /** component dimension */
-  protected static final int childScreenHeight = 400;
   /** component dimension */
   protected static final int childScreenHeightTall = 800;
   /** component dimension */
@@ -332,7 +332,7 @@ public class MainClass extends JFrame {
    */
   @SuppressWarnings({"LeakingThisInConstructor", "OverridableMethodCallInConstructor", "UseOfSystemOutOrSystemErr"})
   public MainClass() {
-    // SETUP WINDOW
+    // Setup window
     super(frameTitle());
     setSize(300, 300);
     setDefaultCloseOperation(EXIT_ON_CLOSE);
@@ -343,10 +343,10 @@ public class MainClass extends JFrame {
       }
     });
 
-    // ECHO WORKING DIRECTORY
+    // Echo working directory
     logger.log(INFO, () -> sf("Working Directory = %s", System.getProperty("user.dir")));
 
-    // INITIALIZE DATABASE
+    // Initialize database
     databaseSetup.run();
     dbConnection = databaseSetup.getConnection();
     if (dbConnection == null) {
@@ -371,7 +371,7 @@ public class MainClass extends JFrame {
       Globals.setOption(DbSupport.class, new DbSupportBase(dbConnection) {});
     }
 
-    // ADD ACTION LISTENERS FOR BUTTONS
+    // Add action listeners for buttons
     // TODO: can share listener OR add arg that can be switched on.
     btnExample1.addActionListener(new MyButtonListener());
     btnExample2.addActionListener(new MyButtonListener());
@@ -388,7 +388,7 @@ public class MainClass extends JFrame {
     btnTestFormatted.addActionListener(new MyButtonListener());
     btnRowSetSource.addMouseListener(new RowSetSourceMouseListener());
 
-    // SET BUTTON DIMENSIONS
+    // Set button dimensions
     btnExample1.setPreferredSize(buttonDim);
     btnExample2.setPreferredSize(buttonDim);
     btnExample3.setPreferredSize(buttonDim);
@@ -405,7 +405,7 @@ public class MainClass extends JFrame {
     btnRowSetSource.setPreferredSize(buttonDim);
     btnLogMan.setPreferredSize(buttonDim);
 
-    // LAYOUT BUTTONS
+    // Layout buttons
     getContentPane().setLayout(new BoxLayout(getContentPane(), BoxLayout.Y_AXIS));
     getContentPane().add(btnExample1);
     getContentPane().add(btnExample2);
@@ -426,7 +426,7 @@ public class MainClass extends JFrame {
       getContentPane().add(btnLogMan);
     }
 
-    // DISPLAY SCREEN
+    // Display screen
     setVisible(true);
     pack();
     Screens.translateToPrefScreen(this);

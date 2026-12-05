@@ -39,6 +39,7 @@ package dev.visdb.seesaw;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
@@ -72,12 +73,12 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.RowFilter;
 import javax.swing.RowSorter;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SortOrder;
-import javax.swing.SwingConstants;
 import javax.swing.border.LineBorder;
 import javax.swing.event.ChangeEvent;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -156,6 +157,55 @@ import static java.lang.System.Logger.Level.*;
  * {@snippet class=DataGridSnippets region=init1}
  *
  * Also See Examples 5, 6, 7 in the demo.
+ *
+ * <h2>Scroll pane and differences from JTable defaults</h2>
+ * An SsTable creates its own {@link JScrollPane}, with both scroll bars
+ * shown as needed. Add {@link #getComponent()} to the container,
+ * not the table itself. Placed where it can grow, such as
+ * {@code BorderLayout.CENTER}, the table follows the container's size.
+ * <p>
+ * Compared with a new {@link JTable}, an SsTable is configured as follows.
+ * <ul>
+ * <li>Auto-resize mode is {@link #AUTO_RESIZE_SUBSEQUENT_COLUMNS}, and
+ *     {@link #getScrollableTracksViewportWidth()} is true only while the
+ *     viewport is wider than the columns' preferred widths. So the columns
+ *     stretch to fill a wide viewport, and a narrow viewport shows a
+ *     horizontal scroll bar instead of squeezing the columns.
+ *     {@code setAutoResizeMode(AUTO_RESIZE_OFF)} keeps the columns at their
+ *     widths in any viewport.
+ * <li>Columns start at a preferred width of {@link #getColumnWidth()},
+ *     100 pixels, rather than JTable's 75.
+ * <li>{@link #getFillsViewportHeight() fillsViewportHeight} is true, so the
+ *     table's background fills the viewport below the last row.
+ * <li>With {@link #setVisibleRowCount(int)} greater than zero, the preferred
+ *     viewport size is computed from the columns and that many rows,
+ *     rather than JTable's fixed 450 x 400.
+ * <li>{@link #getSurrendersFocusOnKeystroke() surrendersFocusOnKeystroke}
+ *     is true: typing in a cell gives the editor focus.
+ * <li>Text cells are rendered through {@link SsHtml}, so database text that
+ *     looks like HTML is not rendered as HTML by default; see
+ *     {@link #setSsHtml(SsHtml)}.
+ * <li>The table header draws arrows for multi-key sorting; sorting itself
+ *     is off until {@link #setSorting(boolean) setSorting(true)}.
+ * <li>An extra row for inserting new rows is shown; see
+ *     {@link #setInsertion(boolean)}.
+ * <li>Control-X deletes the selected rows after confirming; see
+ *     {@link #setAllowDeletion(boolean)}. Copy and paste of rectangular
+ *     regions is supported.
+ * <li>{@code setComboRenderer} sets the row height to 20 pixels.
+ * </ul>
+ * <h2>Commonly used settings</h2>
+ * <ul>
+ * <li>{@link #setVisibleRowCount(int)}: rows shown when the window is packed.
+ * <li>{@link #setColumnWidth(int)}: starting width of each column.
+ * <li>{@link #setAutoResizeMode(int)}: how columns share extra width.
+ * <li>{@link #setHiddenColumns(List)} and {@link #setUneditableColumns(String[])}.
+ * <li>{@link #setInsertion(boolean)}, {@link #setAllowDeletion(boolean)},
+ *     {@link #setSorting(boolean)}.
+ * <li>{@link #setDialogParent(java.awt.Component)}: parent for error and
+ *     confirmation dialogs.
+ * <li>{@link #setRowHeight(int)}, inherited from JTable.
+ * </ul>
  */
 @SuppressWarnings("serial")
 public class SsTable extends JTable {
@@ -184,11 +234,11 @@ public class SsTable extends JTable {
     /** @return boolean/int */
     @Override
     public Object getCellEditorValue() {
-      // GET THE COMPONENT AND CHECK IF IT IS CHECKED OR NOT.
+      // Get the component and check if it is checked or not.
       boolean isSelected = ((JCheckBox) getComponent()).isSelected();
 
-      // CHECK THE COLUMN TYPE AND RETURN CORRESPONDING OBJECT.
-      // IF IT IS INTEGER THEN 1 IS CONSIDERED TRUE AND 0 FALSE.
+      // Check the column type and return corresponding object.
+      // If it is integer then 1 is considered true and 0 false.
       if (columnClass == JDBCType.BOOLEAN) {
         return isSelected;
       } else {
@@ -200,27 +250,27 @@ public class SsTable extends JTable {
     @Override
     public Component getTableCellEditorComponent(JTable table, Object value, boolean selected,
                                                  int row, int column) {
-      // GET THE COMPONENT RENDERING THE VALUE.
+      // Get the component rendering the value.
       final JCheckBox checkBox = (JCheckBox) getComponent();
       boolean isSelected = false;
 
-      // CHECK THE TYPE OF COLUMN, IT SHOULD BE THE SAME AS THE TYPE OF VALUE.
+      // Check the type of column, it should be the same as the type of value.
       switch (value) {
         case Boolean b -> {
-          columnClass = JDBCType.BOOLEAN; // STORE THE TYPE OF COLUMN WE NEED
+          columnClass = JDBCType.BOOLEAN; // Store the type of column we need
           isSelected = b;
         }
         case Integer i -> {
-          columnClass = JDBCType.INTEGER; // STORE THE COLUMN CLASS.
-          // A VALUE OF 0 IS FALSE - ANY OTHER VALUE IS TRUE
+          columnClass = JDBCType.INTEGER; // Store the column class.
+          // A value of 0 is false - any other value is true
           isSelected = i != 0;
         }
-        default -> // THE COLUMN IS NOT BOOLEAN OR INTEGER, LOG ERROR MESSAGE.
+        default -> // The column is not boolean or integer, log error message.
           logger.log(Level.ERROR, "Can't set check box value. Unknown data type. Column type "
                                       + "should be Boolean or Integer for check box columns.");
       }
 
-      checkBox.setSelected(isSelected); // USE VALUE TO CHECK OR UNCHECK BOX.
+      checkBox.setSelected(isSelected); // Use value to check or uncheck box.
       return checkBox;
     }
   }
@@ -301,7 +351,7 @@ public class SsTable extends JTable {
      */
     protected int getIndexOf(Object value) {
       if (underlyingValues == null) {
-        // IF THE VALUE IS NULL THEN SET THE DISPLAY ON THE COMBO TO BLANK (INDEX -1)
+        // If the value is null then set the display on the combo to blank (index -1)
         if (value == null) {
           return -1;
         }
@@ -577,7 +627,7 @@ public class SsTable extends JTable {
   // 	}
 
   // 	/**
-  // 	 * RETURNS A DATE OBJECT REPRESENTING THE "MM/dd/yyyy" VALUE IN THE CELL.
+  // 	 * Returns a date object representing the "MM/dd/yyyy" value in the cell.
   // 	 * @return sql date
   // 	 */
   // 	@Override
@@ -587,8 +637,8 @@ public class SsTable extends JTable {
   // 	}
 
   // 	/**
-  // 	 * RETURNS THE TEXTFIELD WITH THE GIVEN DATE IN THE TEXTFIELD
-  // 	 * (AFTER THE DATE IS CHANGED TO "MM/DD/YYYY")
+  // 	 * Returns the text field with the given date in the text field
+  // 	 * (after the date is changed to "MM/DD/YYYY")
   // 	 * {@inheritDoc}
   // 	 */
   // 	@Override
@@ -608,8 +658,8 @@ public class SsTable extends JTable {
   // 	/**
   // 	 * Check if the cell is editable.
   // 	 * <p>
-  // 	 * IF NUMBER OF CLICKS IS LESS THAN THE CLICKCOUNTTOSTART RETURN FALSE
-  // 	 * FOR CELL EDITING.
+  // 	 * If number of clicks is less than the clickCountToStart return false
+  // 	 * for cell editing.
   // 	 * @param event may be mouse event
   // 	 * @return true if editable
   // 	 */
@@ -641,7 +691,6 @@ public class SsTable extends JTable {
     public void setValue(Object value) {
       if (DateTime.toJavaTime(value) != null) {
         String strDate = getDateTimeText(value, RSC.get(rowsModel, cIdx + 1));
-        setHorizontalAlignment(SwingConstants.CENTER);
         setCellText(strDate);
       } else {
         super.setValue(value);
@@ -749,13 +798,13 @@ public class SsTable extends JTable {
     @SuppressWarnings({"UseSpecificCatch", "BroadCatchBlock", "TooBroadCatch"})
     public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected,
                                                  int row, int column) {
-      // SET INITIAL VALUE TO NULL.
+      // Set initial value to null.
       this.value = null;
 
       ((JComponent) getComponent()).setBorder(new LineBorder(Color.black));
 
-      // GET A CONSTRUCTOR FOR AN OBJECT OF THE CURRENT COLUMN TYPE.
-      // THIS IS NEEDED FOR RETURNING THE VALUE IN COLUMN CLASS OBJECT
+      // Get a constructor for an object of the current column type.
+      // This is needed for returning the value in column class object
       try {
         Class<?> type = table.getColumnClass(column);
         if (type == Object.class) {
@@ -782,8 +831,8 @@ public class SsTable extends JTable {
         try {
           value = constructor.newInstance(new Object[] {s});
         } catch (final Exception e) {
-          // DRAW A RED BORDER IF THE VALUE OBJECT CAN'T BE CREATED.
-          // PROBABLY THE DATA ENTERED IS NOT RIGHT (STRING IN NUMBER FIELD OR VICE-VERSA)
+          // Draw a red border if the value object can't be created.
+          // Probably the data entered is not right (string in number field or vice-versa)
           ((JComponent) getComponent()).setBorder(new LineBorder(Color.red));
           return false;
         }
@@ -812,6 +861,11 @@ public class SsTable extends JTable {
    * Minimum width of the columns in the data grid.
    */
   private int columnWidth = 100;
+
+  /**
+   * Rows to size the preferred viewport for; 0 uses JTable's behavior.
+   */
+  private int visibleRowCount = 0;
 
   /**
    * Column numbers that have to be hidden.
@@ -938,6 +992,113 @@ public class SsTable extends JTable {
         return new TableSortHeaderRenderer();
       }
     };
+  }
+
+  /**
+   * {@inheritDoc}
+   * <p>
+   * Track the viewport width only while the viewport is wider than the
+   * columns' preferred widths. So the columns stretch to fill a wide
+   * viewport, and a narrow viewport gets a horizontal scroll bar instead
+   * of squeezed columns. With {@link #AUTO_RESIZE_OFF} the viewport width
+   * is never tracked.
+   */
+  @Override
+  public boolean getScrollableTracksViewportWidth() {
+    if (getAutoResizeMode() == AUTO_RESIZE_OFF)
+      return false;
+    return getParent() instanceof JViewport viewport
+           && getPreferredSize().width < viewport.getWidth();
+  }
+
+  /**
+   * True while the user drags a column edge and the table is wider than
+   * its viewport, so it scrolls. Then a drag acts as with
+   * {@link #AUTO_RESIZE_OFF}: the column changes and the table grows or
+   * shrinks, rather than squeezing the columns to its right.
+   */
+  private boolean dragWhileScrolling() {
+    JTableHeader header = getTableHeader();
+    return autoResizeMode != AUTO_RESIZE_OFF
+           && header != null && header.getResizingColumn() != null
+           && getParent() instanceof JViewport
+           && !getScrollableTracksViewportWidth();
+  }
+
+  /** {@inheritDoc} See {@link #dragWhileScrolling()}. */
+  @Override
+  public void columnMarginChanged(ChangeEvent e) {
+    if (!dragWhileScrolling()) {
+      super.columnMarginChanged(e);
+      return;
+    }
+    int mode = autoResizeMode;
+    autoResizeMode = AUTO_RESIZE_OFF;
+    try {
+      super.columnMarginChanged(e);
+    } finally {
+      autoResizeMode = mode;
+    }
+  }
+
+  /** {@inheritDoc} See {@link #dragWhileScrolling()}. */
+  @Override
+  public void doLayout() {
+    if (!dragWhileScrolling()) {
+      super.doLayout();
+      return;
+    }
+    int mode = autoResizeMode;
+    autoResizeMode = AUTO_RESIZE_OFF;
+    try {
+      super.doLayout();
+    } finally {
+      autoResizeMode = mode;
+    }
+  }
+
+  /**
+   * {@inheritDoc}
+   * <p>
+   * When {@link #getVisibleRowCount()} is greater than zero, the size is
+   * the table's preferred width, every column, by that many rows of
+   * {@link #getRowHeight()}; any size given to
+   * {@link #setPreferredScrollableViewportSize(Dimension)} is not used.
+   * Otherwise JTable's behavior.
+   */
+  @Override
+  public Dimension getPreferredScrollableViewportSize() {
+    if (visibleRowCount <= 0)
+      return super.getPreferredScrollableViewportSize();
+    return new Dimension(getPreferredSize().width, getRowHeight() * visibleRowCount);
+  }
+
+  /**
+   * Returns the number of rows the preferred viewport size is computed for.
+   *
+   * @return the visible row count; 0 means JTable's behavior
+   * @see #setVisibleRowCount(int)
+   */
+  public int getVisibleRowCount() {
+    return visibleRowCount;
+  }
+
+  /**
+   * Sets the number of rows the scroll pane asks room for, much like
+   * {@link javax.swing.JList#setVisibleRowCount(int)}. With a count greater
+   * than zero, the preferred viewport size is every column's preferred
+   * width by that many rows, so a packed window shows all columns and
+   * those rows. With 0, the default, the preferred viewport size is
+   * JTable's, as set by
+   * {@link #setPreferredScrollableViewportSize(Dimension)}.
+   *
+   * @param visibleRowCount rows to show; 0 for JTable's behavior
+   */
+  public void setVisibleRowCount(int visibleRowCount) {
+    final int oldValue = this.visibleRowCount;
+    this.visibleRowCount = Math.max(0, visibleRowCount);
+    firePropertyChange("visibleRowCount", oldValue, this.visibleRowCount);
+    revalidate();
   }
 
   /**
@@ -1122,23 +1283,23 @@ public class SsTable extends JTable {
   // TODO: does this need to be overridable? It's called from constructor.
   protected final void bind() {
     try {
-      // EXECUTE THE QUERY
+      // Execute the query
       if (callExecute) {
         rowSet.execute();
       }
 
-      // SPECIFY THE SSROWSET TO THE TABLE MODEL.
+      // Specify the SsRowSet to the table model.
       getModel().setRowsModel(rowsModel);
 
     } catch (final SQLException se) {
       logger.log(Level.ERROR, "SQL Exception.", se);
     }
 
-    // THIS IS NEEDED IF THE NUMBER OF COLUMNS IN THE NEW SSROWSET
-    // DOES NOT MATCH WITH THE OLD COLUMNS.
+    // This is needed if the number of columns in the new SsRowSet
+    // does not match with the old columns.
     createDefaultColumnModel();
 
-    // HIDE COLUMNS AS NEEDED
+    // Hide columns as needed
     hideColumns();
   } // end protected void bind() {
 
@@ -1258,7 +1419,7 @@ public class SsTable extends JTable {
    */
   @Override
   public int[] getSelectedColumns() {
-    // IF THERE ARE NO HIDDEN COLUMNS THEN RETURN THE SAME LIST
+    // If there are no hidden columns then return the same list
     if (hiddenColumnsList.isEmpty()) {
       return super.getSelectedColumns();
     }
@@ -1310,9 +1471,7 @@ public class SsTable extends JTable {
         col.setPreferredWidth(0);
       } else {
         // TODO: Does this belong in init()?
-        if (getAutoResizeMode() == AUTO_RESIZE_OFF) {
-          col.setPreferredWidth(columnWidth);
-        }
+        col.setPreferredWidth(columnWidth);
         // Restore the column to some visibility
         if (col.getMinWidth() == 0 && col.getMaxWidth() <= 15) {
           // If the column used to be hidden, then restore it to defaults
@@ -1329,8 +1488,8 @@ public class SsTable extends JTable {
    * Initialization code.
    */
   protected final void init() {
-    // FORCE JTABLE TO SURRENDER TO THE EDITOR WHEN KEYSTROKES CAUSE THE EDITOR TO
-    // BE ACTIVATED
+    // Force JTable to surrender to the editor when keystrokes cause the editor to
+    // be activated
     setSurrendersFocusOnKeystroke(true);
     setDefaultEditor(Number.class, new DefaultEditor());
     setDefaultEditor(String.class, new DefaultEditor());
@@ -1353,7 +1512,7 @@ public class SsTable extends JTable {
           return;
         }
         final int[] rows = getSelectedRows();
-        // CONFIRM THE DELETION
+        // Confirm the deletion
         final int returnValue = JOptionPane.showConfirmDialog(getDialogParent(), sf(
             "You are about to delete %d rows.\nAre you sure you want to delete the rows?",
             rows.length));
@@ -1372,20 +1531,24 @@ public class SsTable extends JTable {
       }
     });
 
-    // CREATE AN INSTANCE OF KEY ADAPTER ADD PROVIDE THE PRESET GRID TO THE ADAPTER.
-    // THIS IS FOR COPY AND PASTE SUPPORT
+    // Create an instance of key adapter add provide the preset grid to the adapter.
+    // This is for copy and paste support
     final SsTableKeyAdapter keyAdapter = new SsTableKeyAdapter(this);
     keyAdapter.setAllowInsertion(true);
 
-    // SPECIFY THE MESSAGE WINDOW TO WHICH THE TABLE MODEL HAS TO POP UP
-    // ERROR MESSAGES.
+    // Specify the message window to which the table model has to pop up
+    // error messages.
     getModel().setDialogParent(dialogParent);
 
-    // THIS CAUSES THE JTABLE TO DISPLAY THE HORIZONTAL SCROLL BAR AS NEEDED.
-    // CODE IN HIDECOLUMNS FUNCTION DEPENDS ON THIS VARIABLE.
-    setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+    // Columns stretch to fill a viewport wider than the table; in a narrower
+    // viewport they keep their widths and the horizontal scroll bar shows.
+    // See getScrollableTracksViewportWidth().
+    setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
 
-    // ADD THE JTABLE TO A SCROLL BAR
+    // The table's background, not the viewport's, below the last row.
+    setFillsViewportHeight(true);
+
+    // Add the JTable to a scroll bar
     scrollPane = new JScrollPane(this, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                                  ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
 
