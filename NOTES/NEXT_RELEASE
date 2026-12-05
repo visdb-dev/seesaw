@@ -204,6 +204,10 @@ before, only with AUTO_RESIZE_OFF. Dragging a column edge while the
 table scrolls horizontally acts as with AUTO_RESIZE_OFF (the table grows
 or shrinks); while it fits the viewport, the columns to the right give
 or take the width, so the last column's edge can't be dragged then.
+On JDK 27 only, SsTable works around a JTable bug (from JDK-8375573):
+when any column was exactly 75 pixels wide during a column drag, the drag
+was ignored and no column edge could be dragged until the window was
+resized.
 
 SsTable fillsViewportHeight is now true, so the table, with its
 background, fills the viewport below the last row; mouse events and
