@@ -37,6 +37,7 @@
  ******************************************************************************/
 package dev.visdb.seesaw.demo;
 
+import java.awt.BorderLayout;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.Connection;
@@ -86,17 +87,14 @@ public class Example6 extends JFrame {
    */
   @SuppressWarnings("LeakingThisInConstructor")
   public Example6(Connection _dbConn) {
-    // SET SCREEN TITLE
+    // Set screen title
     super("SeeSaw Example6");
     DemoUtil.initExampleFrame(this, null);
 
-    // SET CONNECTION
+    // Set connection
     connection = _dbConn;
 
-    // SET SCREEN DIMENSIONS
-    setSize(MainClass.childScreenWidth, MainClass.childScreenHeight);
-
-    // INITIALIZE SCREEN & DATAGRID
+    // Initialize screen & data grid
     init();
   }
 
@@ -105,32 +103,32 @@ public class Example6 extends JFrame {
    */
   @SuppressWarnings({"BroadCatchBlock", "TooBroadCatch"})
   private void init() {
-    // INTERACT WITH DATABASE IN TRY/CATCH BLOCK
+    // Interact with database in try/catch block
     try {
-      // INITIALIZE DATABASE CONNECTION AND COMPONENTS
+      // Initialize database connection and components
       RowSet rowset = DemoUtil.getNewRowSet(connection);
       rowset.setCommand("SELECT * FROM part_data ORDER BY part_name;");
       rowset.execute();
       rowsModel = RowsModel.create(rowset, null);
 
-      // SETUP THE DATA GRID - SET THE HEADER BEFORE SETTING THE ROWSET
+      // Setup the data grid - set the header before setting the RowSet
       dataGrid = new SsTable();
       dataGrid.setHeaders(new String[] {"Part ID", "Part Name", "Color Code", "Weight", "City"});
       dataGrid.setRowsModel(rowsModel);
       dataGrid.setDialogParent(this);
 
-      // DISABLES NEW INSERTIONS TO THE DATABASE. - NOT CURRENTLY WORKING FOR H2
+      // Disables new insertions to the database. - not currently working for H2
       dataGrid.setInsertion(false);
 
-      // MAKE THE PART ID UNEDITABLE
+      // Make the part ID uneditable
       dataGrid.setUneditableColumns(new String[] {"part_id"});
 
-      // SETUP COMBO RENDER FOR COLOR COLUMN
+      // Setup combo render for color column
       dataGrid.setComboRenderer("color_code", new String[] {"Red", "Green", "Blue"},
                                 new Integer[] {0, 1, 2}, MainClass.gridColumnWidth);
 
-      // SET DEFAULTS FOR NEW RECORDS
-      // THIS CODE IS NOT CURRENTLY USED AS THERE IS AN ISSUE ADDING RECORDS IN H2
+      // Set defaults for new records
+      // This code is not currently used as there is an issue adding records in H2
       dataGrid.setDefaultValues(new String[] {"part_name", "color_code", "weight", "city"},
                                 new Object[] {"", 1, 20, "Default City"});
 
@@ -139,7 +137,7 @@ public class Example6 extends JFrame {
         int partID = 0;
 
         try {
-          // GET THE NEW RECORD ID.
+          // Get the new record ID.
           Statement statement = connection.createStatement(ResultSet.TYPE_SCROLL_SENSITIVE,
                                                            ResultSet.CONCUR_UPDATABLE);
           try (ResultSet rs
@@ -162,12 +160,12 @@ public class Example6 extends JFrame {
       logger.log(Level.ERROR, "SQL Exception.", se);
     }
 
-    // SETUP THE CONTAINER AND ADD THE DATAGRID
-    getContentPane().add(dataGrid.getComponent());
+    // Setup the container and add the data grid
+    getContentPane().setLayout(new BorderLayout());
+    getContentPane().add(dataGrid.getComponent(), BorderLayout.CENTER);
 
-    // pack();
-    // Position the screen and make the jframe visible.
-    DemoUtil.setChildScreenLocation(this);
+    // Size the screen from the grid, position it and make the jframe visible.
+    DemoUtil.packGrid(this, dataGrid, MainClass.gridExtraRows);
     setVisible(true);
   }
 }

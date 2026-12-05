@@ -80,17 +80,14 @@ public class Example5 extends JFrame {
    */
   @SuppressWarnings("LeakingThisInConstructor")
   public Example5(Connection _dbConn) {
-    // SET SCREEN TITLE
+    // Set screen title
     super("SeeSaw Example5");
     DemoUtil.initExampleFrame(this, null);
 
-    // SET CONNECTION
+    // Set connection
     connection = _dbConn;
 
-    // SET SCREEN DIMENSIONS
-    setSize(MainClass.childScreenWidth, MainClass.childScreenHeight);
-
-    // INITIALIZE SCREEN & DATAGRID
+    // Initialize screen & data grid
     init();
   }
 
@@ -98,7 +95,7 @@ public class Example5 extends JFrame {
     try (final ResultSet rs
          = connection.createStatement(ResultSet.TYPE_SCROLL_SENSITIVE, ResultSet.CONCUR_UPDATABLE)
                .executeQuery("SELECT nextval('part_data_seq') as nextVal;")) {
-      // GET THE NEW RECORD ID.
+      // Get the new record ID.
       rs.next();
       return rs.getInt("nextVal");
     } catch (final SQLException se) {
@@ -113,27 +110,27 @@ public class Example5 extends JFrame {
    * Initialize the screen & datagrid
    */
   private void init() {
-    // INTERACT WITH DATABASE IN TRY/CATCH BLOCK
+    // Interact with database in try/catch block
     try {
-      // INITIALIZE DATABASE CONNECTION AND COMPONENTS
+      // Initialize database connection and components
       RowSet rowset = DemoUtil.getNewRowSet(connection);
       rowset.setCommand("SELECT * FROM part_data ORDER BY part_name;");
       rowset.execute();
       rowsModel = RowsModel.create(rowset, null);
 
-      // SETUP THE DATA GRID - SET THE HEADER BEFORE SETTING THE ROWSET
+      // Setup the data grid - set the header before setting the RowSet
       dataGrid = new SsTable();
       dataGrid.setHeaders(new String[] {"Part ID", "Part Name", "Color Code", "Weight", "City"});
       dataGrid.setRowsModel(rowsModel);
       dataGrid.setDialogParent(this);
 
-      // DISABLES NEW INSERTIONS TO THE DATABASE.
+      // Disables new insertions to the database.
       dataGrid.setInsertion(false);
 
-      // MAKE THE PART ID UNEDITABLE
+      // Make the part ID uneditable
       dataGrid.setUneditableColumns(new String[] {"part_id"});
 
-      // SETUP THE CONTAINER AND ADD THE DATAGRID
+      // Setup the container and add the data grid
       getContentPane().setLayout(new BorderLayout());
       getContentPane().add(dataGrid.getComponent(), BorderLayout.CENTER);
 
@@ -146,9 +143,8 @@ public class Example5 extends JFrame {
       logger.log(Level.ERROR, "SQL Exception.", se);
     }
 
-    //pack();
-    // Position the screen and make the jframe visible.
-    DemoUtil.setChildScreenLocation(this);
+    // Size the screen from the grid, position it and make the jframe visible.
+    DemoUtil.packGrid(this, dataGrid, MainClass.gridExtraRows);
     setVisible(true);
   }
 }
