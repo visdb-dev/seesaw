@@ -191,3 +191,23 @@ API change, not compatible: date/time values are java.time.
   getSQLDateTimeObject still returns the java.sql type.
 - SsTable copy of a LocalDateTime cell gives ISO text, 2026-11-23T10:15:30,
   which paste accepts.
+
+SsTable columns stretch to fill a viewport wider than the columns. The
+auto-resize mode is now AUTO_RESIZE_SUBSEQUENT_COLUMNS, and the table
+tracks the viewport width only while the viewport is wider than the
+columns' preferred widths; in a narrower viewport the columns keep their
+widths and the horizontal scroll bar shows, as before. Before, the mode
+was AUTO_RESIZE_OFF and a wide viewport showed empty space right of the
+columns; setAutoResizeMode(AUTO_RESIZE_OFF) gets that back. Visible
+columns' preferred width is set to getColumnWidth() whatever the mode;
+before, only with AUTO_RESIZE_OFF.
+
+SsTable fillsViewportHeight is now true, so the table, with its
+background, fills the viewport below the last row; mouse events and
+drops there go to the table rather than the viewport.
+
+SsTable.setVisibleRowCount(int), new, like JList's: when greater than 0
+the preferred viewport size is every column's preferred width by that
+many rows, so pack() shows all columns and those rows. The default, 0,
+keeps JTable's preferred viewport size. The SsTable class javadoc lists
+how SsTable's configuration differs from JTable's.

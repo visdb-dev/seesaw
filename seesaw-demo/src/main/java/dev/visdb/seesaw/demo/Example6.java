@@ -37,6 +37,7 @@
  ******************************************************************************/
 package dev.visdb.seesaw.demo;
 
+import java.awt.BorderLayout;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.Connection;
@@ -92,9 +93,6 @@ public class Example6 extends JFrame {
 
     // SET CONNECTION
     connection = _dbConn;
-
-    // SET SCREEN DIMENSIONS
-    setSize(MainClass.childScreenWidth, MainClass.childScreenHeight);
 
     // INITIALIZE SCREEN & DATAGRID
     init();
@@ -163,11 +161,11 @@ public class Example6 extends JFrame {
     }
 
     // SETUP THE CONTAINER AND ADD THE DATAGRID
-    getContentPane().add(dataGrid.getComponent());
+    getContentPane().setLayout(new BorderLayout());
+    getContentPane().add(dataGrid.getComponent(), BorderLayout.CENTER);
 
-    // pack();
-    // Position the screen and make the jframe visible.
-    DemoUtil.setChildScreenLocation(this);
+    // Size the screen from the grid, position it and make the jframe visible.
+    DemoUtil.packGrid(this, dataGrid, MainClass.gridExtraRows);
     setVisible(true);
   }
 }
