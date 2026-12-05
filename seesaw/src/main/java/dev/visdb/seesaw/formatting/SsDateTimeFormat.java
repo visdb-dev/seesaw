@@ -22,9 +22,8 @@ import java.util.Objects;
 import dev.visdb.seesaw.formatting.DateTimeConverter.Kind;
 import dev.visdb.seesaw.utils.JStuff;
 
-import static java.lang.System.Logger.Level.DEBUG;
-
 import static dev.visdb.seesaw.utils.JStuff.sf;
+import static java.lang.System.Logger.Level.DEBUG;
 
 /**
  * The format of a date, time or timestamp field: the order of the date's

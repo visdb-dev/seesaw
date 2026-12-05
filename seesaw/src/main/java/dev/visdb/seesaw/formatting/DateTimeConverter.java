@@ -58,7 +58,7 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
  * placeholders, {@code '_'}, are dropped: "12_" is .120; a placeholder
  * between digits is an error.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings({"serial", "CloneableImplementsClone"})
 public class DateTimeConverter extends DefaultFormatter {
   /** What the field holds. */
   public enum Kind {

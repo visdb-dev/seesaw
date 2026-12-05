@@ -261,7 +261,7 @@ public class MaskFormatterFactory extends FormatterFactory {
   }
 
   /** Uses setEditValid method to check that formatter should flip. */
-  @SuppressWarnings("serial")
+  @SuppressWarnings({"serial", "CloneableImplementsClone"})
   public static class SSMaskFormatter extends MaskFormatter implements FormatterAssist {
     /** MaskFormatter valid formatted input chars */
     public static final String FORMATTING_CHARS = "#ULA?*H";

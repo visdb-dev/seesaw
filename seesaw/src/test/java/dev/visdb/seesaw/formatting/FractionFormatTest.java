@@ -39,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class FractionFormatTest {
   @BeforeAll
+  @SuppressWarnings("unused")
   static void setUpClass() throws Exception {
     Util.seesawInit();
     DbSupportFactory.setDbSupportGlobalOption(H2.getCon());
@@ -82,6 +83,7 @@ public class FractionFormatTest {
   private static final LocalDateTime TS = LocalDateTime.of(2026, 11, 23, 10, 15, 30, 123_456_789);
 
   @Test
+  @SuppressWarnings("ThrowableResultIgnored")
   void testFixed() throws Exception {
     onEdt(() -> {
       SsTimeField t = new SsTimeField(time(3));

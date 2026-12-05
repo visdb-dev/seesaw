@@ -13,8 +13,8 @@ package dev.visdb.seesaw.formatting;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.JDBCType;
-import java.text.ParseException;
 import java.sql.SQLException;
+import java.text.ParseException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -117,9 +117,9 @@ abstract public class DateTimeField extends Field {
         && ff.getConverter() instanceof DateTimeConverter dtc)
       return dtc.getKind();
     return switch (this) {
-      case SsDateField f -> Kind.DATE;
-      case SsTimeField f -> Kind.TIME;
-      case SsTimestampField f -> Kind.TIMESTAMP;
+      case SsDateField _ -> Kind.DATE;
+      case SsTimeField _ -> Kind.TIME;
+      case SsTimestampField _ -> Kind.TIMESTAMP;
       default -> null;
     };
   }

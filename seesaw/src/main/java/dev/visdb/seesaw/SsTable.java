@@ -49,7 +49,6 @@ import java.beans.Beans;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.reflect.Constructor;
-
 import java.sql.JDBCType;
 import java.sql.SQLException;
 import java.util.ArrayList;

@@ -73,7 +73,6 @@ import javax.swing.event.ListDataEvent;
 import javax.swing.event.ListDataListener;
 import javax.swing.plaf.basic.BasicComboBoxRenderer;
 
-import dev.visdb.seesaw.html.SsHtml;
 import dev.visdb.seesaw.html.SsHtmlPresenter;
 import dev.visdb.seesaw.utils.JStuff;
 
