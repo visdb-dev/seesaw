@@ -86,6 +86,7 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.event.ChangeEvent;
+import javax.swing.event.TableColumnModelEvent;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
@@ -899,6 +900,13 @@ public class SsTable extends JTable {
   /** While true, column width changes don't trigger another layout. */
   private boolean ignoreColumnMarginChanged;
 
+  /**
+   * True when the weighted layout should start from the natural widths
+   * instead of the current widths, after the natural widths, the weights
+   * or the columns changed.
+   */
+  private boolean layoutFromNatural = true;
+
   // Temporary evaluation switches, not API; see NOTES/NEXT_RELEASE and
   // issue #83. Not final, so they can be flipped from a debugger.
   private static boolean naturalWidthsEnabled = evaluationSwitch("seesaw.table.naturalWidths");
@@ -1069,6 +1077,20 @@ public class SsTable extends JTable {
            && header != null && header.getResizingColumn() != null
            && getParent() instanceof JViewport
            && !getScrollableTracksViewportWidth();
+  }
+
+  /** {@inheritDoc} The weighted layout starts again from the natural widths. */
+  @Override
+  public void columnAdded(TableColumnModelEvent e) {
+    layoutFromNatural = true;
+    super.columnAdded(e);
+  }
+
+  /** {@inheritDoc} The weighted layout starts again from the natural widths. */
+  @Override
+  public void columnRemoved(TableColumnModelEvent e) {
+    layoutFromNatural = true;
+    super.columnRemoved(e);
   }
 
   /** {@inheritDoc} See {@link #dragWhileScrolling()}. */
@@ -1253,10 +1275,15 @@ public class SsTable extends JTable {
   }
 
   /**
-   * While the table tracks the viewport, give each column its preferred
-   * width plus a share of the extra width in proportion to its weight. A
-   * column that reaches its maximum width stops, and the others share the
-   * rest. If no column has a weight, they share it equally.
+   * While the table tracks the viewport, change the column widths by the
+   * difference between the table width and the total column width; the
+   * widths the user dragged stay as they are except for that difference.
+   * Extra width goes to the columns by weight, a column stops at its
+   * maximum width; if no column has a weight, they share it equally. Width
+   * to give up comes from the width the columns have beyond their natural
+   * widths, by weight first, then in proportion to that width. After the
+   * natural widths, the weights or the columns change, the layout starts
+   * from the natural widths.
    *
    * @return false if JTable should lay out the columns
    */
@@ -1265,53 +1292,49 @@ public class SsTable extends JTable {
         || !getScrollableTracksViewportWidth())
       return false;
     int n = columnModel.getColumnCount();
-    int[] widths = preferredWidths();
-    int extra = getWidth();
-    double[] weights = new double[n];
-    for (int i = 0; i < n; i++) {
-      TableColumn col = columnModel.getColumn(i);
-      extra -= widths[i];
-      if (col.getMaxWidth() > widths[i])
-        weights[i] = Math.max(0, getColumnWeight(col.getModelIndex()));
+    int[] natural = preferredWidths();
+    int[] widths = new int[n];
+    boolean fromNatural = layoutFromNatural;
+    for (int i = 0; i < n && !fromNatural; i++) {
+      widths[i] = columnModel.getColumn(i).getWidth();
+      fromNatural = widths[i] < natural[i];
     }
-    if (extra <= 0)
+    if (fromNatural)
+      widths = natural.clone();
+    int delta = getWidth() - Arrays.stream(widths).sum();
+    if (delta < 0 && fromNatural)
       return false;
-    if (Arrays.stream(weights).sum() == 0) {
-      for (int i = 0; i < n; i++)
-        if (columnModel.getColumn(i).getMaxWidth() > widths[i])
-          weights[i] = 1;
-    }
-    while (extra > 0) {
-      double total = Arrays.stream(weights).sum();
-      if (total == 0)
-        break;
-      int[] shares = new int[n];
-      double sofar = 0;
-      int given = 0;
-      boolean atMax = false;
+    double[] weights = new double[n];
+    int[] limits = new int[n];
+    if (delta > 0) {
       for (int i = 0; i < n; i++) {
-        if (weights[i] == 0)
-          continue;
-        sofar += weights[i];
-        int upTo = (int)Math.round(extra * sofar / total);
-        shares[i] = upTo - given;
-        given = upTo;
-        int max = columnModel.getColumn(i).getMaxWidth();
-        if (widths[i] + shares[i] >= max) {
-          // This column stops at its maximum; share again without it.
-          extra -= max - widths[i];
-          widths[i] = max;
-          weights[i] = 0;
-          atMax = true;
-          break;
-        }
+        TableColumn col = columnModel.getColumn(i);
+        limits[i] = Math.max(0, col.getMaxWidth() - widths[i]);
+        if (limits[i] > 0)
+          weights[i] = Math.max(0, getColumnWeight(col.getModelIndex()));
       }
-      if (!atMax) {
+      if (Arrays.stream(weights).sum() == 0)
         for (int i = 0; i < n; i++)
-          widths[i] += shares[i];
-        break;
+          weights[i] = limits[i] > 0 ? 1 : 0;
+      distribute(widths, weights, limits, +1, delta);
+    } else if (delta < 0) {
+      for (int i = 0; i < n; i++) {
+        TableColumn col = columnModel.getColumn(i);
+        limits[i] = Math.max(0, widths[i] - Math.max(natural[i], col.getMinWidth()));
+        if (limits[i] > 0)
+          weights[i] = Math.max(0, getColumnWeight(col.getModelIndex()));
       }
+      int taken = distribute(widths, weights, limits, -1, -delta);
+      for (int i = 0; i < n; i++) {
+        TableColumn col = columnModel.getColumn(i);
+        limits[i] = Math.max(0, widths[i] - Math.max(natural[i], col.getMinWidth()));
+        weights[i] = limits[i];
+      }
+      taken += distribute(widths, weights, limits, -1, -delta - taken);
+      if (taken < -delta)
+        return false; // not enough width beyond the natural widths
     }
+    layoutFromNatural = false;
     boolean changed = false;
     boolean ignoring = ignoreColumnMarginChanged;
     ignoreColumnMarginChanged = true; // no need to lay out again
@@ -1329,6 +1352,53 @@ public class SsTable extends JTable {
     if (changed)
       repaint();
     return true;
+  }
+
+  /**
+   * Change widths by up to amount in total, sign +1 to add or -1 to take,
+   * each column in proportion to its weight and by no more than its limit.
+   * A column that reaches its limit stops, and the others share the rest.
+   *
+   * @return the width given or taken
+   */
+  private static int distribute(int[] widths, double[] weights, int[] limits,
+                                int sign, int amount) {
+    double[] w = weights.clone();
+    int done = 0;
+    while (done < amount) {
+      int left = amount - done;
+      double total = Arrays.stream(w).sum();
+      if (total == 0)
+        break;
+      int[] shares = new int[widths.length];
+      double sofar = 0;
+      int given = 0;
+      int atLimit = -1;
+      for (int i = 0; i < widths.length; i++) {
+        if (w[i] == 0)
+          continue;
+        sofar += w[i];
+        int upTo = (int)Math.round(left * sofar / total);
+        shares[i] = upTo - given;
+        given = upTo;
+        if (shares[i] >= limits[i]) {
+          atLimit = i;
+          break;
+        }
+      }
+      if (atLimit < 0) {
+        for (int i = 0; i < widths.length; i++)
+          widths[i] += sign * shares[i];
+        done += given;
+        break;
+      }
+      // This column stops at its limit; share again without it.
+      widths[atLimit] += sign * limits[atLimit];
+      done += limits[atLimit];
+      limits[atLimit] = 0;
+      w[atLimit] = 0;
+    }
+    return done;
   }
 
   /** Space inside each cell, left and right, so values don't touch the grid. */
@@ -1394,6 +1464,7 @@ public class SsTable extends JTable {
       columnWeights.remove(column);
     else
       columnWeights.put(column, weight);
+    layoutFromNatural = true;
     revalidate();
     repaint();
   }
@@ -1484,6 +1555,7 @@ public class SsTable extends JTable {
   private void runColumnWidthPolicy() {
     if (columnModel.getColumnCount() > 0)
       columnWidthPolicy.adjustWidths(this);
+    layoutFromNatural = true;
     // Renderers are usually set after the rows model, so measure again
     // when the table is shown.
     columnWidthsPending = !isDisplayable();

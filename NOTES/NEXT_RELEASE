@@ -241,7 +241,10 @@ name. By default text columns have weight 1, and numbers, dates and
 times, check boxes and combo boxes have weight 0, so they keep their
 width; if every column's weight is 0 the columns share equally. Before,
 as in JTable, every column got an equal share; setting every column's
-weight to 0 gets that back.
+weight to 0 gets that back. When the window is resized, only the
+difference in width is shared out, so widths the user dragged stay;
+width a narrower window takes comes from the width the columns have
+beyond their natural widths.
 
 SsTable keeps the columns' natural widths (their preferred widths, as the
 policy set them) during a column drag. In AUTO_RESIZE_SUBSEQUENT_COLUMNS

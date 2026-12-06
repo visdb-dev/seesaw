@@ -264,4 +264,30 @@ public class SsTableColumnWidthTest {
       assertThat(p[0]).isEqualTo(pref[0]);
     });
   }
+
+  @Test
+  void testLayoutAfterDragKeepsWidths() throws Exception {
+    withSsTable(table -> {
+      table.setColumnWeight(0, 1);
+      table.setColumnWeight(1, 1);
+      int[] pref = preferred(table);
+      int natural = sum(pref);
+      layout(table, natural + 200);
+      assertThat(widths(table)).containsExactly(pref[0] + 100, pref[1] + 100, pref[2], pref[3]);
+      // Narrow column 0; column 1, the only weighted column to its right, gets the width.
+      drag(table, 0, -40);
+      int[] dragged = widths(table);
+      assertThat(dragged).containsExactly(pref[0] + 60, pref[1] + 140, pref[2], pref[3]);
+      // Another layout, as after the mouse release, leaves the widths alone.
+      table.doLayout();
+      layout(table, natural + 200);
+      assertThat(widths(table)).containsExactly(dragged);
+      // A narrower window takes the width beyond the natural widths.
+      layout(table, natural + 100);
+      assertThat(widths(table)).containsExactly(pref[0] + 60, pref[1] + 40, pref[2], pref[3]);
+      // A wider window gives the difference by weight.
+      layout(table, natural + 200);
+      assertThat(widths(table)).containsExactly(pref[0] + 110, pref[1] + 90, pref[2], pref[3]);
+    });
+  }
 }
