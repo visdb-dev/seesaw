@@ -76,6 +76,13 @@ public final class FitContent implements ColumnWidthPolicy {
     return new FitContent(maxRows, Math.max(MIN_WIDTH, maxWidth));
   }
 
+  /**
+   * Set each visible column's preferred width to fit its header and up to
+   * {@link #maxRows(int) maxRows} values, within the limits described in
+   * the class javadoc.
+   *
+   * @param table the table whose columns to size
+   */
   @Override
   public void adjustWidths(SsTable table) {
     TableColumnModel cm = table.getColumnModel();
