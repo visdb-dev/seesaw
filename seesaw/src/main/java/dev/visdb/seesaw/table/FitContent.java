@@ -26,9 +26,9 @@ import dev.visdb.seesaw.SsTable;
  * <p>
  * Widths are measured with the table's own renderers, so a combo column
  * measures the names it shows and a date column its formatted text, not
- * the underlying values. A column's width is the widest of its header and
- * its cells, plus the table's intercell spacing and 2 pixels on each side;
- * at least 30 pixels and at most {@link #maxWidth(int) maxWidth}, but never
+ * the underlying values, including the space the table puts around them;
+ * the header gets 3 pixels on each side too. A column's width is the
+ * widest of its header and its cells, plus the table's intercell spacing; at least 30 pixels and at most {@link #maxWidth(int) maxWidth}, but never
  * outside the column's own minimum and maximum width. At most
  * {@link #maxRows(int) maxRows} rows are measured, and the row for
  * inserting is skipped.
@@ -43,7 +43,8 @@ public final class FitContent implements ColumnWidthPolicy {
   static final FitContent DEFAULT = new FitContent(100, 300);
 
   private static final int MIN_WIDTH = 30;
-  private static final int PADDING = 2; // pixels on each side
+  /** Room on each side of a header's centered text, like the cells' padding. */
+  private static final int HEADER_PADDING = 3;
 
   private final int maxRows;
   private final int maxWidth;
@@ -92,7 +93,7 @@ public final class FitContent implements ColumnWidthPolicy {
     if (table.getInsertion() && rows > 0)
       rows--; // the row for inserting is empty
     rows = Math.min(rows, maxRows);
-    int extra = table.getIntercellSpacing().width + 2 * PADDING;
+    int extra = table.getIntercellSpacing().width;
     for (int column = 0; column < cm.getColumnCount(); column++) {
       TableColumn col = cm.getColumn(column);
       if (table.getHiddenColumns().contains(col.getModelIndex()))
@@ -117,7 +118,7 @@ public final class FitContent implements ColumnWidthPolicy {
     }
     Component c = renderer.getTableCellRendererComponent(
         table, col.getHeaderValue(), false, false, -1, column);
-    return c.getPreferredSize().width;
+    return c.getPreferredSize().width + 2 * HEADER_PADDING;
   }
 
   @Override

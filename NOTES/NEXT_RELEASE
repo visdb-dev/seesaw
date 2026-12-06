@@ -260,3 +260,9 @@ Temporary evaluation switches, not API, both on by default:
 of a drag, and -Dseesaw.table.weights=false shares extra width equally
 again. Setting either logs a WARNING. They will be removed in the release
 after this one; feedback on issue #83.
+
+SsTable cells have 3 pixels of empty space inside on the left and right,
+added in prepareRenderer to renderers that are a JComponent (not check
+boxes), so text no longer touches the grid line on the left. Before,
+cells had JTable's 1 pixel border only. A subclass that overrides
+prepareRenderer and calls super gets the padding too.

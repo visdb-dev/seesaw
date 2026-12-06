@@ -58,6 +58,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.EventObject;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -80,6 +81,9 @@ import javax.swing.RowFilter;
 import javax.swing.RowSorter;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SortOrder;
+import javax.swing.border.Border;
+import javax.swing.border.CompoundBorder;
+import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.event.ChangeEvent;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -1325,6 +1329,31 @@ public class SsTable extends JTable {
     if (changed)
       repaint();
     return true;
+  }
+
+  /** Space inside each cell, left and right, so values don't touch the grid. */
+  private static final int CELL_PADDING = 3;
+
+  /** Renderer borders with the cell padding added, by renderer border. */
+  private final Map<Border, Border> paddedBorders = new IdentityHashMap<>();
+
+  /**
+   * {@inheritDoc}
+   * <p>
+   * Adds {@value #CELL_PADDING} pixels of empty space inside the cell, on
+   * the left and right, to renderers that are a {@link JComponent},
+   * except check boxes.
+   */
+  @Override
+  public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
+    Component c = super.prepareRenderer(renderer, row, column);
+    if (c instanceof JComponent jc && !(c instanceof JCheckBox)) {
+      Border border = jc.getBorder();
+      if (!paddedBorders.containsValue(border)) // padded already
+        jc.setBorder(paddedBorders.computeIfAbsent(border, b -> new CompoundBorder(
+            b, new EmptyBorder(0, CELL_PADDING, 0, CELL_PADDING))));
+    }
+    return c;
   }
 
   /**
