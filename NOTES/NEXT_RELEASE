@@ -221,3 +221,29 @@ how SsTable's configuration differs from JTable's.
 
 SsTable date/time cells are left aligned (leading), like text; before,
 they were centered.
+
+SsTable column widths fit the content. A new ColumnWidthPolicy, in
+dev.visdb.seesaw.table, sets each visible column's preferred width; the
+default, ColumnWidthPolicy.fitContent(), makes a column as wide as its
+header and its widest value (up to 100 rows measured, 30 to 300 pixels,
+never outside the column's own minimum and maximum). It runs when the
+table is first shown, after columns are hidden or shown, and on
+adjustColumnWidths(). Before, every column started at getColumnWidth(),
+100 pixels; setColumnWidthPolicy(ColumnWidthPolicy.FIXED) gets that back,
+and setColumnWidth(int) now matters only with FIXED. New API:
+ColumnWidthPolicy, FitContent, SsTable.setColumnWidthPolicy,
+getColumnWidthPolicy and adjustColumnWidths.
+
+SsTable gives the extra width of a viewport wider than the columns to
+the columns by weight. New API: setColumnWeight(int column, double) and
+getColumnWeight(int), by model column, and versions that take a column
+name. By default text columns have weight 1, and numbers, dates and
+times, check boxes and combo boxes have weight 0, so they keep their
+width; if every column's weight is 0 the columns share equally. Before,
+as in JTable, every column got an equal share; setting every column's
+weight to 0 gets that back.
+
+Temporary evaluation switch, not API, on by default:
+-Dseesaw.table.weights=false shares extra width equally again. Setting
+it logs a WARNING. It will be removed in the release
+after this one; feedback on issue #83.

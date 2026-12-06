@@ -52,6 +52,7 @@ import java.lang.System.Logger.Level;
 import java.lang.reflect.Constructor;
 import java.sql.JDBCType;
 import java.sql.SQLException;
+import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -98,6 +99,7 @@ import dev.visdb.seesaw.html.SsHtml;
 import dev.visdb.seesaw.html.SsHtmlPresenter;
 import dev.visdb.seesaw.models.SimpleComboListSwingModel;
 import dev.visdb.seesaw.navigate.RowsModel;
+import dev.visdb.seesaw.table.ColumnWidthPolicy;
 import dev.visdb.seesaw.table.SsCellEditing;
 import dev.visdb.seesaw.table.SsDataValue;
 import dev.visdb.seesaw.table.SsTableKeyAdapter;
@@ -166,15 +168,21 @@ import static java.lang.System.Logger.Level.*;
  * <p>
  * Compared with a new {@link JTable}, an SsTable is configured as follows.
  * <ul>
+ * <li>Columns start as wide as their header and content, set by the
+ *     {@link #setColumnWidthPolicy(ColumnWidthPolicy) column width policy}
+ *     {@link ColumnWidthPolicy#fitContent()}, rather than JTable's 75
+ *     pixels. These preferred widths are the columns' natural widths.
  * <li>Auto-resize mode is {@link #AUTO_RESIZE_SUBSEQUENT_COLUMNS}, and
  *     {@link #getScrollableTracksViewportWidth()} is true only while the
- *     viewport is wider than the columns' preferred widths. So the columns
+ *     viewport is wider than the columns' natural widths. So the columns
  *     stretch to fill a wide viewport, and a narrow viewport shows a
  *     horizontal scroll bar instead of squeezing the columns.
  *     {@code setAutoResizeMode(AUTO_RESIZE_OFF)} keeps the columns at their
  *     widths in any viewport.
- * <li>Columns start at a preferred width of {@link #getColumnWidth()},
- *     100 pixels, rather than JTable's 75.
+ * <li>The extra width of a wide viewport goes to the columns by weight,
+ *     see {@link #setColumnWeight(int, double)}: by default to the text
+ *     columns, not to numbers, dates, check boxes or combo boxes. JTable
+ *     shares it equally.
  * <li>{@link #getFillsViewportHeight() fillsViewportHeight} is true, so the
  *     table's background fills the viewport below the last row.
  * <li>With {@link #setVisibleRowCount(int)} greater than zero, the preferred
@@ -197,7 +205,11 @@ import static java.lang.System.Logger.Level.*;
  * <h2>Commonly used settings</h2>
  * <ul>
  * <li>{@link #setVisibleRowCount(int)}: rows shown when the window is packed.
- * <li>{@link #setColumnWidth(int)}: starting width of each column.
+ * <li>{@link #setColumnWidthPolicy(ColumnWidthPolicy)},
+ *     {@link #adjustColumnWidths()} and {@link #setColumnWeight(int, double)}:
+ *     column widths, and who gets the extra width.
+ * <li>{@link #setColumnWidth(int)}: width of each column with
+ *     {@link ColumnWidthPolicy#FIXED}.
  * <li>{@link #setAutoResizeMode(int)}: how columns share extra width.
  * <li>{@link #setHiddenColumns(List)} and {@link #setUneditableColumns(String[])}.
  * <li>{@link #setInsertion(boolean)}, {@link #setAllowDeletion(boolean)},
@@ -858,7 +870,7 @@ public class SsTable extends JTable {
   private boolean callExecute = true;
 
   /**
-   * Minimum width of the columns in the data grid.
+   * Width of each column with ColumnWidthPolicy.FIXED.
    */
   private int columnWidth = 100;
 
@@ -866,6 +878,31 @@ public class SsTable extends JTable {
    * Rows to size the preferred viewport for; 0 uses JTable's behavior.
    */
   private int visibleRowCount = 0;
+
+  /** Sets the columns' preferred (natural) widths. */
+  private ColumnWidthPolicy columnWidthPolicy = ColumnWidthPolicy.fitContent();
+
+  /** True when the policy should run again when the table is shown. */
+  private boolean columnWidthsPending;
+
+  /** Column weights set by the application, by model column. */
+  private final Map<Integer, Double> columnWeights = new HashMap<>();
+
+  /** While true, column width changes don't trigger another layout. */
+  private boolean ignoreColumnMarginChanged;
+
+  // Temporary evaluation switches, not API; see NOTES/NEXT_RELEASE and
+  // issue #83. Not final, so they can be flipped from a debugger.
+  private static boolean columnWeightsEnabled = evaluationSwitch("seesaw.table.weights");
+
+  private static boolean evaluationSwitch(String name) {
+    String value = System.getProperty(name);
+    if (value == null)
+      return true;
+    System.getLogger(SsTable.class.getName()).log(WARNING,
+        "{0}={1}: temporary evaluation switch, will be removed (issue #83)", name, value);
+    return !"false".equalsIgnoreCase(value.trim());
+  }
 
   /**
    * Column numbers that have to be hidden.
@@ -998,10 +1035,10 @@ public class SsTable extends JTable {
    * {@inheritDoc}
    * <p>
    * Track the viewport width only while the viewport is wider than the
-   * columns' preferred widths. So the columns stretch to fill a wide
-   * viewport, and a narrow viewport gets a horizontal scroll bar instead
-   * of squeezed columns. With {@link #AUTO_RESIZE_OFF} the viewport width
-   * is never tracked.
+   * columns' preferred widths, their natural widths. So the columns stretch
+   * to fill a wide viewport, by weight, and a narrow viewport gets a
+   * horizontal scroll bar instead of squeezed columns. With
+   * {@link #AUTO_RESIZE_OFF} the viewport width is never tracked.
    */
   @Override
   public boolean getScrollableTracksViewportWidth() {
@@ -1028,6 +1065,8 @@ public class SsTable extends JTable {
   /** {@inheritDoc} See {@link #dragWhileScrolling()}. */
   @Override
   public void columnMarginChanged(ChangeEvent e) {
+    if (ignoreColumnMarginChanged)
+      return;
     if (!dragWhileScrolling()) {
       super.columnMarginChanged(e);
       return;
@@ -1067,12 +1106,23 @@ public class SsTable extends JTable {
     }
   }
 
-  /** {@inheritDoc} See {@link #dragWhileScrolling()}. */
+  /**
+   * {@inheritDoc}
+   * <p>
+   * While the table tracks the viewport, the extra width goes to the
+   * columns by weight, see {@link #setColumnWeight(int, double)}. See also
+   * {@link #dragWhileScrolling()}.
+   */
   @Override
   public void doLayout() {
+    JTableHeader header = getTableHeader();
+    TableColumn resizing = header == null ? null : header.getResizingColumn();
+    boolean scrolling = dragWhileScrolling();
+    if (resizing == null && layoutByWeight())
+      return;
     if (JDK27_LAYOUT_BUG)
       avoidJdk27LayoutBug();
-    if (!dragWhileScrolling()) {
+    if (!scrolling) {
       super.doLayout();
       return;
     }
@@ -1083,6 +1133,238 @@ public class SsTable extends JTable {
     } finally {
       autoResizeMode = mode;
     }
+  }
+
+  private int[] preferredWidths() {
+    int[] widths = new int[columnModel.getColumnCount()];
+    for (int i = 0; i < widths.length; i++)
+      widths[i] = columnModel.getColumn(i).getPreferredWidth();
+    return widths;
+  }
+
+  /**
+   * While the table tracks the viewport, give each column its preferred
+   * width plus a share of the extra width in proportion to its weight. A
+   * column that reaches its maximum width stops, and the others share the
+   * rest. If no column has a weight, they share it equally.
+   *
+   * @return false if JTable should lay out the columns
+   */
+  private boolean layoutByWeight() {
+    if (!columnWeightsEnabled || autoResizeMode == AUTO_RESIZE_OFF
+        || !getScrollableTracksViewportWidth())
+      return false;
+    int n = columnModel.getColumnCount();
+    int[] widths = preferredWidths();
+    int extra = getWidth();
+    double[] weights = new double[n];
+    for (int i = 0; i < n; i++) {
+      TableColumn col = columnModel.getColumn(i);
+      extra -= widths[i];
+      if (col.getMaxWidth() > widths[i])
+        weights[i] = Math.max(0, getColumnWeight(col.getModelIndex()));
+    }
+    if (extra <= 0)
+      return false;
+    if (Arrays.stream(weights).sum() == 0) {
+      for (int i = 0; i < n; i++)
+        if (columnModel.getColumn(i).getMaxWidth() > widths[i])
+          weights[i] = 1;
+    }
+    while (extra > 0) {
+      double total = Arrays.stream(weights).sum();
+      if (total == 0)
+        break;
+      int[] shares = new int[n];
+      double sofar = 0;
+      int given = 0;
+      boolean atMax = false;
+      for (int i = 0; i < n; i++) {
+        if (weights[i] == 0)
+          continue;
+        sofar += weights[i];
+        int upTo = (int)Math.round(extra * sofar / total);
+        shares[i] = upTo - given;
+        given = upTo;
+        int max = columnModel.getColumn(i).getMaxWidth();
+        if (widths[i] + shares[i] >= max) {
+          // This column stops at its maximum; share again without it.
+          extra -= max - widths[i];
+          widths[i] = max;
+          weights[i] = 0;
+          atMax = true;
+          break;
+        }
+      }
+      if (!atMax) {
+        for (int i = 0; i < n; i++)
+          widths[i] += shares[i];
+        break;
+      }
+    }
+    boolean changed = false;
+    boolean ignoring = ignoreColumnMarginChanged;
+    ignoreColumnMarginChanged = true; // no need to lay out again
+    try {
+      for (int i = 0; i < n; i++) {
+        TableColumn col = columnModel.getColumn(i);
+        if (col.getWidth() != widths[i]) {
+          col.setWidth(widths[i]);
+          changed = true;
+        }
+      }
+    } finally {
+      ignoreColumnMarginChanged = ignoring;
+    }
+    if (changed)
+      repaint();
+    return true;
+  }
+
+  /**
+   * Returns the weight of a column: its share of the extra width when the
+   * viewport is wider than the columns' natural widths.
+   * Unless set with {@link #setColumnWeight(int, double)}, the weight is 0
+   * for columns of numbers, dates and times, check boxes and combo boxes,
+   * which gain nothing from more width, and 1 for the others, text.
+   * If every column's weight is 0, the columns share the extra width
+   * equally.
+   *
+   * @param column the column, in the model
+   * @return the column's weight
+   */
+  public double getColumnWeight(int column) {
+    Double weight = columnWeights.get(column);
+    return weight != null ? weight : defaultColumnWeight(column);
+  }
+
+  /**
+   * Sets the weight of a column: its share of the extra width when the
+   * viewport is wider than the columns' natural widths. A column with
+   * weight 2 gets twice the extra width of one with weight 1; a column
+   * with weight 0 stays at its natural width. For example, in demo
+   * Example 7 the supplier and part names are combo box columns, weight 0
+   * by default; there they get the extra width:
+   * {@snippet :
+   * table.setColumnWeight("supplier_id", 1); // Supplier Name
+   * table.setColumnWeight("part_id", 1);     // Part Name
+   * }
+   *
+   * @param column the column, in the model
+   * @param weight the weight, 0 or more; a negative weight restores the
+   *        default, see {@link #getColumnWeight(int)}
+   */
+  public void setColumnWeight(int column, double weight) {
+    if (weight < 0 || Double.isNaN(weight))
+      columnWeights.remove(column);
+    else
+      columnWeights.put(column, weight);
+    revalidate();
+    repaint();
+  }
+
+  /**
+   * Returns the weight of a column, by its name in the RowSet.
+   *
+   * @param column name of the column
+   * @return the column's weight, see {@link #getColumnWeight(int)}
+   * @throws SQLException SQLException
+   */
+  public double getColumnWeight(String column) throws SQLException {
+    return getColumnWeight(RowSetOps.getColumnIndex(rowSet, column) - 1);
+  }
+
+  /**
+   * Sets the weight of a column, by its name in the RowSet.
+   *
+   * @param column name of the column
+   * @param weight the weight, see {@link #setColumnWeight(int, double)}
+   * @throws SQLException SQLException
+   */
+  public void setColumnWeight(String column, double weight) throws SQLException {
+    setColumnWeight(RowSetOps.getColumnIndex(rowSet, column) - 1, weight);
+  }
+
+  private double defaultColumnWeight(int column) {
+    int viewColumn = convertColumnIndexToView(column);
+    if (viewColumn >= 0) {
+      TableCellRenderer renderer = columnModel.getColumn(viewColumn).getCellRenderer();
+      if (renderer instanceof ComboRenderer || renderer instanceof DateRenderer
+          || renderer instanceof CheckBoxRenderer)
+        return 0;
+    }
+    if (column < 0 || column >= getModel().getColumnCount())
+      return 1;
+    Class<?> type = getModel().getColumnClass(column);
+    if (type == null)
+      return 1;
+    return Number.class.isAssignableFrom(type) || Boolean.class.isAssignableFrom(type)
+           || java.util.Date.class.isAssignableFrom(type)
+           || Temporal.class.isAssignableFrom(type) ? 0 : 1;
+  }
+
+  /**
+   * Returns the policy that sets the columns' preferred widths.
+   *
+   * @return the column width policy
+   * @see #setColumnWidthPolicy(ColumnWidthPolicy)
+   */
+  public ColumnWidthPolicy getColumnWidthPolicy() {
+    return columnWidthPolicy;
+  }
+
+  /**
+   * Sets the policy that sets the columns' preferred widths, their natural
+   * widths, and applies it. The default is
+   * {@link ColumnWidthPolicy#fitContent()}; {@link ColumnWidthPolicy#FIXED}
+   * makes every column {@link #getColumnWidth()} wide.
+   * <p>
+   * The policy runs when the table is first shown, after columns are hidden
+   * or shown, and on {@link #adjustColumnWidths()}.
+   *
+   * @param policy the policy; null for {@link ColumnWidthPolicy#FIXED}
+   */
+  public void setColumnWidthPolicy(ColumnWidthPolicy policy) {
+    final ColumnWidthPolicy oldValue = columnWidthPolicy;
+    columnWidthPolicy = policy != null ? policy : ColumnWidthPolicy.FIXED;
+    firePropertyChange("columnWidthPolicy", oldValue, columnWidthPolicy);
+    adjustColumnWidths();
+  }
+
+  /**
+   * Runs the column width policy now. Call it after a requery or after
+   * loading rows, when the columns should fit the new data; it isn't run
+   * automatically when the data changes, since columns that jump while the
+   * user works are worse than a clipped value. It resets the widths the
+   * user dragged, so call it right after loading, not while the user edits.
+   *
+   * @see #setColumnWidthPolicy(ColumnWidthPolicy)
+   */
+  public void adjustColumnWidths() {
+    runColumnWidthPolicy();
+    revalidate();
+    repaint();
+  }
+
+  private void runColumnWidthPolicy() {
+    if (columnModel.getColumnCount() > 0)
+      columnWidthPolicy.adjustWidths(this);
+    // Renderers are usually set after the rows model, so measure again
+    // when the table is shown.
+    columnWidthsPending = !isDisplayable();
+  }
+
+  /**
+   * {@inheritDoc}
+   * <p>
+   * The first time the table is shown after its columns were created, the
+   * column width policy runs again, now that the renderers are set.
+   */
+  @Override
+  public void addNotify() {
+    super.addNotify();
+    if (columnWidthsPending)
+      runColumnWidthPolicy();
   }
 
   /**
@@ -1353,9 +1635,9 @@ public class SsTable extends JTable {
   }
 
   /**
-   * Returns the minimum column width for the data grid.
+   * Returns the column width used by {@link ColumnWidthPolicy#FIXED}.
    *
-   * @return minimum column width of the each column
+   * @return width of each column with {@code FIXED}
    */
   public int getColumnWidth() {
     return columnWidth;
@@ -1498,8 +1780,6 @@ public class SsTable extends JTable {
         col.setMaxWidth(0);
         col.setPreferredWidth(0);
       } else {
-        // TODO: Does this belong in init()?
-        col.setPreferredWidth(columnWidth);
         // Restore the column to some visibility
         if (col.getMinWidth() == 0 && col.getMaxWidth() <= 15) {
           // If the column used to be hidden, then restore it to defaults
@@ -1510,6 +1790,7 @@ public class SsTable extends JTable {
         }
       }
     }
+    runColumnWidthPolicy();
   }
 
   /**
@@ -1639,9 +1920,10 @@ public class SsTable extends JTable {
   }
 
   /**
-   * Sets the minimum column width for the data grid.
+   * Sets the column width used by {@link ColumnWidthPolicy#FIXED}; the
+   * default policy, {@link ColumnWidthPolicy#fitContent()}, doesn't use it.
    *
-   * @param columnWidth minimum column width of the each column
+   * @param columnWidth width of each column with {@code FIXED}
    */
   public void setColumnWidth(int columnWidth) {
     final int oldValue = this.columnWidth;
