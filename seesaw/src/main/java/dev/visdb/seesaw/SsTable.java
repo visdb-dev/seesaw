@@ -183,6 +183,10 @@ import static java.lang.System.Logger.Level.*;
  *     see {@link #setColumnWeight(int, double)}: by default to the text
  *     columns, not to numbers, dates, check boxes or combo boxes. JTable
  *     shares it equally.
+ * <li>Dragging a column edge sets that column's natural width and keeps
+ *     the others', so the table scrolls only when the columns need more
+ *     than the viewport. JTable makes every column's current width its
+ *     preferred width.
  * <li>{@link #getFillsViewportHeight() fillsViewportHeight} is true, so the
  *     table's background fills the viewport below the last row.
  * <li>With {@link #setVisibleRowCount(int)} greater than zero, the preferred
@@ -893,6 +897,7 @@ public class SsTable extends JTable {
 
   // Temporary evaluation switches, not API; see NOTES/NEXT_RELEASE and
   // issue #83. Not final, so they can be flipped from a debugger.
+  private static boolean naturalWidthsEnabled = evaluationSwitch("seesaw.table.naturalWidths");
   private static boolean columnWeightsEnabled = evaluationSwitch("seesaw.table.weights");
 
   private static boolean evaluationSwitch(String name) {
@@ -1110,8 +1115,9 @@ public class SsTable extends JTable {
    * {@inheritDoc}
    * <p>
    * While the table tracks the viewport, the extra width goes to the
-   * columns by weight, see {@link #setColumnWeight(int, double)}. See also
-   * {@link #dragWhileScrolling()}.
+   * columns by weight, see {@link #setColumnWeight(int, double)}. A column
+   * drag sets the dragged column's preferred width, its natural width; see
+   * {@link #accommodateDrag(TableColumn)} and {@link #dragWhileScrolling()}.
    */
   @Override
   public void doLayout() {
@@ -1120,6 +1126,11 @@ public class SsTable extends JTable {
     boolean scrolling = dragWhileScrolling();
     if (resizing == null && layoutByWeight())
       return;
+    if (resizing != null && !scrolling && naturalWidthsEnabled
+        && autoResizeMode == AUTO_RESIZE_SUBSEQUENT_COLUMNS) {
+      accommodateDrag(resizing);
+      return;
+    }
     if (JDK27_LAYOUT_BUG)
       avoidJdk27LayoutBug();
     if (!scrolling) {
@@ -1135,11 +1146,106 @@ public class SsTable extends JTable {
     }
   }
 
+  /**
+   * A column drag while the table fits the viewport, in
+   * {@link #AUTO_RESIZE_SUBSEQUENT_COLUMNS} mode. As with JTable, the
+   * columns to the right of the dragged column give or take the width, so
+   * the edge follows the mouse. Unlike JTable, the columns to the right
+   * first give up the width they have beyond their preferred widths, their
+   * natural widths, and only then get narrower than that; a column made
+   * narrower than its natural width gets that width as its natural width.
+   * Width given back goes to the columns to the right by weight. JTable
+   * would instead make every preferred width the current width, so the
+   * stretched widths, and the table would scroll in a narrower viewport
+   * even though no data is hidden.
+   */
+  private void accommodateDrag(TableColumn resizing) {
+    int n = columnModel.getColumnCount();
+    int dragged = -1;
+    int[] widths = new int[n];
+    int[] natural = new int[n];
+    for (int i = 0; i < n; i++) {
+      TableColumn col = columnModel.getColumn(i);
+      if (col == resizing)
+        dragged = i;
+      widths[i] = col.getWidth();
+      natural[i] = col.getPreferredWidth();
+    }
+    if (dragged < 0)
+      return;
+    int delta = getWidth() - columnModel.getTotalColumnWidth();
+    if (delta < 0) { // dragged wider; take from the columns to the right
+      int[] extra = new int[n];
+      int[] room = new int[n];
+      for (int i = dragged + 1; i < n; i++) {
+        TableColumn col = columnModel.getColumn(i);
+        int floor = Math.max(natural[i], col.getMinWidth());
+        extra[i] = Math.max(0, widths[i] - floor);
+        room[i] = Math.max(0, Math.min(widths[i], floor) - col.getMinWidth());
+      }
+      int need = -delta;
+      need -= share(widths, extra, -1, need);
+      need -= share(widths, room, -1, need);
+      widths[dragged] -= need; // what the others can't give
+    } else if (delta > 0) { // dragged narrower; give to the columns to the right
+      int[] weights = new int[n];
+      for (int pass = 0; pass < 2; pass++) {
+        for (int i = dragged + 1; i < n; i++) {
+          TableColumn col = columnModel.getColumn(i);
+          if (col.getMaxWidth() > widths[i]) // weights scaled to integers
+            weights[i] = pass == 0 ? (int)Math.round(1000 * getColumnWeight(col.getModelIndex())) : 1;
+        }
+        if (Arrays.stream(weights).sum() > 0)
+          break;
+      }
+      int given = share(widths, weights, +1, delta);
+      widths[dragged] += delta - given; // what the others can't take
+    }
+    ignoreColumnMarginChanged = true; // the drag already laid out the table
+    try {
+      for (int i = 0; i < n; i++) {
+        TableColumn col = columnModel.getColumn(i);
+        col.setWidth(widths[i]);
+        if (i == dragged || widths[i] < natural[i])
+          col.setPreferredWidth(widths[i]);
+      }
+    } finally {
+      ignoreColumnMarginChanged = false;
+    }
+  }
+
   private int[] preferredWidths() {
     int[] widths = new int[columnModel.getColumnCount()];
     for (int i = 0; i < widths.length; i++)
       widths[i] = columnModel.getColumn(i).getPreferredWidth();
     return widths;
+  }
+
+  /**
+   * Change widths by up to amount in total, sign +1 to add or -1 to take,
+   * each column in proportion to its portion, a column's limit when taking.
+   *
+   * @return the width given or taken
+   */
+  private int share(int[] widths, int[] portions, int sign, int amount) {
+    long total = Arrays.stream(portions).asLongStream().sum();
+    if (total == 0 || amount <= 0)
+      return 0;
+    int moved = sign < 0 ? (int)Math.min(amount, total) : amount;
+    long sofar = 0;
+    int done = 0;
+    for (int i = 0; i < widths.length; i++) {
+      if (portions[i] == 0)
+        continue;
+      sofar += portions[i];
+      int upTo = (int)Math.round((double)moved * sofar / total);
+      int d = upTo - done;
+      if (sign > 0)
+        d = Math.min(d, columnModel.getColumn(i).getMaxWidth() - widths[i]);
+      widths[i] += sign * d;
+      done += d;
+    }
+    return done;
   }
 
   /**

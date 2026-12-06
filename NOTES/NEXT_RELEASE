@@ -243,7 +243,20 @@ width; if every column's weight is 0 the columns share equally. Before,
 as in JTable, every column got an equal share; setting every column's
 weight to 0 gets that back.
 
-Temporary evaluation switch, not API, on by default:
--Dseesaw.table.weights=false shares extra width equally again. Setting
-it logs a WARNING. It will be removed in the release
+SsTable keeps the columns' natural widths (their preferred widths, as the
+policy set them) during a column drag. In AUTO_RESIZE_SUBSEQUENT_COLUMNS
+mode, while the table fits the viewport, the columns to the right first
+give up the width they have beyond their natural widths, and only then
+get narrower than that; a column made narrower gets that as its natural
+width. The dragged column's width becomes its natural width. So a
+narrower window scrolls only when the columns need more than the
+viewport. Before, as in JTable, a drag made every column's current,
+possibly stretched, width its preferred width, so after stretching the
+window and dragging an edge, a narrower window scrolled even though no
+data was hidden.
+
+Temporary evaluation switches, not API, both on by default:
+-Dseesaw.table.naturalWidths=false turns off the natural width handling
+of a drag, and -Dseesaw.table.weights=false shares extra width equally
+again. Setting either logs a WARNING. They will be removed in the release
 after this one; feedback on issue #83.

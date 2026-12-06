@@ -16,6 +16,7 @@ import java.sql.SQLException;
 import java.util.List;
 import javax.sql.RowSet;
 import javax.swing.JScrollPane;
+import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -208,6 +209,59 @@ public class SsTableColumnWidthTest {
       assertThat(table.getScrollableTracksViewportWidth()).isFalse();
       assertThat(table.getWidth()).isEqualTo(sum(pref));
       assertThat(widths(table)).containsExactly(pref);
+    });
+  }
+
+  /** Drag the right edge of a column by dx, as the table header does. */
+  private static void drag(SsTable table, int column, int dx) {
+    TableColumn col = table.getColumnModel().getColumn(column);
+    table.getTableHeader().setResizingColumn(col);
+    try {
+      col.setWidth(col.getWidth() + dx);
+      table.doLayout();
+    } finally {
+      table.getTableHeader().setResizingColumn(null);
+    }
+  }
+
+  @Test
+  void testDragKeepsNaturalWidths() throws Exception {
+    withSsTable(table -> {
+      int[] pref = preferred(table);
+      int natural = sum(pref);
+      layout(table, natural + 200); // the text column, 1, has 200 extra
+      // Widen column 0: column 1 gives up its extra width first.
+      drag(table, 0, 120);
+      int[] w = widths(table);
+      assertThat(w).containsExactly(pref[0] + 120, pref[1] + 80, pref[2], pref[3]);
+      // Only the dragged column's natural width changed.
+      assertThat(preferred(table)).containsExactly(pref[0] + 120, pref[1], pref[2], pref[3]);
+      // The window gets narrower but still holds the natural widths: no scrolling.
+      layout(table, natural + 130);
+      assertThat(table.getScrollableTracksViewportWidth()).isTrue();
+      assertThat(sum(widths(table))).isEqualTo(natural + 130);
+      // Narrower than the natural widths: scroll.
+      layout(table, natural + 100);
+      assertThat(table.getScrollableTracksViewportWidth()).isFalse();
+    });
+  }
+
+  @Test
+  void testDragBelowNaturalWidth() throws Exception {
+    withSsTable(table -> {
+      int[] pref = preferred(table);
+      layout(table, sum(pref) + 20);
+      // Column 1 has 20 extra; widen column 1 by 50: columns 2 and 3 give 50
+      // beyond their natural widths, so they take that as their natural widths.
+      drag(table, 1, 50);
+      int[] w = widths(table);
+      int[] p = preferred(table);
+      assertThat(sum(w)).isEqualTo(table.getWidth());
+      assertThat(w[1]).isEqualTo(pref[1] + 20 + 50);
+      assertThat(w[2] + w[3]).isEqualTo(pref[2] + pref[3] - 50);
+      assertThat(p[2]).isEqualTo(w[2]);
+      assertThat(p[3]).isEqualTo(w[3]);
+      assertThat(p[0]).isEqualTo(pref[0]);
     });
   }
 }
