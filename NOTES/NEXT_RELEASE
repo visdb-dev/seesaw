@@ -298,3 +298,14 @@ made again.
 setComboRenderer with null underlyingValues, documented as allowed (the
 value is the index of the display item), no longer throws a
 NullPointerException from the cell editor.
+
+The cell editor that setComboRenderer installs is an unbound SsComboBox1
+rather than a plain JComboBox. When the column allows null, from the
+column's metadata, the list starts with a blank item; choosing it sets
+the cell to null, and a null cell starts with the blank item selected.
+Before, there was no way to set the cell back to null, and choosing
+nothing wrote the first underlying value. SsTable.ComboEditor.getComponent()
+now returns the SsComboBox1, so an application can change it, for example
+getComponent().setAllowNull(false) to drop the blank item; before, it
+returned a private JComboBox subclass. ComboEditor's constructor takes
+an allowNull argument, and its items and underlyingValues fields are gone.
