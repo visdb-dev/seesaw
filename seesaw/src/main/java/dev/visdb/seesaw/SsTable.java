@@ -52,16 +52,20 @@ import java.lang.System.Logger.Level;
 import java.lang.reflect.Constructor;
 import java.sql.JDBCType;
 import java.sql.SQLException;
+import java.text.Collator;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EventObject;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import javax.sql.RowSet;
@@ -225,9 +229,9 @@ import static java.lang.System.Logger.Level.*;
  *     {@link #setSsHtml(SsHtml)}.
  * <li>The table header draws arrows for multi-key sorting; sorting itself
  *     is off until {@link #setSorting(boolean) setSorting(true)}, and then
- *     the fitted headers leave room for the arrow. Sorting compares the
- *     values in the model, so a combo box column sorts by the values it
- *     stores, not the text it shows (issue #87).
+ *     the fitted headers leave room for the arrow. A combo box column,
+ *     see {@code setComboRenderer}, sorts by the text it shows, not the
+ *     value it stores; a {@code RowFilter} still sees the stored values.
  * <li>An extra row for inserting new rows is shown; see
  *     {@link #setInsertion(boolean)}.
  * <li>Control-X deletes the selected rows after confirming; see
@@ -361,7 +365,8 @@ public class SsTable extends JTable {
       // TODO: copy the arrays? Or just agree that they are never modified.
       //		 Could use guava immutable then not worry about it.
       this.items = Arrays.copyOf(items, items.length);
-      this.underlyingValues = Arrays.copyOf(underlyingValues, underlyingValues.length);
+      this.underlyingValues = underlyingValues == null
+                              ? null : Arrays.copyOf(underlyingValues, underlyingValues.length);
 
       getComponent().setModel(new GridComboModels().getComboModel());
     }
@@ -563,18 +568,30 @@ public class SsTable extends JTable {
      */
     @Override
     protected void setValue(Object value) {
-      int index = -1;
-      if (displayValues.length > 0) {
-        index = getIndexOf(value);
-      } else {
+      if (displayValues.length == 0)
         logger.log(Level.ERROR, () -> "No item in combo that corresponds to " + value);
-      }
+      String text = getDisplayText(value);
+      setCellText(text == null ? "" : text);
+    }
 
-      if (index == -1) {
-        setCellText("");
-      } else {
-        setCellText(displayValues[index].toString());
+    /**
+     * The text this renderer shows for a value, before any HTML handling.
+     * The table sorts a combo column by this text.
+     * @param value the underlying value
+     * @return the display text; null if the value is null or does not
+     *         go with a display item
+     */
+    protected String getDisplayText(Object value) {
+      if (displayValues.length == 0)
+        return null;
+      int index;
+      try {
+        index = getIndexOf(value);
+      } catch (ClassCastException ex) {
+        return null;
       }
+      return index < 0 || index >= displayValues.length || displayValues[index] == null
+             ? null : displayValues[index].toString();
     }
   }
 
@@ -1497,8 +1514,36 @@ public class SsTable extends JTable {
   }
 
   private class Sorter extends TableRowSorter<SsTableModel> {
+    /** Model columns with a comparator set by setComparator. */
+    private final Set<Integer> explicitComparators = new HashSet<>();
+
     public Sorter(SsTableModel model) {
       super(model);
+    }
+
+    @Override
+    public void setComparator(int column, Comparator<?> comparator) {
+      super.setComparator(column, comparator);
+      if (comparator != null)
+        explicitComparators.add(column);
+      else
+        explicitComparators.remove(column);
+    }
+
+    /**
+     * A combo box column, see {@link #setComboRenderer}, compares the
+     * text it shows, unless a comparator was set for the column.
+     * The renderer is looked up each time a sort starts, so a combo
+     * renderer set after the sorter was made is used.
+     */
+    @Override
+    public Comparator<?> getComparator(int column) {
+      if (!explicitComparators.contains(column)) {
+        ComboRenderer combo = getComboRenderer(column);
+        if (combo != null)
+          return comboComparator(combo);
+      }
+      return super.getComparator(column);
     }
 
     /** Cycle: {@literal ASC --> DESC --> UNSORTED --> ASC} ... */
@@ -1524,6 +1569,32 @@ public class SsTable extends JTable {
       }
       super.toggleSortOrder(column);
     }
+  }
+
+  /**
+   * The combo renderer of a model column.
+   * @param modelColumn model column index
+   * @return the column's renderer if it is a ComboRenderer, else null
+   */
+  private ComboRenderer getComboRenderer(int modelColumn) {
+    TableColumnModel cm = getColumnModel();
+    for (int i = 0; i < cm.getColumnCount(); i++) {
+      TableColumn tc = cm.getColumn(i);
+      if (tc.getModelIndex() == modelColumn)
+        return tc.getCellRenderer() instanceof ComboRenderer combo ? combo : null;
+    }
+    return null;
+  }
+
+  /**
+   * Compare combo values by the text the renderer shows them as.
+   * A value with no display text sorts after those with text.
+   * Null values are not seen here: the sorter puts them first.
+   */
+  private static Comparator<Object> comboComparator(ComboRenderer combo) {
+    Collator collator = Collator.getInstance();
+    return Comparator.comparing(combo::getDisplayText,
+                                Comparator.nullsLast(collator::compare));
   }
 
   /** Note: toggling insertion on/off/on/off does not create new sorter. */
@@ -1948,6 +2019,10 @@ public class SsTable extends JTable {
    * the values that go with a column or if an underlying code is do be displayed
    * in a more meaningful manner.
    * <p>
+   * With sorting, see {@link #setSorting(boolean)}, the column sorts by
+   * the text of the display items, compared with a {@link Collator};
+   * values that go with no display item sort last.
+   * <p>
    * Currently not a bean property since there is no associated variable.
    *
    * @param column           column number for which combo renderer is to be
@@ -1965,6 +2040,9 @@ public class SsTable extends JTable {
     tmpTableColumn.setCellRenderer(new ComboRenderer(displayItems, underlyingValues));
     tmpTableColumn.setCellEditor(new ComboEditor(displayItems, underlyingValues));
     tmpTableColumn.setMinWidth(columnWidth);
+    // The column now sorts by its display text; redo a current sort.
+    if (getRowSorter() instanceof Sorter sorter && !sorter.getSortKeys().isEmpty())
+      sorter.sort();
   }
 
   /**

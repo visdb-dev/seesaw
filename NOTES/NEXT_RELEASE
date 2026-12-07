@@ -279,3 +279,22 @@ added in prepareRenderer to renderers that are a JComponent (not check
 boxes), so text no longer touches the grid line on the left. Before,
 cells had JTable's 1 pixel border only. A subclass that overrides
 prepareRenderer and calls super gets the padding too.
+
+An SsTable column with a combo renderer, see setComboRenderer, sorts by
+the text it shows, compared with a Collator, rather than by the value it
+stores. For example, a supplier column that stores supplier ids and shows
+supplier names now sorts by name; before, it sorted by id, so neither
+direction looked sorted. A value that goes with no display item sorts
+after the others; null values sort first, as before. The sorter's
+comparator is looked up when a sort starts, so it applies to sorters made
+later, when sorting or the insert row is toggled, and a combo renderer
+set while the table is sorted re-sorts it. A RowFilter still sees the
+stored values. To sort a column by its stored values, as before, set a
+comparator for its model column on the table's row sorter,
+    ((TableRowSorter<?>) table.getRowSorter()).setComparator(column, comparator)
+which wins over the combo text; it must be set again when the sorter is
+made again.
+
+setComboRenderer with null underlyingValues, documented as allowed (the
+value is the index of the display item), no longer throws a
+NullPointerException from the cell editor.
