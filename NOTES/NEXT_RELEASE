@@ -221,3 +221,59 @@ how SsTable's configuration differs from JTable's.
 
 SsTable date/time cells are left aligned (leading), like text; before,
 they were centered.
+
+SsTable column widths fit the content. A new ColumnWidthPolicy, in
+dev.visdb.seesaw.table, sets each visible column's preferred width; the
+default, ColumnWidthPolicy.fitContent(), makes a column as wide as its
+header and its widest value (up to 100 rows measured, 30 to 300 pixels,
+never outside the column's own minimum and maximum); while sorting is
+enabled, headers get room for the sort arrow. It runs when the table is
+first shown, after columns are hidden or shown, when sorting is enabled
+or disabled (setSorting), and on adjustColumnWidths(). Running it resets
+widths the user dragged. Before, every column started at getColumnWidth(),
+100 pixels; setColumnWidthPolicy(ColumnWidthPolicy.FIXED) gets that back,
+and setColumnWidth(int) now matters only with FIXED. New API:
+ColumnWidthPolicy, FitContent, SsTable.setColumnWidthPolicy,
+getColumnWidthPolicy and adjustColumnWidths.
+
+SsTable gives the extra width of a viewport wider than the columns to
+the columns by weight. New API: setColumnWeight(int column, double) and
+getColumnWeight(int), by model column, and versions that take a column
+name. By default text columns have weight 1, and numbers, dates and
+times, check boxes and combo boxes have weight 0.1, so text gets most of
+the extra width and the others a little; setting a weight to 0 keeps a
+column at its natural width. If every column's weight is 0 the columns
+share equally. Before, as in JTable, every column got an equal share;
+setting every column's weight to 0 gets that back. When the window is
+resized, only the difference in width is shared out, so widths the user
+dragged stay; width a narrower window takes comes from the width the
+columns have beyond their natural widths. The widths don't depend on how
+fast the user drags or resizes, and a window made narrower and then
+wider again gets back the same widths.
+
+SsTable keeps the columns' natural widths (their preferred widths, as the
+policy set them) during a column drag. In AUTO_RESIZE_SUBSEQUENT_COLUMNS
+mode, while the table fits the viewport, the columns to the right first
+give up the width they have beyond their natural widths, and only then
+get narrower than that; a column made narrower gets that as its natural
+width. A drag that makes the dragged column wider makes its width its
+natural width; a drag that makes it narrower never raises its natural
+width. So a narrower window scrolls only when the columns need more than
+the viewport. Before, as in JTable, a drag made every column's current,
+possibly stretched, width its preferred width, so after stretching the
+window and dragging an edge, a narrower window scrolled even though no
+data was hidden. An application that saves the user's column widths
+should save TableColumn.getWidth(); getPreferredWidth() is the natural
+width, which can be narrower than what the user sees.
+
+Temporary evaluation switches, not API, both on by default:
+-Dseesaw.table.naturalWidths=false turns off the natural width handling
+of a drag, and -Dseesaw.table.weights=false shares extra width equally
+again. Setting either logs a WARNING. They will be removed in the release
+after this one; feedback on issue #83.
+
+SsTable cells have 3 pixels of empty space inside on the left and right,
+added in prepareRenderer to renderers that are a JComponent (not check
+boxes), so text no longer touches the grid line on the left. Before,
+cells had JTable's 1 pixel border only. A subclass that overrides
+prepareRenderer and calls super gets the padding too.

@@ -116,8 +116,9 @@ public class Example7 extends JFrame {
       // Setup the data grid - set the header before setting the RowSet
       dataGrid = new SsTable();
       dataGrid.setHeaders(
-          new String[] {"Supplier-Part ID", "Supplier Name", "Part Name", "Quantity", "Ordered",
-                        "Ship Date", "Ship Time"});
+          new String[] {"<html>Supplier<br>Part ID", "<html>Supplier<br>Name",
+                        "<html>Part<br>Name", "QTY", "<html>Order<br>Date",
+                        "<html>Ship<br>Date", "<html>Ship<br>Time"});
       dataGrid.setRowsModel(rowsModel);
       dataGrid.setDialogParent(this);
 
@@ -173,6 +174,11 @@ public class Example7 extends JFrame {
                                     MainClass.gridColumnWidth);
         }
       }
+
+      // The supplier and part names are combo box columns, which keep their
+      // width by default; give them the extra width of a wider window.
+      dataGrid.setColumnWeight("supplier_id", 1); // Supplier Name
+      dataGrid.setColumnWeight("part_id", 1);     // Part Name
 
       // Setup the container and add the datagrid
       getContentPane().setLayout(new BorderLayout());
