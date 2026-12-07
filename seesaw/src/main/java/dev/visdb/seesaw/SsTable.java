@@ -176,7 +176,12 @@ import static java.lang.System.Logger.Level.*;
  * <li>Columns start as wide as their header and content, set by the
  *     {@link #setColumnWidthPolicy(ColumnWidthPolicy) column width policy}
  *     {@link ColumnWidthPolicy#fitContent()}, rather than JTable's 75
- *     pixels. These preferred widths are the columns' natural widths.
+ *     pixels. These preferred widths are the columns' natural widths. The
+ *     policy runs when the table is first shown, after a new RowsModel,
+ *     after {@link #setHiddenColumns(List)}, when sorting is turned on or
+ *     off, and on {@link #adjustColumnWidths()}; running it resets widths
+ *     the user dragged. It doesn't run when the data changes, or for a
+ *     column the application adds to the column model itself.
  * <li>Auto-resize mode is {@link #AUTO_RESIZE_SUBSEQUENT_COLUMNS}, and
  *     {@link #getScrollableTracksViewportWidth()} is true only while the
  *     viewport is wider than the columns' natural widths. So the columns
@@ -187,25 +192,42 @@ import static java.lang.System.Logger.Level.*;
  * <li>The extra width of a wide viewport goes to the columns by weight,
  *     see {@link #setColumnWeight(int, double)}: by default mostly to the
  *     text columns, and a little to numbers, dates, check boxes and combo
- *     boxes. JTable shares it equally.
+ *     boxes. JTable shares it equally. When the viewport width changes,
+ *     only the difference is shared out, so widths the user dragged stay;
+ *     after columns are added or removed, the layout starts again from the
+ *     natural widths.
  * <li>Dragging a column edge wider sets that column's natural width;
  *     dragging it narrower never raises it. The other columns keep theirs,
  *     so the table scrolls only when the columns need more than the
  *     viewport. JTable makes every column's current width its preferred
  *     width. To save the widths the user sees, save
- *     {@link TableColumn#getWidth()}, not the preferred width.
+ *     {@link TableColumn#getWidth()}, not the preferred width. While the
+ *     table is wider than the viewport, a drag works as with
+ *     {@link #AUTO_RESIZE_OFF}: the column changes and the table grows or
+ *     shrinks, rather than squeezing the columns to its right.
+ * <li>Cells have 3 pixels of space inside on the left and right, so values
+ *     don't touch the grid lines; see {@link #prepareRenderer}.
+ * <li>Hidden columns, see {@link #setHiddenColumns(List)}, are 0 pixels
+ *     wide rather than removed: they stay in the column model and still
+ *     count in {@link #getColumnCount()} and in view column indexes.
  * <li>{@link #getFillsViewportHeight() fillsViewportHeight} is true, so the
  *     table's background fills the viewport below the last row.
  * <li>With {@link #setVisibleRowCount(int)} greater than zero, the preferred
  *     viewport size is computed from the columns and that many rows,
  *     rather than JTable's fixed 450 x 400.
  * <li>{@link #getSurrendersFocusOnKeystroke() surrendersFocusOnKeystroke}
- *     is true: typing in a cell gives the editor focus.
+ *     is true: typing in a cell gives the editor focus. For text and
+ *     number cells, a letter or digit typed to start editing replaces the
+ *     cell's text, where JTable appends to it, and an editor that gets
+ *     focus selects its text.
  * <li>Text cells are rendered through {@link SsHtml}, so database text that
  *     looks like HTML is not rendered as HTML by default; see
  *     {@link #setSsHtml(SsHtml)}.
  * <li>The table header draws arrows for multi-key sorting; sorting itself
- *     is off until {@link #setSorting(boolean) setSorting(true)}.
+ *     is off until {@link #setSorting(boolean) setSorting(true)}, and then
+ *     the fitted headers leave room for the arrow. Sorting compares the
+ *     values in the model, so a combo box column sorts by the values it
+ *     stores, not the text it shows (issue #87).
  * <li>An extra row for inserting new rows is shown; see
  *     {@link #setInsertion(boolean)}.
  * <li>Control-X deletes the selected rows after confirming; see
@@ -1891,6 +1913,8 @@ public class SsTable extends JTable {
   /**
    * Sets the column width used by {@link ColumnWidthPolicy#FIXED}; the
    * default policy, {@link ColumnWidthPolicy#fitContent()}, doesn't use it.
+   * With {@code FIXED}, a new width applies right away, see
+   * {@link #adjustColumnWidths()}.
    *
    * @param columnWidth width of each column with {@code FIXED}
    */
@@ -1898,6 +1922,8 @@ public class SsTable extends JTable {
     final int oldValue = this.columnWidth;
     this.columnWidth = columnWidth;
     firePropertyChange("columnWidth", oldValue, this.columnWidth);
+    if (oldValue != columnWidth && columnWidthPolicy == ColumnWidthPolicy.FIXED)
+      adjustColumnWidths();
   }
 
   /**
