@@ -179,8 +179,8 @@ import static java.lang.System.Logger.Level.*;
  *     {@link ColumnWidthPolicy#fitContent()}, rather than JTable's 75
  *     pixels. These preferred widths are the columns' natural widths. The
  *     policy runs when the table is first shown, after a new RowsModel,
- *     after {@link #setHiddenColumns(List)}, when sorting is turned on or
- *     off, and on {@link #adjustColumnWidths()}; running it resets widths
+ *     after {@link #setHiddenColumns(List)}, and on
+ *     {@link #adjustColumnWidths()}; running it resets widths
  *     the user dragged. It doesn't run when the data changes, or for a
  *     column the application adds to the column model itself.
  * <li>Auto-resize mode is {@link #AUTO_RESIZE_SUBSEQUENT_COLUMNS}, and
@@ -225,8 +225,9 @@ import static java.lang.System.Logger.Level.*;
  *     looks like HTML is not rendered as HTML by default; see
  *     {@link #setSsHtml(SsHtml)}.
  * <li>The table header draws arrows for multi-key sorting; sorting itself
- *     is off until {@link #setSorting(boolean) setSorting(true)}, and then
- *     the fitted headers leave room for the arrow. A combo box column,
+ *     is off until {@link #setSorting(boolean) setSorting(true)}. The
+ *     fitted headers always leave room for the arrow, so turning sorting
+ *     on or off doesn't change column widths. A combo box column,
  *     see {@code setComboRenderer}, sorts by the text it shows, not the
  *     value it stores; a {@code RowFilter} still sees the stored values.
  * <li>An extra row for inserting new rows is shown; see
@@ -2289,9 +2290,8 @@ public class SsTable extends JTable {
    * Enable/disable sorting by column gesture;
    * when true, always create new sorter.
    * Note that if insertRow, then the sorter is not applied.
-   * A change runs the column width policy again, see
-   * {@link #adjustColumnWidths()}; FitContent leaves room in the headers
-   * for the sort arrow while sorting is enabled.
+   * Column widths don't change: FitContent always leaves room in the
+   * headers for the sort arrow.
    * @param sorting
    */
   // TODO: support a getCreatedSorter to
@@ -2302,9 +2302,6 @@ public class SsTable extends JTable {
     boolean oldValue = this.sorting;
     this.sorting = sorting;
     checkCreateAddSorter(true);
-    if (oldValue != sorting)
-      adjustColumnWidths(); // FitContent leaves room for the sort arrow
-
     firePropertyChange("sorting", oldValue, this.sorting);
   }
 

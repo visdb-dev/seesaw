@@ -226,10 +226,11 @@ SsTable column widths fit the content. A new ColumnWidthPolicy, in
 dev.visdb.seesaw.table, sets each visible column's preferred width; the
 default, ColumnWidthPolicy.fitContent(), makes a column as wide as its
 header and its widest value (up to 100 rows measured, 30 to 300 pixels,
-never outside the column's own minimum and maximum); while sorting is
-enabled, headers get room for the sort arrow. It runs when the table is
-first shown, after columns are hidden or shown, when sorting is enabled
-or disabled (setSorting), and on adjustColumnWidths(). Running it resets
+never outside the column's own minimum and maximum); headers always get
+room for the sort arrow, whether or not sorting is enabled, so
+setSorting changes no column widths. It runs when the table is first
+shown, after columns are hidden or shown, and on adjustColumnWidths().
+Running it resets
 widths the user dragged. Before, every column started at getColumnWidth(),
 100 pixels; setColumnWidthPolicy(ColumnWidthPolicy.FIXED) gets that back,
 and setColumnWidth(int) now matters only with FIXED; with FIXED, a new
