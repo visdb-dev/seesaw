@@ -136,6 +136,18 @@ public class SsTableColumnWidthTest {
   }
 
   @Test
+  void testSetColumnWidthWithFixed() throws Exception {
+    withSsTable(table -> {
+      int[] fitted = preferred(table);
+      table.setColumnWidth(80); // FitContent ignores it
+      assertThat(preferred(table)).containsExactly(fitted);
+      table.setColumnWidthPolicy(ColumnWidthPolicy.FIXED);
+      table.setColumnWidth(90); // FIXED applies it right away
+      assertThat(preferred(table)).containsOnly(90);
+    });
+  }
+
+  @Test
   void testFixedAndMaxWidth() throws Exception {
     withSsTable(table -> {
       table.setColumnWidthPolicy(ColumnWidthPolicy.FIXED);

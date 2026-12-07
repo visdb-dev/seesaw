@@ -232,7 +232,9 @@ first shown, after columns are hidden or shown, when sorting is enabled
 or disabled (setSorting), and on adjustColumnWidths(). Running it resets
 widths the user dragged. Before, every column started at getColumnWidth(),
 100 pixels; setColumnWidthPolicy(ColumnWidthPolicy.FIXED) gets that back,
-and setColumnWidth(int) now matters only with FIXED. New API:
+and setColumnWidth(int) now matters only with FIXED; with FIXED, a new
+width applies right away (it runs adjustColumnWidths()), where before it
+was only stored until the columns were next set up. New API:
 ColumnWidthPolicy, FitContent, SsTable.setColumnWidthPolicy,
 getColumnWidthPolicy and adjustColumnWidths.
 
