@@ -70,10 +70,8 @@ import java.util.stream.IntStream;
 
 import javax.sql.RowSet;
 import javax.swing.AbstractAction;
-import javax.swing.ComboBoxModel;
 import javax.swing.DefaultCellEditor;
 import javax.swing.JCheckBox;
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
@@ -106,7 +104,6 @@ import dev.visdb.seesaw.datasources.RSC;
 import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.html.SsHtml;
 import dev.visdb.seesaw.html.SsHtmlPresenter;
-import dev.visdb.seesaw.models.SimpleComboListSwingModel;
 import dev.visdb.seesaw.navigate.RowsModel;
 import dev.visdb.seesaw.table.ColumnWidthPolicy;
 import dev.visdb.seesaw.table.SsCellEditing;
@@ -347,82 +344,64 @@ public class SsTable extends JTable {
   }
 
   /**
-   * Editor for combo box fields.
+   * Editor for combo box fields. The editor is an unbound
+   * {@link SsComboBox1}; when the column allows null, see
+   * {@link SsComboBox2#getAllowNull()}, its list starts with a blank item
+   * that sets the cell to null. The allow null setting comes from the
+   * column's metadata; change it with
+   * {@code getComponent().setAllowNull(boolean)}.
    */
   protected class ComboEditor extends DefaultCellEditor {
     // Set the # of clicks required to edit the combo to 2.
     final int tmpClickCountToStart = 2;
-    final Object[] items;
-    final Object[] underlyingValues;
 
     /**
      * Combo Editor.
      * @param items the combo items
-     * @param underlyingValues database values; may be null
+     * @param underlyingValues database values; may be null, then the
+     *        value is the index of the item
+     * @param allowNull whether the list has a blank item for null
      */
-    public ComboEditor(Object[] items, Object[] underlyingValues) {
-      super(new GridComboEditorComboBox());
-      // TODO: copy the arrays? Or just agree that they are never modified.
-      //		 Could use guava immutable then not worry about it.
-      this.items = Arrays.copyOf(items, items.length);
-      this.underlyingValues = underlyingValues == null
-                              ? null : Arrays.copyOf(underlyingValues, underlyingValues.length);
-
-      getComponent().setModel(new GridComboModels().getComboModel());
+    public ComboEditor(Object[] items, Object[] underlyingValues, boolean allowNull) {
+      super(new SsComboBox1.Builder<Object, Object>() {}.build());
+      List<Object> keys = new ArrayList<>(items.length);
+      for (int i = 0; i < items.length; i++)
+        keys.add(underlyingValues != null ? underlyingValues[i] : Integer.valueOf(i));
+      SsComboBox1<Object, Object> combo = getComponent();
+      combo.setAllowNull(allowNull);
+      combo.setDisplayValues(Arrays.asList(items), keys);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * The combo box that edits the cell.
+     * @return the combo box
+     */
     @Override
-    @SuppressWarnings("NonPublicExported")
-    final public GridComboEditorComboBox getComponent() {
-      return (GridComboEditorComboBox) super.getComponent();
+    @SuppressWarnings("unchecked")
+    public final SsComboBox1<Object, Object> getComponent() {
+      return (SsComboBox1<Object, Object>) super.getComponent();
     }
 
     /**
      * Combo editor value.
-     * @return value for selected item
+     * @return the underlying value of the chosen item; null for the blank
+     *         item or no selection
      */
     @Override
     public Object getCellEditorValue() {
-      final GridComboModels.GridComboItem item = getComponent().getGridSelItem();
-
-      if (item == null) {
-        return underlyingValues != null ? underlyingValues[0] : null;
-      }
-
-      logger.log(TRACE, () -> sf("Item %s:%s", item.getElem(0), item.getElem(1)));
-      return item.getElem(1);
-    }
-
-    /**
-     * Return index of value in underlyingValues.
-     * @param value look for this
-     * @return index or -1 if can not find
-     */
-    protected int getIndexOf(Object value) {
-      if (underlyingValues == null) {
-        // If the value is null then set the display on the combo to blank (index -1)
-        if (value == null) {
-          return -1;
-        }
-        return ((Integer) value);
-      }
-      for (int i = 0; i < underlyingValues.length; i++) {
-        if (underlyingValues[i].equals(value)) {
-          return i;
-        }
-      }
-
-      return -1;
+      return getComponent().getChosenKey();
     }
 
     /** {@inheritDoc} */
     @Override
     public Component getTableCellEditorComponent(JTable table, Object value, boolean selected,
                                                  int row, int column) {
-      final JComboBox<?> comboBox = getComponent();
-      comboBox.setSelectedIndex(getIndexOf(value));
-      return comboBox;
+      SsComboBox1<Object, Object> combo = getComponent();
+      if (value == null)
+        combo.setSelectedItem(combo.getNullItem());
+      else
+        combo.setChosenKey(value);
+      return combo;
     }
 
     /** {@inheritDoc} */
@@ -432,57 +411,6 @@ public class SsTable extends JTable {
         return mouseEvent.getClickCount() >= tmpClickCountToStart;
       }
       return true;
-    }
-
-    /**
-     * Simple combox model that maps each combobox item to
-     * the index into this ComboEditor's items array.
-     */
-    private final class GridComboModels extends SimpleComboListSwingModel {
-      private GridComboModels() {
-        super(2, new ArrayList<>(items.length));
-        try (Remodel remodel = getRemodel()) {
-          for (int i = 0; i < items.length; i++) {
-            remodel.add(new GridComboItem(i));
-          }
-        }
-      }
-
-      @SuppressWarnings("unchecked")
-      @Override
-      public ComboBoxModel<GridComboItem> getComboModel() {
-        return (ComboBoxModel<GridComboItem>) super.getComboModel();
-      }
-
-      class GridComboItem implements ListItem0, Cloneable {
-        private final int listIdx;
-
-        public GridComboItem(int listIdx) {
-          this.listIdx = listIdx;
-        }
-
-        @Override
-        public Object getElem(int index) {
-          return index == 0          ? items[listIdx]
-          : underlyingValues != null ? underlyingValues[listIdx]
-                                     : listIdx;
-        }
-        @Override
-        public Object clone() throws CloneNotSupportedException {
-          return super.clone();
-        }
-        @Override
-        public String toString() {
-          return items[listIdx].toString();
-        }
-      }
-    }
-  }
-
-  private final class GridComboEditorComboBox
-      extends JComboBox<ComboEditor.GridComboModels.GridComboItem> {
-    public ComboEditor.GridComboModels.GridComboItem getGridSelItem() {
-      return (ComboEditor.GridComboModels.GridComboItem) super.getSelectedItem();
     }
   }
 
@@ -1998,9 +1926,10 @@ public class SsTable extends JTable {
   }
 
   /**
-   * Sets a combo box renderer for the specified column. This is use full to limit
-   * the values that go with a column or if an underlying code is do be displayed
-   * in a more meaningfull manner.
+   * Sets a combo box renderer for the specified column. Show the column's
+   * values as the matching display items, and edit them with a combo box.
+   * Use it to limit a column to a fixed set of values, or to show a stored
+   * code, such as an id, as readable text.
    * <p>
    * Currently not a bean property since there is no associated variable.
    *
@@ -2015,13 +1944,18 @@ public class SsTable extends JTable {
   }
 
   /**
-   * Sets a combo box renderer for the specified column. This is use full to limit
-   * the values that go with a column or if an underlying code is do be displayed
-   * in a more meaningful manner.
+   * Sets a combo box renderer for the specified column. Show the column's
+   * values as the matching display items, and edit them with a combo box.
+   * Use it to limit a column to a fixed set of values, or to show a stored
+   * code, such as an id, as readable text.
    * <p>
    * With sorting, see {@link #setSorting(boolean)}, the column sorts by
    * the text of the display items, compared with a {@link Collator};
    * values that go with no display item sort last.
+   * <p>
+   * The cell editor is an {@link SsComboBox1}; when the column allows null,
+   * from its metadata, the list starts with a blank item for null.
+   * See {@link ComboEditor}.
    * <p>
    * Currently not a bean property since there is no associated variable.
    *
@@ -2038,7 +1972,9 @@ public class SsTable extends JTable {
     final TableColumnModel tmpColumnModel = getColumnModel();
     final TableColumn tmpTableColumn = tmpColumnModel.getColumn(column);
     tmpTableColumn.setCellRenderer(new ComboRenderer(displayItems, underlyingValues));
-    tmpTableColumn.setCellEditor(new ComboEditor(displayItems, underlyingValues));
+    tmpTableColumn.setCellEditor(new ComboEditor(
+        displayItems, underlyingValues,
+        RowSetOps.isNullable(rowSet, tmpTableColumn.getModelIndex() + 1).orElse(true)));
     tmpTableColumn.setMinWidth(columnWidth);
     // The column now sorts by its display text; redo a current sort.
     if (getRowSorter() instanceof Sorter sorter && !sorter.getSortKeys().isEmpty())
@@ -2046,9 +1982,10 @@ public class SsTable extends JTable {
   }
 
   /**
-   * Sets a combo box renderer for the specified column. This is use full to limit
-   * the values that go with a column or if an underlying code is do be displayed
-   * in a more meaningfull manner.
+   * Sets a combo box renderer for the specified column. Show the column's
+   * values as the matching display items, and edit them with a combo box.
+   * Use it to limit a column to a fixed set of values, or to show a stored
+   * code, such as an id, as readable text.
    * <p>
    * Currently not a bean property since there is no associated variable.
    *
@@ -2065,9 +2002,10 @@ public class SsTable extends JTable {
   }
 
   /**
-   * Sets a combo box renderer for the specified column. This is use full to limit
-   * the values that go with a column or if an underlying code is do be displayed
-   * in a more meaningfull manner.
+   * Sets a combo box renderer for the specified column. Show the column's
+   * values as the matching display items, and edit them with a combo box.
+   * Use it to limit a column to a fixed set of values, or to show a stored
+   * code, such as an id, as readable text.
    * <p>
    * Currently not a bean property since there is no associated variable.
    *
