@@ -30,8 +30,9 @@ import dev.visdb.seesaw.SsTable;
  * Widths are measured with the table's own renderers, so a combo column
  * measures the names it shows and a date column its formatted text, not
  * the underlying values, including the space the table puts around them;
- * the header gets 3 pixels on each side too, and room for the sort arrow
- * when {@link SsTable#getSorting() sorting} is enabled. A column's width
+ * the header gets 3 pixels on each side too, and room for the sort arrow,
+ * whether or not {@link SsTable#getSorting() sorting} is enabled, so
+ * turning sorting on or off doesn't change the widths. A column's width
  * is the widest of its header and its cells, plus the table's intercell
  * spacing; at least 30 pixels and at most {@link #maxWidth(int) maxWidth},
  * but never outside the column's own minimum and maximum width. At most
@@ -126,7 +127,7 @@ public final class FitContent implements ColumnWidthPolicy {
     int width = c.getPreferredSize().width + 2 * HEADER_PADDING;
     // Room for the sort arrow, unless the column is sorted now and the
     // renderer already shows it.
-    if (table.getSorting() && c instanceof JLabel label && label.getIcon() == null) {
+    if (c instanceof JLabel label && label.getIcon() == null) {
       Icon arrow = UIManager.getIcon("Table.ascendingSortIcon");
       if (arrow != null)
         width += arrow.getIconWidth() + label.getIconTextGap();

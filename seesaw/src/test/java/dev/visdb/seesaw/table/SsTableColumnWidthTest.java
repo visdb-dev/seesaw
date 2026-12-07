@@ -390,17 +390,24 @@ public class SsTableColumnWidthTest {
   void testRoomForSortArrow() throws Exception {
     withSsTable(table -> {
       // A header wider than the int values and the 30 pixel minimum.
-      table.getColumnModel().getColumn(2).setHeaderValue("a long int header");
+      String text = "a long int header";
+      table.getColumnModel().getColumn(2).setHeaderValue(text);
       table.adjustColumnWidths();
       int[] before = preferred(table);
       javax.swing.Icon arrow = javax.swing.UIManager.getIcon("Table.ascendingSortIcon");
       assertThat(arrow).isNotNull();
+      // The room for the arrow is there with sorting off (#90).
+      java.awt.FontMetrics fm = table.getTableHeader()
+          .getFontMetrics(table.getTableHeader().getFont());
+      assertThat(before[2]).isGreaterThanOrEqualTo(fm.stringWidth(text) + arrow.getIconWidth());
+      // Turning sorting on or off changes no widths.
       table.setSorting(true);
-      int[] sorting = preferred(table);
-      // The int column is as wide as its header; it gets room for the arrow.
-      assertThat(sorting[2]).isGreaterThanOrEqualTo(before[2] + arrow.getIconWidth());
-      for (int i = 0; i < before.length; i++)
-        assertThat(sorting[i]).isGreaterThanOrEqualTo(before[i]);
+      assertThat(preferred(table)).containsExactly(before);
+      // Nor does fitting again while the column shows its arrow.
+      table.getRowSorter().setSortKeys(
+          java.util.List.of(new javax.swing.RowSorter.SortKey(2, javax.swing.SortOrder.ASCENDING)));
+      table.adjustColumnWidths();
+      assertThat(preferred(table)).containsExactly(before);
       table.setSorting(false);
       assertThat(preferred(table)).containsExactly(before);
     });
