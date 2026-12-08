@@ -55,6 +55,7 @@ import com.google.common.eventbus.SubscriberExceptionHandler;
 import dev.visdb.seesaw.datasources.DbOps;
 import dev.visdb.seesaw.utils.JStuff;
 import dev.visdb.seesaw.utils.SsComponent;
+import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
 import dev.visdb.seesaw.utils.SsUtils;
 
 import static dev.visdb.seesaw.utils.JStuff.sf;
@@ -142,6 +143,15 @@ public class Utils {
     ColumnChangeDoneEvent ev = new ColumnChangeDoneEvent(startEv);
     logger.log(DEBUG, () -> ev.toString());
     postFieldEvent(ev);
+  }
+
+  /**
+   * Post a validation result; see {@link ValidationEvent}.
+   * @param source the validated component
+   * @param result its validation result
+   */
+  public static void postValidation(SsComponent source, ValidationResult result) {
+    postFieldEvent(new ValidationEvent(source, result));
   }
 
   /**

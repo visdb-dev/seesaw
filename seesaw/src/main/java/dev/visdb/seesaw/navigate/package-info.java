@@ -51,6 +51,8 @@
  * <li>{@code DbOpsChangeEvent}: one of the allow flags of
  *     {@link dev.visdb.seesaw.datasources.DbOps} changed.
  * <li>{@code FocusChangeEvent}: focus moved between bound components.
+ * <li>{@code ValidationEvent}: a component's validation result changed, see
+ *     {@link dev.visdb.seesaw.utils.SsComponent#allValidate()}.
  * </ul>
  * (TODO: State here which thread events are delivered on, and how to subscribe.)
  *

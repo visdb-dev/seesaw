@@ -321,6 +321,7 @@ public class MainClass extends JFrame {
   private JButton btnRowSetSource = new JButton("RowSet: XXXXXXXX");
   private ComboRowSetSource comboRowSetSource = new ComboRowSetSource();
   private JButton btnLogMan = new JButton("Manage Logging");
+  private JButton btnValidationLog = new JButton("Validation Events");
 
   /** Logger */
   private static final Logger logger = JStuff.getLogger();
@@ -387,6 +388,7 @@ public class MainClass extends JFrame {
     btnTestGrid.addActionListener(new MyButtonListener());
     btnTestFormatted.addActionListener(new MyButtonListener());
     btnRowSetSource.addMouseListener(new RowSetSourceMouseListener());
+    btnValidationLog.addActionListener(e -> ValidationEventLog.showLog(this));
 
     // Set button dimensions
     btnExample1.setPreferredSize(buttonDim);
@@ -404,6 +406,7 @@ public class MainClass extends JFrame {
     btnTestFormatted.setPreferredSize(buttonDim);
     btnRowSetSource.setPreferredSize(buttonDim);
     btnLogMan.setPreferredSize(buttonDim);
+    btnValidationLog.setPreferredSize(buttonDim);
 
     // Layout buttons
     getContentPane().setLayout(new BoxLayout(getContentPane(), BoxLayout.Y_AXIS));
@@ -421,6 +424,7 @@ public class MainClass extends JFrame {
     // getContentPane().add(this.btnTestGrid);
     getContentPane().add(btnTestFormatted);
     getContentPane().add(btnRowSetSource);
+    getContentPane().add(btnValidationLog);
     if (DemoUtil.isUtilLogging()) {
       btnLogMan.setAction(DemoUtil.getLogManAction());
       getContentPane().add(btnLogMan);
