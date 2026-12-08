@@ -438,11 +438,11 @@ final class RowsActions {
           getRowSet().moveToCurrentRow();
         }
 
-        // THIS FUNCTION IS NOT NEED IF ON INSERT ROW
-        // BUT MOVETOINSERTROW WILL NOT TRIGGER ANY EVENT SO FOR THE SCREEN
-        // TO UPDATE WE NEED TO TRIGGER SOME THING.
-        // SINCE USER IS MOVED TO CURRENT ROW PRIOR TO INSERT IT IS SAFE TO
-        // CALL CANCELROWUPDATE TO GET A TRIGGER
+        // This function is not needed if on the insert row,
+        // but moveToInsertRow will not trigger any event, so for the screen
+        // to update we need to trigger something.
+        // Since the user is moved to the current row prior to insert, it is safe to
+        // call cancelRowUpdates to get a trigger.
 
         // TODO: could cleanup above comment and use issueRowChanged.
 
@@ -503,10 +503,10 @@ final class RowsActions {
         getRowSet().execute();
 
         if (!getRowSet().next()) {
-          // THERE ARE NO RECORDS IN THE ROWSET
+          // There are no records in the RowSet
           getNavState().rowCount = 0;
         } else {
-          // WE HAVE ROWS GET THE ROW COUNT AND MOVE BACK TO FIRST ROW
+          // We have rows; get the row count and move back to the first row
           getRowSet().last();
           getNavState().rowCount = getRowSet().getRow();
           getRowSet().first();
@@ -657,26 +657,26 @@ final class RowsActions {
           return;
         }
 
-        // CAPTURE CURRENT ROW PRE-DELETION
+        // Capture current row pre-deletion
         final int tmpPosition = getNavState().getRow();
 
-        // SET ANTICIPATED ROW COUNT POST-DELETION
+        // Set anticipated row count post-deletion
         final int tmpSize = getNavState().rowCount - 1;
 
-        // PERFORM ANY PRE DELETION OPS
+        // Perform any pre-deletion ops
         getNavState().getDbOps().performPreDeletionOps();
 
-        // DELETE ROW FROM ROWSET
+        // Delete row from the RowSet
         RowSetOps.deleteRow(getRowSet());
 
-        // PERFORM ANY POST DELETION OPS (WHICH MAY INVOLVE REQUERYING WHICH IS NEEDED FOR H2)
+        // Perform any post-deletion ops (which may involve requerying, which is needed for H2)
         getNavState().getDbOps().performPostDeletionOps(rowsModel);
 
-        // UPDATE TOTAL ROW COUNT
+        // Update total row count
         getNavState().rowCount = tmpSize;
 
-        // TRY TO NAVIGATE TO THE RECORD AFTER THE DELETED RECORD, OTHERWISE GO TO
-        // WHATEVER IS THE LAST RECORD
+        // Try to navigate to the record after the deleted record, otherwise go to
+        // whatever is the last record
         if ((tmpPosition <= getNavState().rowCount) && (tmpPosition > 0)) {
           getRowSet().absolute(tmpPosition);
         } else {
@@ -684,7 +684,7 @@ final class RowsActions {
         }
 
         getNavState().freshRow();
-        // UPDATE THE STATUS OF THE NAVIGATOR
+        // Update the status of the navigator
         getNavState().updateNavigatorRowAndCount();
 
       } catch (final SQLException se) {

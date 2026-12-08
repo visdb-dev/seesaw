@@ -39,7 +39,7 @@ public class DataGridSnippets extends JFrame {
     table.setHeaders(new String[] {"Part Name", "Color Code", " Weight", "City"});
     table.setRowsModel(rowsModel);
 
-    // HIDE THE PART ID COLUMN
+    // Hide the part ID column
     table.setHiddenColumnsByName(List.of("part_id"));
 
     table.setDialogParent(this); // Defaults to the SsTable

@@ -75,9 +75,9 @@ import javax.swing.ListModel;
  */
 public class KeyDisplayValueSwingModel<K, D, D2> extends AbstractComboBoxListSwingModel {
   /** index of displayValue in ListItem */
-  // DisplayValue IS FIRST. THIS IS THE DEFAULT FOR ListItemFormat
+  // DisplayValue is first. This is the default for ListItemFormat.
   // In addition, only DisplayValue is required.
-  // LOOK AT createDisplayValueItem BEFORE THINKING ABOUT CHANGING THESE DEFINES
+  // Look at createDisplayValueItem before thinking about changing these defines.
   protected final static int DISP_IDX = 0; //
   /** index of primary key in ListItem */
   protected final static int KEY_IDX = 1;
@@ -227,8 +227,8 @@ public class KeyDisplayValueSwingModel<K, D, D2> extends AbstractComboBoxListSwi
    * @return the new list item
    */
   protected ListItem createDisplayValueItem(K key, D displayValue, D2 d2) {
-    // ALL ListItem CREATION GOES THROUGH HERE
-    // THE DEFINES FOR KEY_IDX, DISP_IDX ARE RELEVANT TO THE ORDER.
+    // All ListItem creation goes through here.
+    // The defines for KEY_IDX, DISP_IDX are relevant to the order.
     // displayValue MUST GO FIRST
     return d2Enabled ? createListItem(displayValue, key, d2) : createListItem(displayValue, key);
   }

@@ -476,13 +476,13 @@ final class NavigateState {
     //       before the updateNavigatorRowAndCount() should take care of button state
     //       that the following is supposed to handle.
     //
-    // // ENABLE OTHER BUTTONS IF NEED BE.
+    // // Enable other buttons if need be.
 
-    // // THIS IS NEEDED TO HANDLE USER LEAVING THE SCREEN IN AN INCONSISTENT
-    // // STATE EXAMPLE: USER CLICKS ADD BUTTON, THIS DISABLES ALL THE BUTTONS
-    // // EXCEPT COMMIT & UNDO. WITH OUT COMMITING OR UNDOING THE ADD USER
-    // // CLOSES THE SCREEN. NOW IF THE SCREEN IS OPENED WITH A NEW SSROWSET.
-    // // THE REFRESH, ADD & DELETE WILL BE DISABLED.
+    // // This is needed to handle the user leaving the screen in an inconsistent
+    // // state. Example: user clicks Add button, this disables all the buttons
+    // // except Commit & Undo. Without committing or undoing the add, the user
+    // // closes the screen. Now if the screen is opened with a new SsRowSet,
+    // // Refresh, Add & Delete will be disabled.
     // // 2019-11-11: only enabling add/delete if this.allowWrite==true
     // refreshButton.setEnabled(true);
     // if (allowInsert && allowWrite) {
@@ -626,7 +626,7 @@ final class NavigateState {
     if (Boolean.FALSE) {
       // There is a subtle difference. But reading the comments
       // There's special deference given to dbOps.allowUpdate().
-      // WONDER WHAT THAT'S ABOUT.
+      // Wonder what that's about.
       if (updateOK && getAllowWrite()) {
         if (!getDbOps().allowUpdate()) {
           updateOK = false;
@@ -720,7 +720,7 @@ final class NavigateState {
    *
    * @param confirmDeletes indicates whether or not to confirm deletions
    */
-  // TODO: WHAT?
+  // TODO: What?
   void setConfirmDeletes(boolean confirmDeletes) {
     this.confirmDeletes = confirmDeletes;
   }
@@ -1069,7 +1069,7 @@ when the insert button is pressed to perform custom actions.
     // compares getRow() to 1 and "rowCount".
     // This code doesn't hurt, if it changes anything, then there's a bug.
 
-    // TRY TO GET RID OF THIS. SHOULDN'T BE NEEDED.
+    // Try to get rid of this. Shouldn't be needed.
 
     try {
       if (getRowSet().isLast()) {

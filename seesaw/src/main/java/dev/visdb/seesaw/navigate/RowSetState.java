@@ -96,7 +96,7 @@ public class RowSetState {
    */
   // TODO: isKey: base this on labelName, not columnName?
   private boolean isKey(String columnName) {
-    if (columnName == null) // POSSIBLE?. IF POSSIBLE, WHY CAN'T IT BE A KEY?
+    if (columnName == null) // POSSIBLE? If possible, why can't it be a key?
       throw new IllegalArgumentException("null column name");
     RowSet rs = rsRef.get();
     if (rs == null)

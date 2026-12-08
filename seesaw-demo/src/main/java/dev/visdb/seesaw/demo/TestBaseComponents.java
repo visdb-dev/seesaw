@@ -405,7 +405,7 @@ public class TestBaseComponents extends JFrame {
     activeComps.remove(LIST2);
     //activeComps.remove(TEXT_FIELD_B);
 
-    // SET CONNECTION
+    // Set connection
     connection = _dbConn;
 
     // set screen dimensions
@@ -729,7 +729,7 @@ public class TestBaseComponents extends JFrame {
     @Override
     public void performPreInsertOps() {
       //
-      // WHERE IS THE PRIMARY KEY SET? See example1
+      // Where is the primary key set? See Example1
       //
 
       // super clears the component values
@@ -889,7 +889,7 @@ public class TestBaseComponents extends JFrame {
       logger.log(Level.ERROR, "Exception occured during setting default values.", e);
     }
 
-    // SET OTHER DEFAULTS
+    // Set other defaults
     //		chkSSCheckBox.setSelected(false);
     //		cmbSSComboBox.setSelectedIndex(-1);
     //		cmbEnumSSComboBox.setSelectedIndex(-1);

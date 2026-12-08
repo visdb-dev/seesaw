@@ -66,7 +66,7 @@ public abstract class RowSetButtons extends JPanel {
       }
       rowsModel.setRowSet(rs); // SetRowSet should leave the row
 
-      // DON'T LIKE INVOKELATER NEEDED.
+      // Don't like that invokeLater is needed.
       // if (newRowSet)
       // 	rowsModel.setRow(DemoExtraDB.findIdxTbl(rs)); //invokeLater...
       // else

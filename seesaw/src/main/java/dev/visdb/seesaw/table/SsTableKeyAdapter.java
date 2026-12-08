@@ -110,13 +110,13 @@ public class SsTableKeyAdapter extends KeyAdapter {
         return dateTime;
       }
     }
-    // GET THE COLUMN CLASS
+    // Get the column class
     final Class<?> objectClass = jTable.getColumnClass(column);
     Object newValue = null;
     try {
-      // CONSTRUCT THE OBJECT ONLY IF THE STRING IS NOT NULL
+      // Construct the object only if the string is not null
       if (value != null) {
-        // DATE CLASS DOESN'T HAVE A CONSTRUCTOR THAT TAKES A STRING
+        // Date class doesn't have a constructor that takes a String
         if (java.sql.Date.class.isAssignableFrom(objectClass)) {
           newValue = Date.valueOf(value);
         } else if (objectClass.equals(LocalDate.class)) {
@@ -128,11 +128,11 @@ public class SsTableKeyAdapter extends KeyAdapter {
         } else if (objectClass.equals(Object.class)) {
           newValue = value;
         } else {
-          // GET THE CONSTRUCTOR FOR THE CLASS WHICH TAKES A STRING
+          // Get the constructor for the class which takes a String
           final Constructor<?> constructor
               = objectClass.getConstructor(new Class<?>[] {String.class});
 
-          // CREATE AN INSTANCE OF THE OBJECT
+          // Create an instance of the object
           newValue = constructor.newInstance(new Object[] {value});
         }
       }
@@ -141,7 +141,7 @@ public class SsTableKeyAdapter extends KeyAdapter {
       newValue = value;
     }
 
-    // RETURN THE NEWLY CREATED OBJECT.
+    // Return the newly created object.
     return newValue;
   }
 
@@ -195,7 +195,7 @@ public class SsTableKeyAdapter extends KeyAdapter {
                () -> sf("Key Released on SsDataGrid. Key Released: %s %s.", ke.getKeyCode(),
                         ((ke.getModifiersEx() & (onMask | offMask)) == onMask)));
 
-    // CONTROL-C or CONTROL-V; SHIFT OR ALT SHOULD NOT BE DOWN
+    // Control-C or Control-V; Shift or Alt should not be down
     if ((ke.getModifiersEx() & (onMask | offMask)) != onMask)
       return;
 
@@ -206,17 +206,17 @@ public class SsTableKeyAdapter extends KeyAdapter {
       if (text == null)
         return;
 
-      // COPY THE DATA TO THE SYSTEM CLIP BOARD
+      // Copy the data to the system clipboard
       final Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
       final StringSelection stringSelection = new StringSelection(text);
       clipboard.setContents(stringSelection, stringSelection);
 
     } else if (ke.getKeyCode() == KeyEvent.VK_V) {
-      // GET THE CONTENTS OF THE CLIPBOARD
+      // Get the contents of the clipboard
       final Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
       final Transferable transferable = clipboard.getContents(this);
 
-      // IF THE CONTENT TYPE SUPPORTS STRING TYPE GET THE DATA.
+      // If the content type supports String type, get the data.
       if (transferable == null || !transferable.isDataFlavorSupported(DataFlavor.stringFlavor))
         return;
       String strData;
@@ -242,7 +242,7 @@ public class SsTableKeyAdapter extends KeyAdapter {
    * @return text for the clipboard, null if there is nothing selected
    */
   protected String copyText(JTable jTable) {
-    // CHECK IF THERE IS ATLEAST ONE SELECTED CELL.
+    // Check if there is at least one selected cell.
     if ((jTable.getSelectedRowCount() < 1) || (jTable.getSelectedColumnCount() < 1))
       return null;
 
@@ -319,11 +319,11 @@ public class SsTableKeyAdapter extends KeyAdapter {
    * @param strData clipboard text
    */
   protected void paste(JTable jTable, String strData) {
-    // IF USER HAS NOT SELECTED ANY CELL THEN DO NOT COPY.
+    // If user has not selected any cell then do not copy.
     if ((jTable.getSelectedRowCount() < 1) || (jTable.getSelectedColumnCount() < 1))
       return;
 
-    // GET THE SELECTED ROWS AND COLUMNS
+    // Get the selected rows and columns
     final int[] selectedRows = jTable.getSelectedRows();
     final int[] selectedColumns = jTable.getSelectedColumns();
     if (selectedRows.length < 1 || selectedColumns.length < 1)
@@ -349,14 +349,14 @@ public class SsTableKeyAdapter extends KeyAdapter {
         targetColumns[nTargetColumns++] = col;
     }
 
-    // IF THE NUMBER OF COLUMNS NEEDED TO COPY FROM CLIPBOARD
-    // IS MORE THAN THAT IN JTABLE CANCEL COPY
+    // If the number of columns needed to copy from the clipboard
+    // is more than that in the JTable, cancel copy
     if (nTargetColumns < numColumns) {
       showMessage(jTable, "There are not enough columns in the table to copy into.\n");
       return;
     }
 
-    // GET THE NUMBER OF ROWS IN THE JTABLE.
+    // Get the number of rows in the JTable.
     // An SsTable has a row for inserting new rows after the database rows,
     // unless its insertion property is false; then rows can not be inserted.
     final boolean hasInsertRow = jTable instanceof SsTable ssTable ? ssTable.getInsertion()
@@ -377,7 +377,7 @@ public class SsTableKeyAdapter extends KeyAdapter {
                                  selectedColumns[0] + 1, rowCountF, canInsert));
     }
 
-    // SEE IF SUFFICENT ROWS ARE PRESENT.
+    // See if sufficient rows are present.
     if (rowCount < (numRows + selectedRows[0])) {
       final int available = rowCount - selectedRows[0];
       String message = "There are not enough rows in the table to paste into.\n";
@@ -389,8 +389,8 @@ public class SsTableKeyAdapter extends KeyAdapter {
       showMessage(jTable, message);
       if (canInsert
           && confirm(jTable, "Do you want to insert new rows?", "Add Rows")) {
-        // SET THE NUMBER OF ROWS TO COPY EQUAL TO
-        // NUMBER OF ROWS IN DATA.
+        // Set the number of rows to copy equal to
+        // the number of rows in data.
         numRowsToCopy = numRows;
         logger.log(DEBUG, "Paste: not enough rows; will insert new rows.");
       } else if (available < 1) {
@@ -403,8 +403,8 @@ public class SsTableKeyAdapter extends KeyAdapter {
                             rows(numRows), available == 1 ? "1 row is" : available + " rows are",
                             rows(available)),
                          "Paste into existing rows?")) {
-        // GET THE NUMBER OF ROWS FROM SELECTED ROW TO LAST ROW
-        // NO NEED TO ADD A ONE
+        // Get the number of rows from the selected row to the last row,
+        // no need to add one
         numRowsToCopy = rowCount - selectedRows[0];
         final int numRowsToCopyF = numRowsToCopy;
         logger.log(DEBUG, () -> sf("Paste: not enough rows; only the first %d clipboard rows.",
@@ -455,7 +455,7 @@ public class SsTableKeyAdapter extends KeyAdapter {
         return;
     }
 
-    // COPY THE DATA FROM CLIP BOARD TO JTABLE
+    // Copy the data from the clipboard to the JTable
     final SsTableModel ssModel = jTable.getModel() instanceof SsTableModel m ? m : null;
     final List<String> failures = new ArrayList<>();
     // The number of clipboard rows that were for a new row and did not insert one.
@@ -493,10 +493,10 @@ public class SsTableKeyAdapter extends KeyAdapter {
             }
             continue;
           }
-          // GET THE VALUE FOR THIS CELL IN THE FORM OF THIS COLUMN CLASS OBJECT
+          // Get the value for this cell in the form of this column class object
           final Object newValue = cells[j].isEmpty() ? getEmptyCellValue(jTable, column)
                                                      : getObjectToSet(jTable, column, cells[j]);
-          // SET THE VALUE FOR THE COLUMN
+          // Set the value for the column
           problem = setCell(jTable, newValue, row, column);
         } catch (final Exception ex) {
           final Throwable cause
@@ -533,8 +533,8 @@ public class SsTableKeyAdapter extends KeyAdapter {
         nNotInserted++;
     }
 
-    // UPDATE THE UI AS WE HAVE UPDATED UNDERLIYING DATA
-    // THIS HAS TO PROPOGATE TO THE SCREEN.
+    // Update the UI as we have updated the underlying data;
+    // this has to propagate to the screen.
     jTable.updateUI();
 
     {

@@ -68,7 +68,7 @@ public interface RSC {
   /**
    * Construct and return an object representing a RowsModel column.
    * <p>
-   * TODO: SO FAR ONLY USED WITH/FROM GRID. Issue with getColumnObject undo/redo.
+   * TODO: So far only used with/from grid. Issue with getColumnObject undo/redo.
    * @param rowsModel
    * @param columnIndex
    * @return

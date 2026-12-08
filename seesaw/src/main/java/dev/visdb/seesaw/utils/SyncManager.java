@@ -80,8 +80,8 @@ public class SyncManager<K> {
    * navigation occurs.
    */
   protected class SyncComboListener implements ActionListener {
-    // WHEN THERE IS A CHANGE IN THIS VALUE MOVE THE ROWSET SO THAT
-    // ITS POSITIONED AT THE RIGHT RECORD.
+    // When there is a change in this value, move the RowSet so that
+    // it's positioned at the right record.
     /** {@inheritDoc } */
     @Override
     public void actionPerformed(ActionEvent ae) {
@@ -295,16 +295,16 @@ public class SyncManager<K> {
 
     try {
       if ((getRowSet() != null) && (getRowSet().getRow() > 0)) {
-        // GET THE PRIMARY KEY FOR THE CURRENT RECORD IN THE ROWSET
+        // Get the primary key for the current record in the RowSet
         final K currentRowPK = getSyncColumn();
 
         logger.log(DEBUG,
                    () -> sf("SSSyncManager().adjustValue() - RowSet value: %s", currentRowPK));
 
-        // CHECK IF THE COMBO BOX IS DISPLAYING THE SAME ONE.
+        // Check if the combo box is displaying the same one.
         if ((comboBox.getSelectedStringValue() == null)
             || !Objects.equals(comboBox.getChosenKey(), currentRowPK)) {
-          // IF NOT CHANGE THE SELECTION OF THE COMBO BOX.
+          // If not, change the selection of the combo box.
           // this.comboBox.setSelectedStringValue(this.rowset.getString(this.columnName));
           comboBox.setChosenKey(currentRowPK);
         }

@@ -108,7 +108,7 @@ public class ComboBoxSnippets extends JFrame {
   void useExCombo() {
     // @start region=ExtendableDbComboBoxExample
     DbComboBox2Extra<Double, List<Double>> cbExtra
-        = new DbComboBox2Extra.Builder<Double, List<Double>>() {} // <- "{ }" NEEDED
+        = new DbComboBox2Extra.Builder<Double, List<Double>>() {} // <- "{ }" needed
             .primaryKeyColumnName("aaa")
             .displayColumnName("bbb")
             .d3Data(new ArrayList<>())
@@ -158,7 +158,7 @@ public class ComboBoxSnippets extends JFrame {
       // Create an instance of the SsDbComboBox2 with the connection object,
       // query, and column names.
       SsDbComboBox2<Long, String, Long> combo
-          = new SsDbComboBox2.Builder<Long, String, Long>() {} // <- "{ }" NEEDED
+          = new SsDbComboBox2.Builder<Long, String, Long>() {} // <- "{ }" needed
               .connection(connection)
               .query(query)
               .primaryKeyColumnName("part_id")

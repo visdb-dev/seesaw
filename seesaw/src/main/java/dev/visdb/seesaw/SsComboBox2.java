@@ -330,7 +330,7 @@ public class SsComboBox2<K, D, D2> extends JComboBox<ListItem> implements SsComp
       // as it is. Use the model's renderer, which goes through SsHtml.
       jc.setRenderer(model.createComboBoxCellRenderer());
 
-      // RESTORE JCOMBOBOX UP/DOWN ARROW HANDLING OVERRIDING GLAZEDLIST
+      // Restore JComboBox up/down arrow handling, overriding GlazedLists
       jc.glazedListArrowHandler();
 
       return model;
@@ -1494,10 +1494,10 @@ ultimate call to setSelectedItem() will trigger an update the to RowSet.
    * If GlazedLists ever changes the arrow key behavior, this can be removed.
    */
   protected void glazedListArrowHandler() {
-    // ADD KEY LISTENER - INTERCEPTING KEYPRESSED APPEARS TO BLOCK GL
+    // Add key listener - intercepting keyPressed appears to block GL
     getEditor().getEditorComponent().addKeyListener(new KeyAdapter() {
       @Override
-      // OVERRIDE KEYPRESSED, NOT KEYTYPED OR KEY RELEASED
+      // Override keyPressed, not keyTyped or keyReleased
       public void keyPressed(KeyEvent keyEvent) {
         int keyCode = keyEvent.getKeyCode();
         if (keyCode == KeyEvent.VK_UP) {

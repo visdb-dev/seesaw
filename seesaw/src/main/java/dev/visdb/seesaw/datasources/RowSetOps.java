@@ -707,7 +707,7 @@ public class RowSetOps {
 
     String value = null;
     try {
-      // IF THE COLUMN IS NULL SO RETURN NULL
+      // If the column is null, return null
       if (getColumnCount(rowSet) == 0) {
         return null;
       }
@@ -1005,7 +1005,7 @@ public class RowSetOps {
     }
 
     /*
-     * FIRST - NULL HANDLING:
+     * First - null handling:
      *
      * For character-based columns where _allowNull==true, we write null rather than an empty string
      * We do this because a column could allow null, but have a UNIQUE constraint and each null
@@ -1227,7 +1227,7 @@ public class RowSetOps {
   }
 
   // 2024/01/08
-  // FOLLOWING ONLY USED FROM SSTableModel (AT LEAST FOR NOW)
+  // Following only used from SsTableModel (at least for now)
 
   /**
    * Update the Grid's RowSet at the specified column index with the given Object value.

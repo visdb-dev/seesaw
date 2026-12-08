@@ -146,17 +146,17 @@ public class TestFormattedComponents extends JFrame {
    */
   @SuppressWarnings("LeakingThisInConstructor")
   public TestFormattedComponents(Connection _dbConn) {
-    // SET SCREEN TITLE
+    // Set screen title
     super("SeeSaw Formatted Component Test");
     DemoUtil.initExampleFrame(this, null);
 
-    // SET CONNECTION
+    // Set connection
     connection = _dbConn;
 
-    // SET SCREEN DIMENSIONS
+    // Set screen dimensions
     setSize(MainClass.childScreenWidth, MainClass.childScreenHeightTall);
 
-    // INITIALIZE DATABASE CONNECTION AND COMPONENTS
+    // Initialize database connection and components
     try {
       RowSet rowset = DemoUtil.getNewRowSet(connection);
       rowset.setCommand("SELECT * FROM formatted_test_data;");
@@ -167,7 +167,7 @@ public class TestFormattedComponents extends JFrame {
       logger.log(Level.ERROR, "SQL Exception.", se);
     }
 
-    // SETUP NAVIGATOR QUERY
+    // Set up navigator query
     final String query = "SELECT * FROM formatted_test_data;";
     // (connection, query, "formatted_test_pk", "formatted_test_pk");
     cmbSSDBComboNav = new SsDbComboBox2.Builder<Long, Object, Object>() {}
@@ -185,18 +185,18 @@ public class TestFormattedComponents extends JFrame {
       logger.log(Level.ERROR, "Exception.", e);
     }
 
-    // SETUP SYNCMANAGER, WHICH WILL TAKE CARE OF KEEPING THE COMBO NAVIGATOR AND
-    // DATA NAVIGATOR IN SYNC.
+    // Set up SyncManager, which will take care of keeping the combo navigator and
+    // data navigator in sync.
     //
-    // BEFORE CHANGING THE QUERY OR RE-EXECUTING THE QUERY FOR THE COMBO BOX,
-    // YOU HAVE TO CALL THE .async() METHOD
+    // Before changing the query or re-executing the query for the combo box,
+    // you have to call the .async() method.
     //
-    // AFTER CALLING .execute() ON THE COMBO NAVIGATOR, CALL THE .sync() METHOD
+    // After calling .execute() on the combo navigator, call the .sync() method.
     syncManager = new SyncManager<>(cmbSSDBComboNav, rowsModel);
     syncManager.setSyncColumnName("formatted_test_pk");
     syncManager.sync();
 
-    // SETUP BOUND COMPONENTS
+    // Set up bound components
     rowsModel.bind(txtSwingSetFormattedTestPK, "formatted_test_pk");
 
     rowsModel.bind(fmtSSCurrencyField, "ss_currency_field");
@@ -217,7 +217,7 @@ public class TestFormattedComponents extends JFrame {
     fmtDebugField.setAllowNull(false);
     fmtDebugField.setText("333");
 
-    // SET LABEL DIMENSIONS
+    // Set label dimensions
     lblSSDBComboNav.setPreferredSize(MainClass.labelDim);
 
     lblSwingSetFormattedTestPK.setPreferredSize(MainClass.labelDim);
@@ -237,7 +237,7 @@ public class TestFormattedComponents extends JFrame {
     lblDebugField.setPreferredSize(MainClass.labelDim);
     lblDebugFieldNull.setPreferredSize(MainClass.labelDim);
 
-    // SET BOUND COMPONENT DIMENSIONS
+    // Set bound component dimensions
     cmbSSDBComboNav.setPreferredSize(MainClass.ssDim);
 
     txtSwingSetFormattedTestPK.setPreferredSize(MainClass.ssDim);
@@ -257,7 +257,7 @@ public class TestFormattedComponents extends JFrame {
     fmtDebugField.setPreferredSize(MainClass.ssDim);
     fmtDebugFieldNull.setPreferredSize(MainClass.ssDim);
 
-    // SETUP THE CONTAINER AND LAYOUT THE COMPONENTS
+    // Set up the container and lay out the components
     final Container uiPanel = new JPanel(new GridBagLayout());
     setContentPane(SsUtils.createDecoratorPanel(uiPanel));
 
@@ -342,7 +342,7 @@ public class TestFormattedComponents extends JFrame {
     constraints.gridwidth = 2;
     uiPanel.add(navigator, constraints);
 
-    // DISABLE THE PRIMARY KEY
+    // Disable the primary key
     txtSwingSetFormattedTestPK.setEnabled(false);
 
     pack();
@@ -424,7 +424,7 @@ public class TestFormattedComponents extends JFrame {
   public void setDefaultValues() {
     try (ResultSet rs = connection.createStatement().executeQuery(
              "SELECT nextval('formatted_test_seq') as nextVal;")) {
-      // GET THE NEW RECORD ID.
+      // Get the new record ID.
       rs.next();
       final int recordPK = rs.getInt("nextVal");
       txtSwingSetFormattedTestPK.setText(String.valueOf(recordPK));

@@ -207,7 +207,7 @@ public class Example4 extends JFrame {
 
     DbComboBox2Extra<Double, List<Double>> cbExtra = new DbComboBox2Extra
                                                          .Builder<Double, List<Double>>() {}
-                                                         // <- "{ }" NEEDED
+                                                         // <- "{ }" needed
                                                          .primaryKeyColumnName("aaa")
                                                          .displayColumnName("bbb")
                                                          .d3Data(new ArrayList<>())
@@ -248,16 +248,16 @@ public class Example4 extends JFrame {
    */
   @SuppressWarnings({"LeakingThisInConstructor", "OverridableMethodCallInConstructor"})
   public Example4(Connection _dbConn) {
-    // SET SCREEN TITLE
+    // Set screen title
     super("SeeSaw Example4");
     DemoUtil.initExampleFrame(this, null);
 
     comboPlay();
 
-    // SET CONNECTION
+    // Set connection
     connection = _dbConn;
 
-    // INITIALIZE DATABASE CONNECTION AND COMPONENTS
+    // Initialize database connection and components
     try {
       RowSet rowset = DemoUtil.getNewRowSet(connection);
       rowset.setCommand("SELECT * FROM part_data;");
@@ -268,7 +268,7 @@ public class Example4 extends JFrame {
       logger.log(Level.ERROR, "SQL Exception.", se);
     }
 
-    // DEBUG
+    // Debug
     //rowsModel.setAllowWrite(false);
 
     // Setup navigator query.
@@ -325,26 +325,26 @@ public class Example4 extends JFrame {
     // This is used to initialize some stuff for Example4Advanced
     cmbPartColorChangeOptions();
 
-    // BIND THE COMPONENTS TO THE DATABASE COLUMNS
+    // Bind the components to the database columns
     rowsModel.bind(txtPartID, "part_id");
     rowsModel.bind(txtPartName, "part_name");
     rowsModel.bind(cmbPartColor, "color_code");
     rowsModel.bind(txtPartWeight, "weight");
     rowsModel.bind(txtPartCity, "city");
 
-    // SETUP SYNCMANAGER, WHICH WILL TAKE CARE OF KEEPING THE COMBO NAVIGATOR AND
-    // DATA NAVIGATOR IN SYNC.
+    // Set up SyncManager, which will take care of keeping the combo navigator and
+    // data navigator in sync.
     //
-    // BEFORE CHANGING THE QUERY OR RE-EXECUTING THE QUERY FOR THE COMBO BOX,
-    // YOU HAVE TO CALL THE .async() METHOD
+    // Before changing the query or re-executing the query for the combo box,
+    // you have to call the .async() method.
     //
-    // AFTER CALLING .execute() ON THE COMBO NAVIGATOR, CALL THE .sync() METHOD
+    // After calling .execute() on the combo navigator, call the .sync() method.
     syncManager = new SyncManager<>(cmbSelectPart, rowsModel);
     syncManager.setSyncColumnName("part_id");
     syncManager.setComboHasRowNum(comboHasRowNum);
     syncManager.sync();
 
-    // SET LABEL DIMENSIONS
+    // Set label dimensions
     lblSelectPart.setPreferredSize(MainClass.labelDim);
     lblPartID.setPreferredSize(MainClass.labelDim);
     lblPartName.setPreferredSize(MainClass.labelDim);
@@ -352,7 +352,7 @@ public class Example4 extends JFrame {
     lblPartWeight.setPreferredSize(MainClass.labelDim);
     lblPartCity.setPreferredSize(MainClass.labelDim);
 
-    // SET BOUND COMPONENT DIMENSIONS
+    // Set bound component dimensions
     cmbSelectPart.setPreferredSize(MainClass.ssDim);
     txtPartID.setPreferredSize(MainClass.ssDim);
     txtPartName.setPreferredSize(MainClass.ssDim);
@@ -360,7 +360,7 @@ public class Example4 extends JFrame {
     txtPartWeight.setPreferredSize(MainClass.ssDim);
     txtPartCity.setPreferredSize(MainClass.ssDim);
 
-    // SETUP THE CONTAINER AND LAYOUT THE COMPONENTS
+    // Set up the container and lay out the components
     final Container uiPanel = new JPanel(new GridBagLayout());
     setContentPane(SsUtils.createDecoratorPanel(uiPanel));
 
@@ -406,7 +406,7 @@ public class Example4 extends JFrame {
     constraints.gridy = 7;
     constraints.gridwidth = 1;
 
-    // DISABLE THE PRIMARY KEY
+    // Disable the primary key
     txtPartID.setEnabled(false);
 
     pack();
@@ -456,7 +456,7 @@ public class Example4 extends JFrame {
 
         try (ResultSet rs = connection.createStatement().executeQuery(
                  "SELECT nextval('part_data_seq') as nextVal;");) {
-          // GET THE NEW RECORD ID.
+          // Get the new record ID.
           rs.next();
           final int partID = rs.getInt("nextVal");
           txtPartID.setText(String.valueOf(partID));
@@ -465,10 +465,10 @@ public class Example4 extends JFrame {
         } catch (final Exception e) {
           logger.log(Level.ERROR, "Exception occured initializing new record.", e);
         }
-        // DISABLE PART SELECTOR
+        // Disable part selector
         cmbSelectPart.setEnabled(false);
 
-        // SET OTHER DEFAULTS
+        // Set other defaults
         //						txtPartName.setText(null);
         //						cmbPartColor.setSelectedValue(0);
         //						txtPartWeight.setText("0");

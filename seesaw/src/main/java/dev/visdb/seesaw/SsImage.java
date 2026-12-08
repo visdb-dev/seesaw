@@ -1027,7 +1027,7 @@ public class SsImage extends JPanel implements SsComponent, ScrollPaneConstants 
     // Set active text layout format (e.g., "150%")
     customTooltip.setTipText((int) (zoomFactor * 100) + "%");
 
-    // --- ACCURATE MATHEMATICAL THUMB-X CALCULATION ---
+    // --- Accurate mathematical thumb-x calculation ---
 
     // 1. Determine total component dimensions
     int sliderWidth = zoomSlider.getWidth();
@@ -1048,7 +1048,7 @@ public class SsImage extends JPanel implements SsComponent, ScrollPaneConstants 
     // 4. Trace the pixel center coordinate of the thumb
     int thumbX = trackPaddingLeft + (int) (positionPercentage * usableWidth);
 
-    // --- SCREEN MATRIX TRANSLATION ---
+    // --- Screen matrix translation ---
 
     // Translate local slider coordinates out to global OS screen coordinates
     Point sliderScreenPos = zoomSlider.getLocationOnScreen();

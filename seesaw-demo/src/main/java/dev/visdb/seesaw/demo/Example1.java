@@ -314,7 +314,7 @@ public class Example1 extends JFrame {
           final int supplierID = rs.getInt("nextVal");
           txtSupplierID.setText(String.valueOf(supplierID));
 
-          // // SET OTHER DEFAULTS
+          // // Set other defaults
           //  txtSupplierName.setText(null);
           //  txtSupplierCity.setText(null);
           //  txtSupplierStatus.setText("0");
