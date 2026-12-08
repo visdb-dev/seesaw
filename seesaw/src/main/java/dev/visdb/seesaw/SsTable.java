@@ -74,7 +74,6 @@ import java.util.stream.IntStream;
 import javax.sql.RowSet;
 import javax.swing.AbstractAction;
 import javax.swing.DefaultCellEditor;
-import javax.swing.Icon;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
@@ -130,7 +129,7 @@ import static java.lang.System.Logger.Level.*;
  * RowSet as a source of data. It also provides different cell renderers
  * including a comboboxes renderer and a date renderer.
  * <p>
- * SsTable displays the information from its SsTableModel.
+ * SsTable displays the information from its {@link SsTableModel}.
  * SsTable also provides an easy means for displaying headers.
  * Columns can be hidden or made uneditable. In addition, it provides much finer
  * control over which cells can be edited and which cells can't be edited. It
@@ -2303,7 +2302,9 @@ public class SsTable extends JTable {
    * database. Use the getColumnClass function in JTable to determine the exact
    * data type.
    * <p>
-   * Currently not a bean property since there is no associated variable.
+   * <b>A value may be a {@link java.util.function.Supplier}.</b> It is evaluated
+   * when the value is requested, {@link #getDefaultValue(String)}.
+   * This works well with something like the current time.
    *
    * @param columnNumbers array containing the column numbers for which the
    *                       defaults apply.
@@ -2322,7 +2323,9 @@ public class SsTable extends JTable {
    * database. Use the getColumnClass function in JTable to determine the exact
    * data type.
    * <p>
-   * Currently not a bean property since there is no associated variable.
+   * <b>A value may be a {@link java.util.function.Supplier}.</b> It is evaluated
+   * when the value is requested, {@link #getDefaultValue(String)}.
+   * This works well with something like the current time.
    *
    * @param columnNames array containing the column names for which the defaults apply.
    * @param values      the values for the column names specified in columnNames.
