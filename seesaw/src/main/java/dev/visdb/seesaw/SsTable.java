@@ -40,6 +40,8 @@ package dev.visdb.seesaw;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.KeyboardFocusManager;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
@@ -47,6 +49,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.awt.event.MouseEvent;
 import java.beans.Beans;
+import java.beans.PropertyChangeListener;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.reflect.Constructor;
@@ -71,6 +74,7 @@ import java.util.stream.IntStream;
 import javax.sql.RowSet;
 import javax.swing.AbstractAction;
 import javax.swing.DefaultCellEditor;
+import javax.swing.Icon;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
@@ -83,12 +87,15 @@ import javax.swing.RowFilter;
 import javax.swing.RowSorter;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SortOrder;
+import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.event.ChangeEvent;
+import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.TableColumnModelEvent;
+import javax.swing.event.TableModelEvent;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
@@ -97,7 +104,7 @@ import javax.swing.table.TableColumnModel;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 
-import com.raelity.jdk.sun.swing.table.TableSortHeaderRenderer;
+import com.raelity.jdk.sun.swing.table.MultiSortHeaderRenderer;
 
 import dev.visdb.seesaw.datasources.DateTime;
 import dev.visdb.seesaw.datasources.RSC;
@@ -227,7 +234,9 @@ import static java.lang.System.Logger.Level.*;
  * <li>The table header draws arrows for multi-key sorting; sorting itself
  *     is off until {@link #setSorting(boolean) setSorting(true)}. The
  *     fitted headers always leave room for the arrow, so turning sorting
- *     on or off doesn't change column widths. A combo box column,
+ *     on or off doesn't change column widths. After an edit to a sorted
+ *     column, the row stays put, with the arrows dimmed, until the user
+ *     leaves the row; then the rows are sorted again. A combo box column,
  *     see {@code setComboRenderer}, sorts by the text it shows, not the
  *     value it stores; a {@code RowFilter} still sees the stored values.
  * <li>An extra row for inserting new rows is shown; see
@@ -857,6 +866,7 @@ public class SsTable extends JTable {
    * Rows to size the preferred viewport for; 0 uses JTable's behavior.
    */
   private int visibleRowCount = 0;
+  private String outOfOrderIconSet = MultiSortHeaderRenderer.DIMMED;
 
   /** Sets the columns' preferred (natural) widths. */
   private ColumnWidthPolicy columnWidthPolicy = ColumnWidthPolicy.fitContent();
@@ -993,8 +1003,8 @@ public class SsTable extends JTable {
    * <p>
    * This override installs a JTableHeader with a configurable
    * TableCellRender,
-   * <a href="https://github.com/errael/jdk-assist#table-sort-header-renderer">
-   * TableSortHeaderRenderer</a>,
+   * <a href="https://github.com/errael/jdk-assist#multi-sort-header-renderer">
+   * MultiSortHeaderRenderer</a>,
    * for displaying arrows for multikey soriting.
    */
   @Override
@@ -1002,9 +1012,128 @@ public class SsTable extends JTable {
     return new JTableHeader(columnModel) {
       @Override
       protected TableCellRenderer createDefaultRenderer() {
-        return new TableSortHeaderRenderer();
+        return new HeaderRenderer();
       }
     };
+  }
+
+  /**
+   * True while the rows may be out of order: a column that is a sort key
+   * was changed, and the rows have not been sorted since. The header's
+   * sort arrows show the {@link #getOutOfOrderIconSet() out of order icon
+   * set} meanwhile, dimmed by default. The rows are sorted again when the
+   * lead row changes, when the focus leaves the table, or when the
+   * header of any sort key column is clicked, which sorts again with the
+   * same sort keys.
+   *
+   * @return true if the rows may be out of order
+   */
+  public boolean isSortOutOfOrder() {
+    return getRowSorter() instanceof Sorter sorter && sorter.outOfOrder;
+  }
+
+  /**
+   * Returns the icon set of the header's sort arrows while the rows are
+   * out of order; see {@link #isSortOutOfOrder()}.
+   *
+   * @return the icon set, null if the arrows don't change
+   * @see #setOutOfOrderIconSet(String)
+   */
+  public String getOutOfOrderIconSet() {
+    return outOfOrderIconSet;
+  }
+
+  /**
+   * Sets the icon set of the header's sort arrows while the rows are out
+   * of order; see {@link #isSortOutOfOrder()}. The default is
+   * {@link MultiSortHeaderRenderer#DIMMED}; {@link MultiSortHeaderRenderer#HOLLOW}
+   * or an application's own set may be used; see
+   * <a href="https://github.com/errael/jdk-assist#icon-sets">icon sets</a>.
+   * With null, the arrows don't change while the rows are out of order.
+   *
+   * @param outOfOrderIconSet the icon set, or null
+   */
+  public void setOutOfOrderIconSet(String outOfOrderIconSet) {
+    final String oldValue = this.outOfOrderIconSet;
+    this.outOfOrderIconSet = outOfOrderIconSet;
+    firePropertyChange("outOfOrderIconSet", oldValue, this.outOfOrderIconSet);
+    updateSortIconSet();
+  }
+
+  /** Show the out of order icon set in the header, or the base set. */
+  private void updateSortIconSet() {
+    MultiSortHeaderRenderer.setIconSet(this,
+        isSortOutOfOrder() ? outOfOrderIconSet : null);
+  }
+
+  /**
+   * {@inheritDoc}
+   * <p>
+   * A new sorter's rows are in order, so the header shows the base icon set.
+   */
+  @Override
+  public void setRowSorter(RowSorter<? extends TableModel> sorter) {
+    super.setRowSorter(sorter);
+    updateSortIconSet();
+  }
+
+  /** Model index of the lead selected row, or -1. */
+  private int leadModelRow() {
+    int lead = getSelectionModel().getLeadSelectionIndex();
+    if (lead < 0 || lead >= getRowCount())
+      return -1;
+    return convertRowIndexToModel(lead);
+  }
+
+  private void scrollLeadRowToVisible() {
+    int lead = getSelectionModel().getLeadSelectionIndex();
+    if (lead < 0 || lead >= getRowCount())
+      return;
+    // Scroll only vertically.
+    Rectangle r = getCellRect(lead, 0, true);
+    Rectangle visible = getVisibleRect();
+    r.x = visible.x;
+    r.width = visible.width;
+    scrollRectToVisible(r);
+  }
+
+  /**
+   * {@inheritDoc}
+   * <p>
+   * If the rows are out of order after an edit, see
+   * {@link #isSortOutOfOrder()}, they are sorted again once the lead row
+   * is a different row than the one that was being edited.
+   */
+  @Override
+  public void valueChanged(ListSelectionEvent e) {
+    super.valueChanged(e);
+    if (!e.getValueIsAdjusting()
+        && getRowSorter() instanceof Sorter sorter
+        && sorter.outOfOrder && leadModelRow() != sorter.outOfOrderLeadRow)
+      sorter.resortLater();
+  }
+
+  /** Sort again, if out of order, when the focus leaves the table. */
+  private final PropertyChangeListener focusOwnerListener = e -> {
+    if (e.getNewValue() instanceof Component c
+        && !SwingUtilities.isDescendingFrom(c, this)
+        && getRowSorter() instanceof Sorter sorter)
+      sorter.resortLater();
+  };
+
+  /**
+   * The header renderer: arrows for multi-key sorting, from
+   * MultiSortHeaderRenderer; the ToolTip says when the rows are out of order.
+   */
+  private static class HeaderRenderer extends MultiSortHeaderRenderer {
+    @Override
+    protected String generateToolTip(JTable table, Integer sortKeyIndex,
+        int column, SortOrder sortOrder, String iconSet) {
+      String tip = super.generateToolTip(table, sortKeyIndex, column, sortOrder, iconSet);
+      if (tip == null || !(table instanceof SsTable t && t.isSortOutOfOrder()))
+        return tip;
+      return tip + "; rows out of order, click to sort again";
+    }
   }
 
   /**
@@ -1300,8 +1429,18 @@ public class SsTable extends JTable {
   @Override
   public void addNotify() {
     super.addNotify();
+    KeyboardFocusManager.getCurrentKeyboardFocusManager()
+        .addPropertyChangeListener("permanentFocusOwner", focusOwnerListener);
     if (columnWidthsPending)
       runColumnWidthPolicy();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void removeNotify() {
+    KeyboardFocusManager.getCurrentKeyboardFocusManager()
+        .removePropertyChangeListener("permanentFocusOwner", focusOwnerListener);
+    super.removeNotify();
   }
 
   /**
@@ -1445,9 +1584,104 @@ public class SsTable extends JTable {
   private class Sorter extends TableRowSorter<SsTableModel> {
     /** Model columns with a comparator set by setComparator. */
     private final Set<Integer> explicitComparators = new HashSet<>();
+    /**
+     * A sort key column changed since the last sort, so the rows may be
+     * out of order. No initializer: the super constructor may sort.
+     */
+    private boolean outOfOrder;
+    /** Model index of the lead row when the rows went out of order. */
+    private int outOfOrderLeadRow;
+    /** A re-sort is queued, see {@link #resortLater()}. */
+    private boolean resortQueued;
 
     public Sorter(SsTableModel model) {
       super(model);
+    }
+
+    /** Sorts, and the rows are in order again. */
+    @Override
+    public void sort() {
+      super.sort();
+      inOrder();
+    }
+
+    /**
+     * New sort keys sort the rows. After an update DefaultRowSorter does
+     * that without calling {@link #sort()}, so the rows are marked in
+     * order here too.
+     */
+    @Override
+    public void setSortKeys(List<? extends SortKey> sortKeys) {
+      List<? extends SortKey> old = getSortKeys();
+      super.setSortKeys(sortKeys);
+      if (!getSortKeys().equals(old))
+        inOrder();
+    }
+
+    private void inOrder() {
+      if (outOfOrder) {
+        outOfOrder = false;
+        updateSortIconSet();
+      }
+    }
+
+    @Override
+    public void rowsUpdated(int firstRow, int endRow) {
+      super.rowsUpdated(firstRow, endRow);
+      checkOutOfOrder(TableModelEvent.ALL_COLUMNS);
+    }
+
+    /**
+     * Not super's, which calls {@link #rowsUpdated(int, int)} and so
+     * would treat every column as a sort key.
+     */
+    @Override
+    public void rowsUpdated(int firstRow, int endRow, int column) {
+      if (column < 0 || column >= getModelWrapper().getColumnCount())
+        throw new IndexOutOfBoundsException("column beyond range of TableModel");
+      super.rowsUpdated(firstRow, endRow);
+      checkOutOfOrder(column);
+    }
+
+    /**
+     * After an update of the model column, the rows are out of order if
+     * it is a sort key. The rows stay where they are until the user
+     * leaves the lead row; see {@link SsTable#valueChanged}.
+     */
+    private void checkOutOfOrder(int column) {
+      if (outOfOrder || getSortsOnUpdates() || !isSorted())
+        return;
+      if (column != TableModelEvent.ALL_COLUMNS
+          && getSortKeys().stream().noneMatch(k -> k.getColumn() == column
+                                       && k.getSortOrder() != SortOrder.UNSORTED))
+        return;
+      outOfOrder = true;
+      outOfOrderLeadRow = leadModelRow();
+      updateSortIconSet();
+    }
+
+    /** True if the first sort key sorts. */
+    private boolean isSorted() {
+      List<? extends SortKey> keys = getSortKeys();
+      return !keys.isEmpty() && keys.get(0).getSortOrder() != SortOrder.UNSORTED;
+    }
+
+    /**
+     * Sort soon if the rows are out of order, then scroll the lead row
+     * into view; the selection stays on the same rows. Later, so that
+     * the event that asked for it is finished.
+     */
+    private void resortLater() {
+      if (!outOfOrder || resortQueued)
+        return;
+      resortQueued = true;
+      SwingUtilities.invokeLater(() -> {
+        resortQueued = false;
+        if (!outOfOrder || getRowSorter() != this)
+          return;
+        sort();
+        scrollLeadRowToVisible();
+      });
     }
 
     @Override
@@ -1479,6 +1713,13 @@ public class SsTable extends JTable {
     @Override
     public void toggleSortOrder(int column) {
       List<SortKey> keys = new ArrayList<>(getSortKeys());
+      if (outOfOrder && isSorted()
+          && keys.stream().anyMatch(k -> k.getColumn() == column
+                                    && k.getSortOrder() != SortOrder.UNSORTED)) {
+        // The arrows are dimmed; sort again with the same keys.
+        sort();
+        return;
+      }
       // The primary sorting key may get some special handling
       if (!keys.isEmpty() && keys.get(0).getColumn() == column) {
         if (keys.get(0).getSortOrder() == SortOrder.DESCENDING) {
@@ -2292,6 +2533,13 @@ public class SsTable extends JTable {
    * Note that if insertRow, then the sorter is not applied.
    * Column widths don't change: FitContent always leaves room in the
    * headers for the sort arrow.
+   * <p>
+   * Rows are sorted when the sort keys change. After an edit changes a
+   * column that is a sort key, the rows stay where they are, and the sort
+   * arrows are dimmed (see {@link #setOutOfOrderIconSet(String)}), until
+   * the user moves to another row, the focus leaves the table, or the
+   * header of a sort key column is clicked, which sorts again with the
+   * same sort keys; see {@link #isSortOutOfOrder()}.
    * @param sorting
    */
   // TODO: support a getCreatedSorter to

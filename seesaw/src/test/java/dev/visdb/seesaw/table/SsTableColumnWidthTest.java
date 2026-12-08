@@ -394,7 +394,9 @@ public class SsTableColumnWidthTest {
       table.getColumnModel().getColumn(2).setHeaderValue(text);
       table.adjustColumnWidths();
       int[] before = preferred(table);
-      javax.swing.Icon arrow = javax.swing.UIManager.getIcon("Table.ascendingSortIcon");
+      javax.swing.Icon arrow = javax.swing.UIManager.getIcon(
+          com.raelity.jdk.sun.swing.table.MultiSortHeaderRenderer.getSortIconKey(
+              javax.swing.SortOrder.ASCENDING, 0, null));
       assertThat(arrow).isNotNull();
       // The room for the arrow is there with sorting off (#90).
       java.awt.FontMetrics fm = table.getTableHeader()

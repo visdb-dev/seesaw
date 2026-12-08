@@ -51,7 +51,7 @@
     </dependency>
     <dependency>
       <groupId>com.raelity.jdk</groupId>
-      <artifactId>table-sort-header-renderer</artifactId>
+      <artifactId>multi-sort-header-renderer</artifactId>
     </dependency>
     <dependency>
       <groupId>com.raelity.lib</groupId>

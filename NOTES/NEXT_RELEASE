@@ -310,3 +310,53 @@ now returns the SsComboBox1, so an application can change it, for example
 getComponent().setAllowNull(false) to drop the blank item; before, it
 returned a private JComboBox subclass. ComboEditor's constructor takes
 an allowNull argument, and its items and underlyingValues fields are gone.
+
+SsTable keeps a sorted table in order after an edit, without moving the
+row while it is being edited (#90). When an edit changes a column that is
+a sort key, the row stays where it is and the header's sort arrows are
+drawn dimmed, showing the order is out of date; the ToolTip says so too.
+The new bean property outOfOrderIconSet chooses how the arrows look
+meanwhile: MultiSortHeaderRenderer.DIMMED (the default),
+MultiSortHeaderRenderer.HOLLOW (outline arrows), an application's own
+icon set, or null for no change.
+The rows are sorted again when the user moves to another row, when the
+focus leaves the table, or when the header of any sort key column is
+clicked, which sorts again with the same sort keys, in the same order and
+directions, instead of toggling or reordering them. Enter ends the edit
+but stays on the row, so the rows wait until the user moves. The selection stays on the same rows and
+the selected row is scrolled into view. isSortOutOfOrder() tells whether
+the rows are waiting to be sorted. Before, an edited row stayed where it
+was until the sort keys changed, with the arrows still showing the sort,
+and a click on the header toggled the order. Edits to other columns
+don't affect the order. To sort right away on every edit instead, call
+((DefaultRowSorter<?, ?>) table.getRowSorter()).setSortsOnUpdates(true);
+it must be set again when SsTable makes a new sorter (when sorting or the
+insert row is toggled).
+
+SsTableModel.setValueAt fires a TableModelEvent for the cell
+(fireTableCellUpdated) after the value is written to the RowSet; before,
+an edit fired no event. A TableModelListener on the model now sees
+edits, and it's how the table's sorter learns of them. No event is fired
+for the insert row, which fires rowsInserted as before, or when the
+write fails.
+
+The table header renderer is a subclass of MultiSortHeaderRenderer, from
+com.raelity.jdk:multi-sort-header-renderer 2.0.0; it was
+TableSortHeaderRenderer from com.raelity.jdk:table-sort-header-renderer
+1.0.1. This changes how the headers look:
+- The primary sort arrow is the renderer's own drawn arrow, under every
+  look and feel, in the same dark slate as before; under Metal it was
+  Metal's arrow image, which is narrower and taller. The secondary and
+  tertiary arrows (green, orange) are unchanged. The icons and colors are
+  UIManager values with keys MultiSortHeader.*, for example
+  MultiSortHeader.ascendingIcon; to get the look and feel's primary arrow
+  back, put UIManager.getIcon("Table.ascendingSortIcon") under
+  MultiSortHeader.ascendingIcon, and the same for descending. Custom
+  icons under Table.ascendingSortIcon-1 and the like are no longer used.
+- Under Nimbus, GTK and other Synth look and feels, SsTable headers now
+  show the arrows of every sort key and the sort key ToolTips; before,
+  the look and feel replaced the renderer with its own, which showed only
+  the primary arrow. The header cells are drawn by the renderer too, so
+  they lose the look and feel's shaded header cells and cell borders.
+- A fourth or later sort key's ToolTip is "sort key 4" and so on; it was
+  "tertiary sort key".
