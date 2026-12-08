@@ -15,11 +15,14 @@ import java.awt.Component;
 
 import javax.swing.Icon;
 import javax.swing.JLabel;
+import javax.swing.SortOrder;
 import javax.swing.UIManager;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
+
+import com.raelity.jdk.sun.swing.table.MultiSortHeaderRenderer;
 
 import dev.visdb.seesaw.SsTable;
 
@@ -128,7 +131,8 @@ public final class FitContent implements ColumnWidthPolicy {
     // Room for the sort arrow, unless the column is sorted now and the
     // renderer already shows it.
     if (c instanceof JLabel label && label.getIcon() == null) {
-      Icon arrow = UIManager.getIcon("Table.ascendingSortIcon");
+      Icon arrow = UIManager.getIcon(MultiSortHeaderRenderer.getSortIconKey(
+          SortOrder.ASCENDING, 0, null));
       if (arrow != null)
         width += arrow.getIconWidth() + label.getIconTextGap();
     }

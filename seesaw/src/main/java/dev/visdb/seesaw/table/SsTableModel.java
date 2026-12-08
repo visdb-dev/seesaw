@@ -929,6 +929,8 @@ be done after row insertion, and deletion.
         updateColumnObjectDirect(rowset, column + 1, value);
 
       RowSetOps.updateRow(rowset);
+      // Tell the listeners, such as the table's sorter, that the cell changed.
+      fireTableCellUpdated(row, column);
 
       logger.log(DEBUG, () -> sf("Updated value: %s.", getValueAt(row, column)));
     } catch (final SQLException se) {
