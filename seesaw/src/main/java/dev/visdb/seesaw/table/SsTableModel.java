@@ -294,6 +294,8 @@ rows.
     Object value = null;
     if (defaultValuesMap != null) {
       value = defaultValuesMap.get(columnNumber);
+      if (value instanceof Supplier<?> supplier)
+        value = supplier.get();
     }
     return value;
   }
@@ -656,6 +658,10 @@ rows.
   /**
    * Sets the default values for different columns. These values will be used
    * while inserting a new row.
+   * <p>
+   * <b>A value may be a {@link java.util.function.Supplier}.</b> It is evaluated
+   * when the value is requested, {@link #getDefaultValue(int)}.
+   * This works well with something like the current time.
    *
    * @param columnNumbers the column numbers for which defaults are required
    * @param values        the values for all the columns specified in first

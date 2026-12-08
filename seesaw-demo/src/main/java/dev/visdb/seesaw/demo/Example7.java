@@ -48,13 +48,18 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.function.Supplier;
 
 import javax.sql.RowSet;
 import javax.swing.JFrame;
 
+import com.raelity.jdk.sun.swing.table.MultiSortHeaderRenderer;
+
 import dev.visdb.seesaw.SsTable;
 import dev.visdb.seesaw.navigate.RowsModel;
 import dev.visdb.seesaw.utils.JStuff;
+
+import static java.time.LocalDate.now;
 
 /**
  * This example demonstrates the use of an DataGrid to display a tabular view
@@ -122,6 +127,8 @@ public class Example7 extends JFrame {
       dataGrid.setRowsModel(rowsModel);
       dataGrid.setDialogParent(this);
 
+      if (Boolean.FALSE) dataGrid.setOutOfOrderIconSet(MultiSortHeaderRenderer.HOLLOW);
+
       // No insert row at first; a button shows it
       dataGrid.setInsertion(false);
 
@@ -186,11 +193,13 @@ public class Example7 extends JFrame {
 
       // Insert row, sorting and delete buttons. Defaults for the date/time
       // columns; ship_time and ordered are NOT NULL.
-      LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
       DataGridExampleSupport.setup(logger, getContentPane(), rowset, dataGrid, 0,
                                    () -> getNewPrimaryKey(),
                                    new String[] {"ordered", "ship_date", "ship_time"},
-                                   new Object[] {now, LocalDate.now(), LocalTime.from(now)});
+                                   new Object[] {
+                                     (Supplier<Object>) () -> now(),
+                                     (Supplier<Object>) () -> LocalDate.now(),
+                                     (Supplier<Object>) () -> LocalTime.from(now())});
 
     } catch (final SQLException se) {
       logger.log(Level.ERROR, "SQL Exception.", se);
@@ -199,6 +208,10 @@ public class Example7 extends JFrame {
     // Size the screen from the grid, position it and make the JFrame visible.
     DemoUtil.packGrid(this, dataGrid, MainClass.gridExtraRows);
     setVisible(true);
+  }
+
+  private LocalDateTime now() {
+    return LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
   }
 
   private Object getNewPrimaryKey() {
