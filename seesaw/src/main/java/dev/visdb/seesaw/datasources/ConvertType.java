@@ -735,7 +735,7 @@ public class ConvertType {
       case FLOAT, DOUBLE -> value = Double.valueOf(_text);
       case DECIMAL, NUMERIC -> value = new BigDecimal(_text);
 
-      case BOOLEAN, BIT -> // CONVERT THE GIVEN STRING TO BOOLEAN TYPE
+      case BOOLEAN, BIT -> // Convert the given string to Boolean type
         value = Boolean.valueOf(_text);
       case DATE -> {
         // TODO Good to get rid of getSQLDate if possible.

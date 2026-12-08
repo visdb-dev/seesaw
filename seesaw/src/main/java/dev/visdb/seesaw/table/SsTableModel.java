@@ -306,12 +306,12 @@ rows.
    */
   @Override
   public int getRowCount() {
-    // RETURN THE NUMBER OF ROWS AS ONE GREATER THAN THOSE IN DATABASE
-    // ITS USED FOR INSERTING NEW ROWS
+    // Return the number of rows as one greater than those in the database;
+    // it's used for inserting new rows
     if (allowInsertion) {
       return rowCount + 1;
     }
-    // IF INSERTION IS NOT ALLOWED THEN RETURN THE ACTUAL ROW COUNT
+    // If insertion is not allowed then return the actual row count
     return rowCount;
   }
 
@@ -332,11 +332,11 @@ rows.
     }
 
     try {
-      // ROW NUMBERS IN SSROWSET START FROM 1 WHERE AS ROW NUMBERING FOR JTABLE START
-      // FROM 0
+      // Row numbers in SsRowSet start from 1 whereas row numbering for JTable starts
+      // from 0
       rowset.absolute(row + 1);
 
-      // IF IT IS NULL RETURN NULL
+      // If it is null return null
       if (rowset.getObject(column + 1) == null) {
         return null;
       }
@@ -384,14 +384,14 @@ rows.
 
       columnCount = RowSetOps.getColumnCount(rowset);
       rowset.last();
-      // ROWS IN THE SSROWSET ARE NUMBERED FROM 1, SO LAST ROW NUMBER GIVES THE
-      // ROW COUNT
+      // Rows in the SsRowSet are numbered from 1, so the last row number gives the
+      // row count
       rowCount = rowset.getRow();
       rowset.first();
 
       if (!inConstructor) {
         // *** Following code added 11-01-2004 per forum suggestion from Diego Gil (dags).
-        // IF DATA CHANGES, ALERT LISTENERS
+        // If data changes, alert listeners
         if (columnsChanged) {
           fireTableStructureChanged();
         } else {
@@ -445,10 +445,10 @@ rows.
     }
 
     try {
-      // IF NOT ON INSERT ROW MOVE TO INSERT ROW.
+      // If not on the insert row, move to the insert row.
       if (!inInsertRow) {
         rowset.moveToInsertRow();
-        // SET THE DEFAULTS
+        // Set the defaults
         setDefaults();
         inInsertRow = true;
         // IS SsDATAVALUE IS PROVIDED SET PRIMARY KEY VALUE
@@ -641,11 +641,11 @@ rows.
 
         logger.log(DEBUG, () -> "Column number is:" + column);
 
-        // COLUMNS SPECIFIED START FROM 0 BUT FOR SSROWSET THEY START FROM 1
+        // Columns specified start from 0 but for SsRowSet they start from 1
         //final int type = rowset.getColumnType(column.intValue() + 1);
         updateColumnObjectDirect(rowset, column + 1, defaultValuesMap.get(column));
 
-      } // END OF WHILE
+      } // end of while
 
     } catch (final SQLException se) {
       logger.log(ERROR, "SQL Exception while setting defaults for row.", se);
@@ -905,8 +905,8 @@ be done after row insertion, and deletion.
       }
     }
 
-    // IF CHANGE IS MADE IN INSERT ROW ADD ROW TO THE DATABASE
-    // INSERTROW FUNCTION ALSO INCREMENTS THE ROW COUNT
+    // If a change is made in the insert row, add the row to the database;
+    // the insertRow function also increments the row count
     if (row == rowCount) {
       insertRow(value, column);
       return;
@@ -919,7 +919,7 @@ be done after row insertion, and deletion.
     // but the columns and rows are numbered from 1 for RowSet.
 
     try {
-      // YOU SHOULD BE ON THE RIGHT ROW IN THE SSROWSET
+      // You should be on the right row in the SsRowSet
       if (rowset.getRow() != (row + 1)) {
         rowset.absolute(row + 1);
       }

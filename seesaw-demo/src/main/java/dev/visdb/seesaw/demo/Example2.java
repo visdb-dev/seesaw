@@ -197,7 +197,7 @@ public class Example2 extends JFrame {
     constraints.gridwidth = 2;
     uiPanel.add(navigator, constraints);
 
-    // DISABLE THE PRIMARY KEY
+    // Disable the primary key
     txtSupplierID.setEnabled(false);
 
     // Set up the simple validation panel.

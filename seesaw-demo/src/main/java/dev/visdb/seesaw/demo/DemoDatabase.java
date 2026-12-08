@@ -390,7 +390,7 @@ final class DemoDatabase {
     public void run() {
       Connection result = null;
 
-      // INITIALIZE DATABASE CONNECTION AND COMPONENTS
+      // Initialize database connection and components
       try {
         Class.forName("org.h2.Driver");
 
@@ -410,15 +410,15 @@ final class DemoDatabase {
                     + Globals.getOption(MainClass.H2Trace.class).getTraceUrlFlags());
           logger.log(INFO, "Established connection to in-memory database.");
         } else {
-          // ASSUMING DATABASE IS IN LOCAL ./h2/databases/ FOLDER WITH DEFAULT USERNAME OF
-          // sa AND BLANK PASSWORD
-          // USEFUL FOR WORKING WITH DATASET FOR SEESAW TESTS
+          // Assuming database is in local ./h2/databases/ folder with default username of
+          // sa and blank password
+          // Useful for working with dataset for SeeSaw tests
           result = DriverManager.getConnection(
               "jdbc:h2:tcp:" + DATABASE_PATH + MainClass.DATABASE_NAME, "sa", "");
           logger.log(INFO, "Established connection to database server.");
         }
 
-        // RUN SCRIPTS AND CLOSE STREAMS
+        // Run scripts and close streams
         for (BufferedReader br : readers) {
           RunScript.execute(result, br);
           br.close();

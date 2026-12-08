@@ -549,7 +549,7 @@ public final class RowsModel {
         if (!isSync)
           logger.log(ERROR, sf("spinner model, %d, out of sync with row set %d", spin_row, rs_row),
                      new IllegalStateException("getRow sync"));
-        // RESYNC SPINNER
+        // Resync spinner
         setRow(rs_row);
         int spin_row2 = getRowNumberModel().getNumber().intValue();
         int rs_row2 = getRowSet().getRow();

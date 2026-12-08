@@ -156,8 +156,8 @@ public class SsTextField extends JTextField implements SsComponent {
    */
   @Override
   public void customInit() {
-    // ADD FOCUS LISTENER TO THE TEXT FIELD SO THAT WHEN THE FOCUS IS GAINED
-    // COMPLETE TEXT SHOULD BE SELECTED
+    // Add focus listener to the text field so that when the focus is gained
+    // the complete text is selected.
     addFocusListener(new FocusAdapter() {
       @Override
       public void focusGained(FocusEvent fe) {

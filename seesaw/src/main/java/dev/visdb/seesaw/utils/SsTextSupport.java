@@ -315,7 +315,7 @@ public class SsTextSupport {
                   ssCommon.addSsComponentListener();
                 }
               }
-              // RESTORE ERROR STATE
+              // Restore error state
             }
           }
           // Things may have changed, re-decorate.

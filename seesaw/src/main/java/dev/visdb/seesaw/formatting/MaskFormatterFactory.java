@@ -225,7 +225,7 @@ public class MaskFormatterFactory extends FormatterFactory {
       // DO NOT CHANGE
       mf.setCommitsOnValidEdit(true);
 
-      // DO NOT CHANGE --- TODO: NEEDED?
+      // DO NOT CHANGE --- TODO: Needed?
       mf.setValueClass(String.class);
       return mf;
     }

@@ -311,8 +311,8 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
   /** Logger for component */
   private static final Logger logger = JStuff.getLogger();
 
-  // WE DON'T WANT TO REPLICATE THE JFormattedTextField CONSTRUCTOR THAT ACCEPTS
-  // AN OBJECT. FOR SWINGSET THAT SHOULD BE HANDLED SEPARATELY WITH BINDING.
+  // We don't want to replicate the JFormattedTextField constructor that accepts
+  // an object. For SwingSet that should be handled separately with binding.
 
   /** Creates a new instance of SSFormattedTextField */
   public SsFormattedTextField() {
@@ -437,7 +437,7 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
    */
   @Override
   public void customInit() {
-    // COMMIT_OR_REVERT SHOULD ALREADY BE THE DEFAULT
+    // COMMIT_OR_REVERT should already be the default
     setFocusLostBehavior(JFormattedTextField.COMMIT_OR_REVERT);
 
     // Adding focus listener to assist with highlighting and text selection

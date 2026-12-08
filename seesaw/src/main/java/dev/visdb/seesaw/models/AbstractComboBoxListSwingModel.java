@@ -1109,8 +1109,8 @@ public abstract class AbstractComboBoxListSwingModel {
       return itemList.size();
     }
 
-    // THIS IS A NICE IDEA, IT DOES THROW EVENTS. BUT TOO EASY
-    // TO CIRCUMVENT LOCKING WHILE MODIFYING
+    // This is a nice idea, it does throw events. But too easy
+    // to circumvent locking while modifying.
     @Override
     public Object set(int index, Object element) {
       checkValid();
@@ -1531,7 +1531,7 @@ public abstract class AbstractComboBoxListSwingModel {
     final public void close() {
       // if (isModifiedLength) {
       // 	// TODO: rethink this
-      // 	// NOT NEEDED UNTIL OPTIMIZATIONS
+      // 	// Not needed until optimizations
       // 	// buildEventListItems();
       // }
       remodelReleaseWriteLock(this);

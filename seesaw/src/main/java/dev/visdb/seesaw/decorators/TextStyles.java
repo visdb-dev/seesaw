@@ -63,7 +63,7 @@ import static java.lang.System.Logger.Level.*;
 // Won't use it again except for tiny stuff.
 
 //
-// TODO: CLEANUP ATTRIBUTE_DEFAULT/NO-ATTRIBUTE_DEFAULT behavior, related javadoc
+// TODO: Clean up ATTRIBUTE_DEFAULT/NO-ATTRIBUTE_DEFAULT behavior, related javadoc
 //
 
 /**
@@ -441,7 +441,7 @@ public class TextStyles {
       sb.append("[STATUS] Validation failed. See errors logged above.\n\n");
     }
 
-    // --- NEW METRICS SUMMARY CALCULATION SECTION ---
+    // --- New metrics summary calculation section ---
     int totalProfilesLoaded = registry.size();
     int customInheritedProfiles = inheritanceMap.size();
     int standaloneRootProfiles = totalProfilesLoaded - customInheritedProfiles;

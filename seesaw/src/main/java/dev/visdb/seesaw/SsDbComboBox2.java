@@ -442,8 +442,8 @@ public class SsDbComboBox2<K, D, D2> extends SsComboBox2<K, D, D2> {
     return displayColumnName;
   }
 
-  // NOTE: IF A LIST OF THE STRINGS IN COMBOBOX IS WANTED,
-  //		 THEN THE FOLLOWING CAN BE USED.
+  // NOTE: If a list of the strings in the combo box is wanted,
+  //		 then the following can be used.
 
   // List<String> displayValues = new ArrayList<>();
   // try (Model.Remodel remodel = comboInfo.getRemodel()) {

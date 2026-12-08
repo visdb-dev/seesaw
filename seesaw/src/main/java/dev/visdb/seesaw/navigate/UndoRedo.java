@@ -74,7 +74,7 @@ public enum UndoRedo {
   /** Logger for component */
   private static final Logger logger = JStuff.getLogger();
 
-  // UNDO/REDO NOTES
+  // Undo/redo notes
   //
   // Currently undo/redo can NOT be changed while running.
   // If/when changing is supported, it should only be changed
