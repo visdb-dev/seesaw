@@ -100,6 +100,8 @@ import dev.visdb.seesaw.navigate.RowsModel;
 import dev.visdb.seesaw.navigate.RowsModelNewRowSetEvent;
 import dev.visdb.seesaw.navigate.UndoRedo;
 import dev.visdb.seesaw.navigate.UndoRedo.Change;
+import dev.visdb.seesaw.navigate.Utils;
+import dev.visdb.seesaw.navigate.ValidationEvent;
 import dev.visdb.seesaw.utils.SsComponent.ValidationCheck;
 import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
 import dev.visdb.seesaw.utils.SsComponent.ValidationStep;
@@ -1329,6 +1331,21 @@ final class SsCommon {
 
   Function<SsComponent, ValidationCheck> getValidationCondition() {
     return validCondition;
+  }
+
+  /** The result most recently posted by {@link #postValidation}. */
+  private ValidationResult postedValidation;
+
+  /**
+   * Post a {@link ValidationEvent} with the result,
+   * unless it equals the result last posted for this component.
+   * @param result from {@link SsComponent#allValidate()}
+   */
+  void postValidation(ValidationResult result) {
+    if (result.equals(postedValidation))
+      return;
+    postedValidation = result;
+    Utils.postValidation(getSsComponent(), result);
   }
 
   /**

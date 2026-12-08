@@ -151,6 +151,11 @@ import static dev.visdb.seesaw.utils.SsUtils.findRowsModel;
  * <p>
  * There are {@link Decorator}s that visually indicate the components state.
  * <p>
+ * An application that shows errors and warnings itself subscribes to
+ * {@link dev.visdb.seesaw.navigate.ValidationEvent} on the global event bus;
+ * {@link #allValidate()} posts one whenever a component's result changes.
+ * {@snippet lang="java" class=ValidationSnippets region=event}
+ * <p>
  * When creating an SsComponent, typical usage: {@snippet lang="java":
  *     class MyComponent extends SomeJComponent implements SsComponent {
  *         MyComponent() {
@@ -1204,6 +1209,10 @@ in the SsComponent's constructor, but before bind.
    * baseValidate, componentValidate, check RowsModel.hasError(),
    * the application's validation condition.
    * The steps stop at the first error.
+   * <p>
+   * If the result differs from the result last posted for this component,
+   * a {@link dev.visdb.seesaw.navigate.ValidationEvent} is posted on the
+   * global event bus; see {@link dev.visdb.seesaw.navigate.Utils#getGlobalEventBus()}.
    * @return result
    */
   default ValidationResult allValidate() {
@@ -1223,7 +1232,9 @@ in the SsComponent's constructor, but before bind.
       if (check.isError())
         break;
     }
-    return new ValidationResult(checks);
+    ValidationResult result = new ValidationResult(checks);
+    getSsCommon().postValidation(result);
+    return result;
   }
 
   /**

@@ -360,3 +360,11 @@ TableSortHeaderRenderer from com.raelity.jdk:table-sort-header-renderer
   they lose the look and feel's shaded header cells and cell borders.
 - A fourth or later sort key's ToolTip is "sort key 4" and so on; it was
   "tertiary sort key".
+
+New ValidationEvent, posted on the global event bus by
+SsComponent.allValidate() when a component's ValidationResult differs
+from the result last posted for that component. An application that
+shows errors and warnings itself subscribes to it; see the SsComponent
+javadoc. This is new; nothing else changes. allValidate() now has that
+side effect: it records the result and may post the event. An override
+of allValidate() that does not call the default method posts nothing.

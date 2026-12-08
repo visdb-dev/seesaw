@@ -16,8 +16,13 @@ import java.util.Locale;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 
+import com.raelity.lib.eventbus.WeakEventBus;
+import com.raelity.lib.eventbus.WeakSubscribe;
+
 import dev.visdb.seesaw.SsTextField;
 import dev.visdb.seesaw.formatting.SsIntegerField;
+import dev.visdb.seesaw.navigate.Utils;
+import dev.visdb.seesaw.navigate.ValidationEvent;
 import dev.visdb.seesaw.utils.SsComponent;
 import dev.visdb.seesaw.utils.SsComponent.ValidationCheck;
 import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
@@ -107,5 +112,26 @@ public class ValidationSnippets {
       System.out.println("warning: " + warn.msg());
     // @end region=result
   }
+
+  // @start region=event
+  // Show the latest problem of any component in a status line.
+  // WeakEventBus holds the receiver weakly; keep a reference to it.
+  static class ProblemReporter {
+    private final JLabel status;
+
+    ProblemReporter(JLabel status) {
+      this.status = status;
+      WeakEventBus.register(this, Utils.getGlobalEventBus());
+    }
+
+    @WeakSubscribe
+    public void validation(ValidationEvent ev) {
+      ValidationResult result = ev.getResult();
+      status.setText(result.firstProblem()
+          .map(check -> ev.getSsComponent().getDisplayColumnName() + ": " + check.msg())
+          .orElse(""));
+    }
+  }
+  // @end region=event
 }
 // vi: sw=2 ts=8
