@@ -386,3 +386,49 @@ examine the metadata themselves. A creator registered under the exact
 product name is found first, as before. An application that relied on
 getting null, or the exception, for an unsupported database can check
 for a DbSupport whose class is DbSupportBase.
+
+The functional interfaces that were nested in DbSupport are top level
+types in dev.visdb.seesaw.datasources, with new names:
+    DbSupport.RunnableSQL   -> SqlRunnable
+    DbSupport.ConsumerSQL   -> SqlConsumer
+    DbSupport.FunctionSQL   -> SqlFunction
+    DbSupport.BiFuncSQL     -> SqlBiFunction
+    DbSupport.DbReader<RowSet, Integer, SsComponent>         -> ColumnReader
+    DbSupport.DbUpdater<RowSet, Integer, SsComponent, Object> -> ColumnUpdater
+ColumnReader and ColumnUpdater have no type parameters; their methods
+are read(RowSet, int, SsComponent) and
+update(RowSet, int, SsComponent, Object), not apply. A lambda passed to
+setColumnReader or setColumnUpdater compiles unchanged; code that names
+the types changes its imports, and a direct call of apply becomes read
+or update. DbSupport.runDbReader and runDbUpdater are now
+RowSetOps.runColumnReader and runColumnUpdater. DbSupport now has only
+per-database behavior.
+
+DbSupport describes columns: columnInfo(ResultSetMetaData, int) returns
+a ColumnInfo with the column's type, its integer and fraction digit
+limits, and how the database rounds excess fraction digits. It is built
+from the metadata and the per type methods columnType and
+fractionRounding, which a DbSupport overrides where its database
+differs. RowSetOps.columnInfo(ResultSet, int) caches it; RowsModel
+clears the cache when its RowSet changes. SsCommon takes a bound
+column's JDBCType from it, so a DbSupport can correct a type the driver
+reports; the default is the metadata's type, as before.
+
+NumberField and DateTimeField take the column's limits and rounding
+from columnInfo. The warning for too many fraction digits ends with "DB
+rounds", "DB truncates" or, when the DbSupport doesn't say, "DB may
+round"; before, it always said "DB rounds". H2DbSupport says H2 rounds
+half up, so with H2 the messages are as before. A DECIMAL or NUMERIC
+column whose precision is 0 or above 1000 (PostgreSQL's unconstrained
+NUMERIC) has no digit limits; before, the precision was used as is, so
+a precision of 0 made every value with an integer digit an error. A
+negative scale (Oracle) allows no fraction digits and adds to the
+integer digits. The display format rounds as the database does; half
+up when unknown, as before.
+
+DbSupport.supportsJavaTime(), default true: when false, a DATE, TIME or
+TIMESTAMP is written as java.sql Date, Time or Timestamp, and read
+without asking the driver for java.time. DbSupport.emptyStringIsNull(),
+default false: when true, writing "" to a text column that doesn't
+allow null is an SqlNullException at once, rather than an error from
+the database when the row is saved. With the defaults nothing changes.

@@ -10,10 +10,12 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.datasources.products;
 
+import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.JDBCType;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.util.Optional;
 
 /**
  * For H2 metadata DatabaseProductName.
@@ -56,6 +58,20 @@ public class H2DbSupport extends DbSupportBase {
                        .replace("{tableName}", tableName)
                        .replace("{trailingClause}", trailingClause);
     return query;
+  }
+
+  /**
+   * H2 rounds half up: DECIMAL, NUMERIC, TIME and TIMESTAMP; probed on
+   * H2 2.5.252. Except that a TIME that would round up to the next day
+   * is clamped; for example 23:59:59.96 in a TIME(1) is 23:59:59.9.
+   * A TIMESTAMP carries into the next day.
+   */
+  @Override
+  public Optional<RoundingMode> fractionRounding(JDBCType type) {
+    return switch (type) {
+      case DECIMAL, NUMERIC, TIME, TIMESTAMP -> Optional.of(RoundingMode.HALF_UP);
+      default -> Optional.empty();
+    };
   }
 
   /**

@@ -62,9 +62,9 @@ import javax.swing.JComponent;
 import javax.swing.text.JTextComponent;
 
 import dev.visdb.seesaw.SsCheckBox;
-import dev.visdb.seesaw.datasources.DbSupport.DbReader;
-import dev.visdb.seesaw.datasources.DbSupport.DbUpdater;
-import dev.visdb.seesaw.datasources.DbSupport.RunnableSQL;
+import dev.visdb.seesaw.datasources.ColumnReader;
+import dev.visdb.seesaw.datasources.ColumnUpdater;
+import dev.visdb.seesaw.datasources.SqlRunnable;
 import dev.visdb.seesaw.datasources.RSC;
 import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.decorators.Decorator;
@@ -116,8 +116,8 @@ import static dev.visdb.seesaw.utils.SsUtils.findRowsModel;
  * see {@link dev.visdb.seesaw.datasources.ConvertType}.
  * For unhandled {@code JDBCType}s, {@link #getColumn() }
  * and {@link #setColumn(Object) } are available;
- * see {@link #setColumnReader(DbReader)}
- * and {@link #setColumnUpdater(DbUpdater) }.
+ * see {@link #setColumnReader(ColumnReader)}
+ * and {@link #setColumnUpdater(ColumnUpdater) }.
  * <p>
  * There are methods about column state, status and metadata;
  * like {@link #getAllowNull() [sg]etAllowNull()}, {@link #isDirty() },
@@ -466,7 +466,7 @@ in the SsComponent's constructor, but before bind.
 
   /**
    * Return the value of the bound database column using the SsComponent's
-   * {@link DbReader}. See {@link #getColumnReader() }.
+   * {@link ColumnReader}. See {@link #getColumnReader() }.
    * NPE if no columnReader. Useful for dealing with JDBCTypes not handled
    * internally.
    *
@@ -485,13 +485,13 @@ in the SsComponent's constructor, but before bind.
    * For exampe, see {@link dev.visdb.seesaw.SsImage} source code.
    *
    * The {@code columnReader} is typically invoked like
-   * {@code .apply(comp.getRowSet(), comp.getColumnIndex(), comp)}.
+   * {@code .read(comp.getRowSet(), comp.getColumnIndex(), comp)}.
    * The comp is rarely used, and provided for complex situations. The
    * columnReader return the value fetched from the datbase.
    *
-   * @return the DbReader used to fetch values from the database
+   * @return the ColumnReader used to fetch values from the database
    */
-  default DbReader<RowSet, Integer, SsComponent> getColumnReader() {
+  default ColumnReader getColumnReader() {
     return getSsCommon().getColumnReader();
   }
 
@@ -502,13 +502,13 @@ in the SsComponent's constructor, but before bind.
    * For exampe, see {@link dev.visdb.seesaw.SsImage} source code.
    *
    * The {@code columnReader} is typically invoked like
-   * {@code .apply(comp.getRowSet(), comp.getColumnIndex(), comp)}.
+   * {@code .read(comp.getRowSet(), comp.getColumnIndex(), comp)}.
    * The comp is rarely used, and provided just in case.
    * For example with a BLOB or BINARY column
-   * {@snippet lang="java" class=DbReaderDbUpdater region=setColumnReader}
-   * @param columnReader the DbReader used to fetch values from the database
+   * {@snippet lang="java" class=ColumnReaderUpdater region=setColumnReader}
+   * @param columnReader the ColumnReader used to fetch values from the database
    */
-  default void setColumnReader(DbReader<RowSet, Integer, SsComponent> columnReader) {
+  default void setColumnReader(ColumnReader columnReader) {
     getSsCommon().setColumnReader(columnReader);
   }
 
@@ -521,7 +521,7 @@ in the SsComponent's constructor, but before bind.
    * @param r code that changes the database
    * @throws java.sql.SQLException
    */
-  default void dbChange(RunnableSQL r) throws SQLException {
+  default void dbChange(SqlRunnable r) throws SQLException {
     getSsCommon().dbChange(r);
   }
 
@@ -573,7 +573,7 @@ in the SsComponent's constructor, but before bind.
    * Updates the value of the bound database column;
    * method used by SwingSet component listeners to update the underlying RowSet.
    * Sets the value of the bound database column using the SsComponent's
-   * {@link DbUpdater}. See {@link #getColumnUpdater() }.
+   * {@link ColumnUpdater}. See {@link #getColumnUpdater() }.
    * NPE if no columnUpdater. Useful for dealing with JDBCTypes not handled
    * internally.
    * Does not commit the update row.
@@ -592,12 +592,12 @@ in the SsComponent's constructor, but before bind.
    * For exampe, see {@link dev.visdb.seesaw.SsImage} source code.
    *
    * The {@code columnUpdater} is typically invoked like
-   * {@code .apply(comp.getRowSet(), comp.getColumnIndex(), comp, value)}.
+   * {@code .update(comp.getRowSet(), comp.getColumnIndex(), comp, value)}.
    * The comp is rarely used, and provided for complex situations.
    *
-   * @return the DbUpdater used to update to the database
+   * @return the ColumnUpdater used to update to the database
    */
-  default DbUpdater<RowSet, Integer, SsComponent, Object> getColumnUpdater() {
+  default ColumnUpdater getColumnUpdater() {
     return getSsCommon().getColumnUpdater();
   }
 
@@ -608,14 +608,14 @@ in the SsComponent's constructor, but before bind.
    * For exampe, see {@link dev.visdb.seesaw.SsImage} source code.
    *
    * The {@code columnUpdater} is typically invoked like
-   * {@code .apply(comp.getRowSet(), comp.getColumnIndex(), comp, value)}.
+   * {@code .update(comp.getRowSet(), comp.getColumnIndex(), comp, value)}.
    * The comp is rarely used, and provided just in case.
    * For example with a BLOB or BINARY column:
-   * {@snippet lang="java" class=DbReaderDbUpdater region=setColumnUpdater}
+   * {@snippet lang="java" class=ColumnReaderUpdater region=setColumnUpdater}
    *
-   * @param columnUpdater the DbUpdater used to update the database
+   * @param columnUpdater the ColumnUpdater used to update the database
    */
-  default void setColumnUpdater(DbUpdater<RowSet, Integer, SsComponent, Object> columnUpdater) {
+  default void setColumnUpdater(ColumnUpdater columnUpdater) {
     getSsCommon().setColumnUpdater(columnUpdater);
   }
 

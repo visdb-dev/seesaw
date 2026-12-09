@@ -43,6 +43,7 @@
 
 package dev.visdb.seesaw.datasources;
 
+import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.JDBCType;
 import java.sql.ResultSetMetaData;
@@ -53,14 +54,11 @@ import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.Temporal;
 import java.util.Locale;
-
-import javax.sql.RowSet;
+import java.util.Optional;
 
 import dev.visdb.seesaw.SsDbComboBox2;
-import dev.visdb.seesaw.datasources.RowSetOps.DbUpdate;
 import dev.visdb.seesaw.datasources.products.H2DbSupport;
 import dev.visdb.seesaw.utils.JStuff;
-import dev.visdb.seesaw.utils.SsComponent;
 
 import static dev.visdb.seesaw.datasources.JdbcDataTypeConversionTables.vendorTypeMap;
 
@@ -191,6 +189,90 @@ public interface DbSupport {
   }
 
   /**
+   * The column's type as SeeSaw should treat it. Override when the driver
+   * reports a type that doesn't match the column's use; for example Oracle
+   * DATE, which holds a time, as TIMESTAMP.
+   * <p>
+   * Called by {@link #columnInfo(ResultSetMetaData, int)}. Applications and
+   * components should call
+   * {@link RowSetOps#columnInfo(java.sql.ResultSet, int)} instead, which
+   * caches the result.
+   *
+   * @param md metadata
+   * @param column column, starting at 1
+   * @return the type; this default is {@code md.getColumnType(column)}
+   * @throws SQLException
+   */
+  default JDBCType columnType(ResultSetMetaData md, int column) throws SQLException {
+    return JDBCType.valueOf(md.getColumnType(column));
+  }
+
+  /**
+   * How the database stores a value of the type that has more fraction
+   * digits than the column holds; for DECIMAL and NUMERIC, and the fraction
+   * of second of TIME and TIMESTAMP.
+   * <p>
+   * Called by {@link #columnInfo(ResultSetMetaData, int)}. Applications and
+   * components should call
+   * {@link RowSetOps#columnInfo(java.sql.ResultSet, int)} instead, which
+   * caches the result.
+   *
+   * @param type the column's type
+   * @return {@link RoundingMode#HALF_UP}, {@link RoundingMode#HALF_EVEN},
+   *         {@link RoundingMode#DOWN} (truncates); this default is empty,
+   *         unknown
+   */
+  default Optional<RoundingMode> fractionRounding(JDBCType type) {
+    return Optional.empty();
+  }
+
+  /**
+   * Facts about a column, from the metadata and this DbSupport's per type
+   * methods, {@link #columnType(ResultSetMetaData, int)} and
+   * {@link #fractionRounding(JDBCType)}; see
+   * {@link ColumnInfo#fromMetaData ColumnInfo.fromMetaData}.
+   * Override only for a column quirk the type can't express, such as a
+   * TIMESTAMP(3) whose scale the driver reports as 0.
+   * <p>
+   * Called by {@link RowSetOps#columnInfo(java.sql.ResultSet, int)}, which
+   * caches the result. Applications and components should call that
+   * instead.
+   *
+   * @param md metadata
+   * @param column column, starting at 1
+   * @return the column's info
+   * @throws SQLException
+   */
+  default ColumnInfo columnInfo(ResultSetMetaData md, int column) throws SQLException {
+    JDBCType type = columnType(md, column);
+    return ColumnInfo.fromMetaData(md, column, type, fractionRounding(type));
+  }
+
+  /**
+   * Whether the driver handles java.time, JDBC 4.2: LocalDate, LocalTime
+   * and LocalDateTime in {@code getObject(int, Class)} and
+   * {@code updateObject}. If false, SeeSaw writes java.sql Date, Time and
+   * Timestamp, and doesn't try to read java.time from the driver.
+   * Note that a java.sql.Time keeps only milliseconds.
+   *
+   * @return this default is true
+   */
+  default boolean supportsJavaTime() {
+    return true;
+  }
+
+  /**
+   * Whether the database stores an empty string as NULL, as Oracle does.
+   * If true, writing "" to a text column that doesn't allow null is
+   * reported as an error at once, rather than when the row is saved.
+   *
+   * @return this default is false
+   */
+  default boolean emptyStringIsNull() {
+    return false;
+  }
+
+  /**
    * Examine the specified JDBCType.ARRAY's columns metadata,
    * and return the array's element type.
    * See {@link H2DbSupport} for a database specific
@@ -237,160 +319,8 @@ public interface DbSupport {
    * @return
    * @throws java.sql.SQLException
    */
-  default<R> R runWithConnection(FunctionSQL<Connection, R> func) throws SQLException {
+  default<R> R runWithConnection(SqlFunction<Connection, R> func) throws SQLException {
     return func.apply(getSharedConnection());
-  }
-
-  /**
-   * Run the column's {@link DbReader} to get the value to return.
-   * See {@link SsComponent#getColumnReader()}.
-   *
-   * @param comp
-   * @return the value read by the DbReader
-   * @throws java.sql.SQLException
-   */
-  static Object runDbReader(SsComponent comp) throws SQLException {
-    // Note that the columnReader implementations typically ignores the
-    // comp argument, but there for special cases.
-    return comp.getColumnReader().apply(comp.getRowSet(), comp.getColumnIndex(), comp);
-  }
-
-  /**
-   * Run the column's {@link DbUpdater} to update the column with the
-   * specified value.
-   * See {@link SsComponent#getColumnUpdater()}.
-   * Throws if nothing written.
-   *
-   * @param comp
-   * @param value
-   * @return actual item written to the database, after possible conversions.
-   * @throws SQLException
-   */
-  static DbUpdate runDbUpdater(SsComponent comp, Object value) throws SQLException {
-    // Note that the columnUpdater implementations typically ignores the
-    // comp argument, but there for special cases.
-    return runDbUpdater(comp, value, comp.getColumnUpdater());
-  }
-
-  /**
-   * For the typical simple cases run the columnUpdater to set the value.
-   * Note that the columnUpdater typically ignores the comp argument, but
-   * there for special cases.
-   *
-   * @param comp
-   * @param value
-   * @param columnUpdater
-   * @return actual item written to the database, throws if nothing written
-   * @throws SQLException
-   */
-  // TODO: any reason to make this public?
-  private static DbUpdate runDbUpdater(
-      SsComponent comp, Object value, DbUpdater<RowSet, Integer, SsComponent, Object> columnUpdater)
-      throws SQLException {
-    return columnUpdater.apply(comp.getRowSet(), comp.getColumnIndex(), comp, value);
-  }
-
-  /**
-   * Like Runnable, but throws.
-   */
-  interface RunnableSQL {
-    /**
-     * @throws SQLException
-     */
-    void run() throws SQLException;
-  }
-
-  /**
-   *
-   * @param <T>
-   */
-  interface ConsumerSQL<T> {
-    /**
-     *
-     * @param t
-     * @throws SQLException
-     */
-    public void accept(T t) throws SQLException;
-  }
-
-  /**
-   * Like Function, but only has apply method that throws SQLException.
-   * @param <T>
-   * @param <R>
-   */
-  interface FunctionSQL<T, R> {
-    /**
-     * Run the function.
-     * @param t
-     * @return
-     * @throws SQLException
-     */
-    public R apply(T t) throws SQLException;
-  }
-
-  /**
-   * Like BiFunction, but throws SQLException.
-   *
-   * @param <T>
-   * @param <U>
-   * @param <R>
-   */
-  interface BiFuncSQL<T, U, R> {
-    /**
-     * Run the function
-     * @param t
-     * @param u
-     * @return
-     * @throws SQLException
-     */
-    public R apply(T t, U u) throws SQLException;
-  }
-
-  /**
-   * Three arg function taking rowSet,colIdx,comp that throws SQLException
-   * and returns an Object.
-   *
-   * @param <T>
-   * @param <U>
-   * @param <V>
-   */
-
-  interface DbReader<T, U, V> {
-    /**
-     * Run the function
-     *
-     * @param t
-     * @param u
-     * @param v
-     * @return value read from database
-     * @throws SQLException
-     */
-
-    public Object apply(T t, U u, V v) throws SQLException;
-  }
-
-  /**
-   * Four arg function taking rowSet,colIdx,comp,value that throws SQLException
-   * and returns an Object.
-   *
-   * @param <T>
-   * @param <U>
-   * @param <V>
-   * @param <W>
-   */
-  interface DbUpdater<T, U, V, W> {
-    /**
-     * Run the function
-     *
-     * @param t
-     * @param u
-     * @param v
-     * @param w
-     * @return The actual item written to the database
-     * @throws SQLException
-     */
-
-    public DbUpdate apply(T t, U u, V v, W w) throws SQLException;
   }
 
   /**

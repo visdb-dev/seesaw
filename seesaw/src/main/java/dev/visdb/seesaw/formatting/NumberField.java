@@ -28,6 +28,7 @@ import javax.swing.SwingConstants;
 import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.NumberFormatter;
 
+import dev.visdb.seesaw.datasources.ColumnInfo;
 import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.formatting.FormatterFactory.NullFormatter;
 
@@ -137,6 +138,19 @@ public abstract class NumberField extends Field {
   private Integer columnIntegerDigits;
   /** Column fraction digits, scale; null if not known. */
   private Integer columnFractionDigits;
+  /** How the database rounds excess fraction digits; empty if not known. */
+  private Optional<RoundingMode> columnRounding = Optional.empty();
+
+  /**
+   * For a warning about excess fraction digits: "DB rounds",
+   * "DB truncates", or "DB may round" if not known.
+   * @param rounding from {@link ColumnInfo#rounding()}
+   * @return the text
+   */
+  static String roundingText(Optional<RoundingMode> rounding) {
+    return rounding.map(r -> r == RoundingMode.DOWN ? "DB truncates" : "DB rounds")
+        .orElse("DB may round");
+  }
 
   /**
    * Set the most digits allowed before the decimal point; a value with
@@ -233,9 +247,8 @@ public abstract class NumberField extends Field {
           && df != getFormatParamOrNull(ff.getEditFormatter())) {
         Integer fd = fraction != null ? fraction
                      : df.getMultiplier() == 1 ? columnFractionDigits : null;
-        // Most databases round half up.
-        // TODO: match the database once DbSupport says how it rounds.
-        df.setRoundingMode(RoundingMode.HALF_UP);
+        // Show what the database will store; most databases round half up.
+        df.setRoundingMode(columnRounding.orElse(RoundingMode.HALF_UP));
         applyDisplayFractionDigits(df, fd);
       }
     }
@@ -285,14 +298,15 @@ public abstract class NumberField extends Field {
     super.metadataChange();
     columnIntegerDigits = null;
     columnFractionDigits = null;
-    if (getRowSet() != null && getColumnName() != null) {
+    columnRounding = Optional.empty();
+    if (getRowSet() != null && getColumnName() != null && getColumnIndex() > 0) {
       JDBCType type = getColumnJDBCType();
       if (type == JDBCType.DECIMAL || type == JDBCType.NUMERIC) {
-        Optional<Integer> precision = RowSetOps.getPrecision(getRowSet(), getColumnName());
-        Optional<Integer> scale = RowSetOps.getScale(getRowSet(), getColumnName());
-        if (precision.isPresent() && scale.isPresent()) {
-          columnIntegerDigits = Math.max(0, precision.get() - scale.get());
-          columnFractionDigits = scale.get();
+        Optional<ColumnInfo> info = RowSetOps.columnInfo(getRowSet(), getColumnIndex());
+        if (info.isPresent()) {
+          columnIntegerDigits = info.get().integerDigits().orElse(null);
+          columnFractionDigits = info.get().fractionDigits().orElse(null);
+          columnRounding = info.get().rounding();
         }
       }
     }
@@ -332,8 +346,8 @@ public abstract class NumberField extends Field {
       return ValidationCheck.error(sf("%s: %s", getDisplayColumnName(), err));
     String warning = checkFit(bd, null, columnFractionDigits);
     if (warning != null)
-      return ValidationCheck.warning(sf("%s: %s; DB rounds",
-                                        getDisplayColumnName(), warning));
+      return ValidationCheck.warning(sf("%s: %s; %s", getDisplayColumnName(), warning,
+                                        roundingText(columnRounding)));
     return ValidationCheck.OK;
   }
 

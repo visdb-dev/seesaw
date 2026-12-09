@@ -12,6 +12,7 @@ package dev.visdb.seesaw.formatting;
 
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.math.RoundingMode;
 import java.sql.JDBCType;
 import java.sql.SQLException;
 import java.text.ParseException;
@@ -22,6 +23,7 @@ import java.time.temporal.Temporal;
 import java.util.List;
 import java.util.Optional;
 
+import dev.visdb.seesaw.datasources.ColumnInfo;
 import dev.visdb.seesaw.datasources.ConvertType;
 import dev.visdb.seesaw.datasources.RSC;
 import dev.visdb.seesaw.datasources.RowSetOps;
@@ -42,6 +44,7 @@ abstract public class DateTimeField extends Field {
   private static final Logger logger = JStuff.getLogger();
   /** The column's fraction of second digits, scale; null if not known. */
   private Integer columnFractionDigits;
+  private Optional<RoundingMode> columnRounding = Optional.empty();
   /** The format; null if made with a formatter factory. */
   private final SsDateTimeFormat dateTimeFormat;
 
@@ -157,11 +160,15 @@ abstract public class DateTimeField extends Field {
   public void metadataChange() {
     super.metadataChange();
     columnFractionDigits = null;
-    if (getRowSet() != null && getColumnName() != null) {
+    columnRounding = Optional.empty();
+    if (getRowSet() != null && getColumnName() != null && getColumnIndex() > 0) {
       JDBCType type = getColumnJDBCType();
       if (type == JDBCType.TIME || type == JDBCType.TIMESTAMP) {
-        Optional<Integer> scale = RowSetOps.getScale(getRowSet(), getColumnName());
-        columnFractionDigits = scale.orElse(null);
+        Optional<ColumnInfo> info = RowSetOps.columnInfo(getRowSet(), getColumnIndex());
+        if (info.isPresent()) {
+          columnFractionDigits = info.get().fractionDigits().orElse(null);
+          columnRounding = info.get().rounding();
+        }
       }
     }
     updateFractionDigits();
@@ -288,8 +295,6 @@ abstract public class DateTimeField extends Field {
       }
       default -> { return ValidationCheck.OK; }
     }
-    // TODO: whether the database rounds or truncates differs by server;
-    //       ask DbSupport once it says.
     if (columnFractionDigits != null) {
       int nanos = switch (value) {
         case LocalDateTime ldt -> ldt.getNano();
@@ -299,8 +304,9 @@ abstract public class DateTimeField extends Field {
       };
       int digits = fractionDigits(nanos);
       if (digits > columnFractionDigits)
-        return ValidationCheck.warning(sf("%s: %d second decimals, max %d; DB rounds",
-                                          col, digits, columnFractionDigits));
+        return ValidationCheck.warning(sf("%s: %d second decimals, max %d; %s",
+                                          col, digits, columnFractionDigits,
+                                          NumberField.roundingText(columnRounding)));
     }
     return ValidationCheck.OK;
   }
