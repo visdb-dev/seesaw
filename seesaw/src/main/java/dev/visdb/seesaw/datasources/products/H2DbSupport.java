@@ -28,20 +28,21 @@ public class H2DbSupport extends DbSupportBase {
   }
 
   /**
-   * Create a query that contains the row number of a non "order by" query.
-   * The {@code H2} {@code DbSupport} uses the the {@code H2} builtin
-   * function {@code ROWNUM()}.
+   * Create a query that contains, for each row, its row number in the
+   * unordered main query; see {@link dev.visdb.seesaw.datasources.DbSupport#createRownumQuery}.
+   * H2's {@code ROWNUM()} numbers rows before ordering, so it gives the
+   * row's position in the unordered query, not its sorted position.
    * It returns a string like {@snippet :
    * SELECT part_id, part_name, ROWNUM() AS rown
    * FROM part_data
    * ORDER BY part_name;
    * }
    *
-   * @param selectColumns
-   * @param rownumberColumn
-   * @param tableName
-   * @param trailingClause
-   * @return
+   * @param selectColumns columns for the combo box, could be "*"
+   * @param rownumberColumn name for the row number column
+   * @param tableName the table the main RowSet selects from
+   * @param trailingClause for example "ORDER BY part_name"
+   * @return the query
    */
   @Override
   public String createRownumQuery(String selectColumns, String rownumberColumn, String tableName,

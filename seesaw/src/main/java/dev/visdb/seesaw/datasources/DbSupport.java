@@ -99,37 +99,52 @@ public interface DbSupport {
   // Connection getConnection(RowSet rs) throws SQLException;
 
   /**
-   * Create a query that contains the row number of a non "order by" query.
+   * Create a query that contains, for each row, its row number in the main
+   * RowSet's query, which has no ORDER BY.
    * When used in conjunction with a {@link SsDbComboBox2} which is acting as
-   * a combobox navigator, the row number is used to avoid sequential searches
-   * table searches in {@link dev.visdb.seesaw.utils.SyncManager}.
-   * For example, given {@snippet lang="java":
+   * a combobox navigator, the row number is used to avoid sequential
+   * searches in {@link dev.visdb.seesaw.utils.SyncManager}.
+   * For example, the main RowSet runs {@code SELECT * FROM part_data},
+   * and the combo box lists the parts by name: {@snippet lang="java":
    * sup.createRownumQuery("part_id, part_name",
    *                       "rown",
    *                       "part_data",
    *                       "ORDER BY part_name");
    * }
-   * The {@code H2} {@code DbSupport} uses the the {@code H2} builtin
-   * function {@code ROWNUM()}
-   * and returns the string {@snippet :
+   * Each combo box item carries {@code rown}, the row's position in the
+   * <em>unordered</em> main query, not its position in the sorted list.
+   * SyncManager moves the main RowSet to {@code absolute(rown)}, and only
+   * searches if that row doesn't have the key.
+   * <p>
+   * The number must be assigned <em>before</em> the ORDER BY. H2's
+   * {@code ROWNUM()}, MariaDB's {@code ROWNUM()} and Oracle's {@code ROWNUM}
+   * do that; the {@code H2} {@code DbSupport} returns {@snippet :
    * SELECT part_id, part_name, ROWNUM() AS rown
    * FROM part_data
    * ORDER BY part_name;
    * }
-   * <p>
-   * Note that Mariadb has ROWNUM() and Oracle has ROWNUM; they perform
-   * a similar function. Other databases use ROW_NUMBER() in more complex
-   * windowed queries, example fragment of a more complex query: {@snippet :
-   * ROW_NUMBER() OVER(ORDER BY (SELECT NULL))
+   * {@code ROW_NUMBER() OVER (ORDER BY ...)} gives the sorted
+   * position, which is wrong here. A portable form numbers rows in an
+   * unordered subquery and sorts outside it: {@snippet :
+   * SELECT * FROM (
+   *     SELECT part_id, part_name, ROW_NUMBER() OVER () AS rown FROM part_data
+   *   ) q
+   * ORDER BY part_name
    * }
-   * refer to your database documentation, or AI assistant, for implementing
-   * this method.
+   * SQL Server needs {@code OVER (ORDER BY (SELECT NULL))}.
+   * <p>
+   * No form guarantees that two separate unordered queries return rows in
+   * the same order; that's why SyncManager treats the number as a guess.
+   * <p>
+   * If {@code trailingClause} has a WHERE, the main RowSet's query must have
+   * the same WHERE, or the numbers won't match its rows.
    *
-   * @param selectColumns could be "*"
-   * @param rownumberColumn
-   * @param tableName
-   * @param trailingClause for example "ORDER BY someCol"
-   * @return query or null
+   * @param selectColumns columns for the combo box, could be "*"
+   * @param rownumberColumn name for the row number column
+   * @param tableName the table the main RowSet selects from
+   * @param trailingClause for example "ORDER BY part_name"
+   * @return the query, or null if not supported; the combo box then
+   *         uses its own order and SyncManager searches
    */
   // Mariadb: ROWNUM(), oracle has ROWNUM.
   default String createRownumQuery(String selectColumns, String rownumberColumn, String tableName,

@@ -69,8 +69,14 @@ import static java.lang.System.Logger.Level.*;
  * {@link SsDbComboBox2#setD2ColumnName(String)}
  * and {@link #setComboHasRowNum(boolean)}<br>
  * <b>Otherwise</b>: The SsDbComboBox2 and the RowSet queries should select the same
-records and in the same order; if not, the SSSyncManager will spend a lot of
-time looping through records to match.
+ * records and in the same order; if not, the SyncManager will spend a lot of
+ * time looping through records to match.
+ * <p>
+ * Either way the row number is a guess; when the row it names doesn't have
+ * the key, SyncManager searches. An alternative that needs no database
+ * support would be a map from key to row number, built by reading the main
+ * RowSet once (for example lazily, on the first miss) and dropped when the
+ * RowSet changes; it's exact. It is not implemented.
  *
  * @param <K> java type of RowSet's key; same as {@literal <K>} in associated SsDbComboBox2
  */

@@ -18,14 +18,20 @@
  * connection exists. It looks up a {@code DbSupportCreator} for the product named in
  * the connection's metadata and installs the resulting
  * {@link dev.visdb.seesaw.datasources.DbSupport} as a global option.
+ * It looks in {@code SS/DbSupport/<exact product name>}, then
+ * {@code SS/DbSupport/<id>}, a short lowercase id such as {@code sqlserver},
+ * then {@code SS/DbSupport/any}. If no creator matches, a plain
+ * {@code DbSupportBase} with default behavior is used.
  * H2 is supported out of the box ({@code H2DbSupport}).
  *
  * <h2>Adding a database</h2>
  * Extend {@code DbSupportBase}, write a {@code DbSupportCreator} that returns it,
  * and register the creator with
- * {@code @ServiceProvider(path = "SS/DbSupport/<product name>",
- * service = DbSupportCreator.class)}. {@code H2DbSupportCreator} is the model to
- * copy.
+ * {@code @ServiceProvider(path = "SS/DbSupport/<id>",
+ * service = DbSupportCreator.class, position = 500)}; an application's creator
+ * always takes a position below 1000. {@code H2DbSupportCreator} is the model to
+ * copy. See {@code DbSupportCreator} for the lookup order, what a creator checks
+ * (product, server version, driver), and the position ranges.
  *
  * <h2>DbOps base classes</h2>
  * {@code DbOpsBase} implements {@code DbOps} with the common behaviour, including

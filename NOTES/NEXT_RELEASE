@@ -368,3 +368,21 @@ shows errors and warnings itself subscribes to it; see the SsComponent
 javadoc. This is new; nothing else changes. allValidate() now has that
 side effect: it records the result and may post the event. An override
 of allValidate() that does not call the default method posts nothing.
+
+DbSupportFactory always returns a DbSupport. When no DbSupportCreator
+accepts the connection, it returns a plain DbSupportBase with default
+behavior and logs an error, as before. Before, it returned null, and
+the first SsUtils.dbSupport() call threw
+IllegalStateException; so a database other than H2 failed unless the
+application registered a creator. createDbSupport and
+setDbSupportGlobalOption still return null if the connection's metadata
+can't be read.
+
+DbSupportFactory looks for creators in more places. After
+SS/DbSupport/<exact product name>, as before, it tries
+SS/DbSupport/<id>, a short lowercase id such as sqlserver or db2 (see
+DbSupportFactory.databaseId), then SS/DbSupport/any, for creators that
+examine the metadata themselves. A creator registered under the exact
+product name is found first, as before. An application that relied on
+getting null, or the exception, for an unsupported database can check
+for a DbSupport whose class is DbSupportBase.
