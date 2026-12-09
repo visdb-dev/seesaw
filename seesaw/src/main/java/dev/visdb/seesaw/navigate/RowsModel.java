@@ -39,8 +39,8 @@ import com.raelity.lib.eventbus.WeakEventBus;
 
 import dev.visdb.seesaw.SsDbComboBox2;
 import dev.visdb.seesaw.datasources.DbOps;
-import dev.visdb.seesaw.datasources.DbSupport;
 import dev.visdb.seesaw.datasources.RowSetOps;
+import dev.visdb.seesaw.datasources.SqlRunnable;
 import dev.visdb.seesaw.datasources.products.DbOpsCreator;
 import dev.visdb.seesaw.navigate.RowsEvent.OperatorKind;
 import dev.visdb.seesaw.navigate.RowsEvent.RowSetEventType;
@@ -434,7 +434,7 @@ public final class RowsModel {
    * @throws java.sql.SQLException
    */
   // TODO: need javadoc examples.
-  public void rsOp(Object operator, DbSupport.RunnableSQL r) throws SQLException {
+  public void rsOp(Object operator, SqlRunnable r) throws SQLException {
     RowsModel.startRowsEvent(OperatorKind.OTHER, this, operator);
     try {
       r.run();
@@ -842,6 +842,8 @@ public final class RowsModel {
   private class SimpleRowSetListener extends RowSetListenerBase {
     @Override
     public void rowSetChanged(RowSetEvent event) {
+      // The metadata may have changed, for example a new command.
+      RowSetOps.clearColumnInfo((RowSet) event.getSource());
       addRowSetEvent(RowSetEventType.ROW_SET_CHANGED, (RowSet) event.getSource());
     }
 

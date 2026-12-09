@@ -76,10 +76,11 @@ import com.raelity.lib.eventbus.WeakSubscribe;
 import dev.visdb.seesaw.SsDbComboBox2;
 import dev.visdb.seesaw.SsTextField;
 import dev.visdb.seesaw.datasources.ConvertType;
-import dev.visdb.seesaw.datasources.DbSupport.DbReader;
-import dev.visdb.seesaw.datasources.DbSupport.DbUpdater;
-import dev.visdb.seesaw.datasources.DbSupport.FunctionSQL;
-import dev.visdb.seesaw.datasources.DbSupport.RunnableSQL;
+import dev.visdb.seesaw.datasources.ColumnInfo;
+import dev.visdb.seesaw.datasources.ColumnReader;
+import dev.visdb.seesaw.datasources.ColumnUpdater;
+import dev.visdb.seesaw.datasources.SqlFunction;
+import dev.visdb.seesaw.datasources.SqlRunnable;
 import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.datasources.RowSetOps.DbUpdate;
 import dev.visdb.seesaw.datasources.SqlConversionException;
@@ -274,8 +275,8 @@ final class SsCommon {
   /** true for component bound with RowSet not null. */
   boolean fullyBound;
 
-  private DbReader<RowSet, Integer, SsComponent> columnReader;
-  private DbUpdater<RowSet, Integer, SsComponent, Object> columnUpdater;
+  private ColumnReader columnReader;
+  private ColumnUpdater columnUpdater;
 
   private Decorator decorator;
 
@@ -287,7 +288,7 @@ final class SsCommon {
   // DO NOT CHANGE restoreOnError WITHOUT VISITING setColumn
   // AND if(!isResotreOnError()). Flag must be controlled in
   // conjunction with SsTextSupport and any other callers
-  // to setColumn(DbUpdater
+  // to setColumn(ColumnUpdater
   private final boolean restoreOnError = false; // easiest/safest?
 
   private boolean beepOnError = true;
@@ -595,9 +596,20 @@ final class SsCommon {
     updateSsComponent();
   }
 
+  /**
+   * The bound column's type, as DbSupport says to treat it; see
+   * {@link RowSetOps#columnInfo(java.sql.ResultSet, int)}.
+   */
+  private JDBCType boundColumnType() throws SQLException {
+    int idx = RowSetOps.getColumnIndex(getRowSet(), columnName);
+    Optional<ColumnInfo> info = RowSetOps.columnInfo(getRowSet(), idx);
+    return info.isPresent() ? info.get().type()
+           : JDBCType.valueOf(RowSetOps.getColumnType(getRowSet(), columnName));
+  }
+
   private void completeBind() {
     try {
-      columnJDBCType = JDBCType.valueOf(RowSetOps.getColumnType(getRowSet(), columnName));
+      columnJDBCType = boundColumnType();
 
       // isNullable used a lot. Do it here.
       isNullable = RowSetOps.isNullable(getRowSet(), columnName);
@@ -628,7 +640,7 @@ final class SsCommon {
 
     // Verify same ColumnType and nullability
     try {
-      JDBCType typ = JDBCType.valueOf(RowSetOps.getColumnType(getRowSet(), columnName));
+      JDBCType typ = boundColumnType();
       if (columnJDBCType != typ)
         throw new IllegalArgumentException(JDBCTypeMismatch(columnJDBCType, typ));
       boolean nulbl = RowSetOps.isNullable(getRowSet(), columnName).get();
@@ -759,15 +771,15 @@ final class SsCommon {
   }
 
   Object getColumn() throws SQLException {
-    Objects.requireNonNull(getColumnReader(), "No DbReader for column");
+    Objects.requireNonNull(getColumnReader(), "No ColumnReader for column");
     return RowSetOps.getColumn(ssComponent);
   }
 
-  DbReader<RowSet, Integer, SsComponent> getColumnReader() {
+  ColumnReader getColumnReader() {
     return columnReader;
   }
 
-  void setColumnReader(DbReader<RowSet, Integer, SsComponent> columnReader) {
+  void setColumnReader(ColumnReader columnReader) {
     // TODO: Want some checking like this, but there may be special circumstances.
     //       For example, handling LONGVARCHAR may want stream.
     // TODO: Need plugin support?
@@ -781,7 +793,7 @@ final class SsCommon {
    * Typically used by a component listener. It avoids extra RowSet events.
    * @param r code that changes the database
    */
-  void dbChange(RunnableSQL r) throws SQLException {
+  void dbChange(SqlRunnable r) throws SQLException {
     if (rowsModel.getRowSet() == null)
       return;
     if (!checkRowOK())
@@ -840,7 +852,7 @@ final class SsCommon {
    *                      RowSet
    */
   boolean setColumn(Object val) {
-    Objects.requireNonNull(getColumnUpdater(), "No DbUpdater for column");
+    Objects.requireNonNull(getColumnUpdater(), "No ColumnUpdater for column");
     return setColumn(val, (value) -> RowSetOps.updateColumn(getSsComponent(), value));
   }
 
@@ -851,7 +863,7 @@ final class SsCommon {
    * @param value value to write to bound database column
    * @return true if no error
    */
-  private boolean setColumn(Object value, FunctionSQL<Object, DbUpdate> updater) {
+  private boolean setColumn(Object value, SqlFunction<Object, DbUpdate> updater) {
     logger.log(DEBUG, () -> sf("%s: '%s' {%s}", getColumnForLog(), value, JStuff.getCaller(4)));
     try {
       UndoRedo.captureInitialValue(getSsComponent());
@@ -881,11 +893,11 @@ final class SsCommon {
     return ok;
   }
 
-  DbUpdater<RowSet, Integer, SsComponent, Object> getColumnUpdater() {
+  ColumnUpdater getColumnUpdater() {
     return columnUpdater;
   }
 
-  void setColumnUpdater(DbUpdater<RowSet, Integer, SsComponent, Object> columnUpdater) {
+  void setColumnUpdater(ColumnUpdater columnUpdater) {
     this.columnUpdater = columnUpdater;
   }
 

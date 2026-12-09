@@ -532,9 +532,9 @@ public class RowSetOps {
     Objects.requireNonNull(rsc);
 
     if (rsc instanceof SsComponent comp) {
-      DbSupport.DbReader<RowSet, Integer, SsComponent> columnReader = comp.getColumnReader();
+      ColumnReader columnReader = comp.getColumnReader();
       if (columnReader != null)
-        return comp.getColumnReader().apply(comp.getRowSet(), comp.getColumnIndex(), comp);
+        return columnReader.read(comp.getRowSet(), comp.getColumnIndex(), comp);
     }
 
     return readColumn(rsc.getRowSet(), rsc.getColumnIndex());
@@ -559,6 +559,7 @@ public class RowSetOps {
    *     loses fraction of second digits after the milliseconds of a TIME,
    *     moves a time in the JVM's DST gap, and changes dates before 1582.
    * </ol>
+   * Steps 1 and 2 are skipped if {@link DbSupport#supportsJavaTime()} is false.
    * The step that works is logged, INFO, for each row set and column;
    * again only if the step changes, for example on the insert row.
    * @param rowSet row set
@@ -579,7 +580,8 @@ public class RowSetOps {
     ReadSteps steps = readSteps(rowSet);
     Temporal t = null;
     int step = 0;
-    if (!steps.typedGetObjectUnsupported) {
+    boolean javaTimeOK = supportsJavaTime();
+    if (javaTimeOK && !steps.typedGetObjectUnsupported) {
       try {
         t = rowSet.getObject(columnIndex, javaTime);
         step = 1;
@@ -589,7 +591,7 @@ public class RowSetOps {
         // try the next step
       }
     }
-    if (step == 0) {
+    if (step == 0 && javaTimeOK) {
       ResultSet rs = driverResultSet(rowSet);
       if (rs != null) {
         try {
@@ -659,13 +661,84 @@ public class RowSetOps {
     }
   }
 
-  private static Temporal parseDateTime(String text, JDBCType jdbcType) {
-    DbSupport dbSupport;
+  /** The DbSupport, or null if none is set. */
+  private static DbSupport dbSupportOrNull() {
     try {
-      dbSupport = SsUtils.dbSupport();
+      return SsUtils.dbSupport();
     } catch (IllegalStateException ex) {
-      dbSupport = null;
+      return null;
     }
+  }
+
+  private static boolean supportsJavaTime() {
+    DbSupport dbSupport = dbSupportOrNull();
+    return dbSupport == null || dbSupport.supportsJavaTime();
+  }
+
+  /**
+   * For a driver without java.time, see {@link DbSupport#supportsJavaTime()},
+   * the java.sql value for a LocalDate, LocalTime or LocalDateTime;
+   * otherwise the value. A java.sql.Time keeps milliseconds.
+   */
+  static Object toDriverValue(Object value) {
+    if (!(value instanceof Temporal) || supportsJavaTime())
+      return value;
+    return switch (value) {
+      case LocalDate ld -> java.sql.Date.valueOf(ld);
+      case LocalDateTime ldt -> java.sql.Timestamp.valueOf(ldt);
+      case LocalTime lt -> new java.sql.Time(java.sql.Time.valueOf(lt).getTime()
+                                              + lt.getNano() / 1_000_000);
+      default -> value;
+    };
+  }
+
+  /**
+   * The column's info: its type, digit limits and rounding; from
+   * {@link DbSupport#columnInfo(ResultSetMetaData, int)}, or from the
+   * metadata alone if no DbSupport is set.
+   * The result is cached for each result set and column; a
+   * {@link dev.visdb.seesaw.navigate.RowsModel} clears its RowSet's entries
+   * when the RowSet changes, for example on execute. Otherwise see
+   * {@link #clearColumnInfo(ResultSet)}.
+   * @param resultSet result set, typically a RowSet
+   * @param column column, starting at 1
+   * @return the info, or empty if the metadata can't be read
+   */
+  public static Optional<ColumnInfo> columnInfo(ResultSet resultSet, int column) {
+    Map<Integer, ColumnInfo> map = columnInfoCache.computeIfAbsent(
+        resultSet, rs -> new ConcurrentHashMap<>());
+    ColumnInfo info = map.get(column);
+    if (info == null) {
+      try {
+        ResultSetMetaData md = resultSet.getMetaData();
+        DbSupport dbSupport = dbSupportOrNull();
+        info = dbSupport != null ? dbSupport.columnInfo(md, column)
+               : ColumnInfo.fromMetaData(md, column, JDBCType.valueOf(md.getColumnType(column)),
+                                         Optional.empty());
+        map.put(column, info);
+      } catch (SQLException | RuntimeException ex) {
+        logger.log(WARNING, () -> sf("%s column %d: no column info: %s",
+                                     SsUtils.objectID(resultSet), column, ex));
+        return Optional.empty();
+      }
+    }
+    return Optional.of(info);
+  }
+
+  /**
+   * Forget the cached {@link #columnInfo(ResultSet, int)} of the result set;
+   * use when its metadata may have changed.
+   * @param resultSet result set
+   */
+  public static void clearColumnInfo(ResultSet resultSet) {
+    columnInfoCache.remove(resultSet);
+  }
+
+  private static final Map<ResultSet, Map<Integer, ColumnInfo>> columnInfoCache
+      = Collections.synchronizedMap(new WeakHashMap<>());
+
+  private static Temporal parseDateTime(String text, JDBCType jdbcType) {
+    DbSupport dbSupport = dbSupportOrNull();
     return dbSupport != null ? dbSupport.parseDateTime(text, jdbcType)
                              : DbSupport.parseIsoDateTime(text, jdbcType);
   }
@@ -842,7 +915,7 @@ public class RowSetOps {
    */
   public static Object getColumn(SsComponent comp) throws SQLException {
     return UndoRedo.isUndoRedoEnabled(comp) ? UndoRedo.fetchCurrentChange(comp).value()
-                                            : DbSupport.runDbReader(comp);
+                                            : runColumnReader(comp);
   }
 
   ///////////////////////////////////////////////////////////////////////
@@ -919,6 +992,52 @@ public class RowSetOps {
       rs.updateString(comp.getColumnIndex(), updatedValue + "_ForceConflict");
       rs.updateRow();
     }
+  }
+
+  /**
+   * Run the component's {@link ColumnReader} to get the value to return.
+   * See {@link SsComponent#getColumnReader()}.
+   *
+   * @param comp
+   * @return the value read by the ColumnReader
+   * @throws java.sql.SQLException
+   */
+  public static Object runColumnReader(SsComponent comp) throws SQLException {
+    // Note that the columnReader implementations typically ignores the
+    // comp argument, but there for special cases.
+    return comp.getColumnReader().read(comp.getRowSet(), comp.getColumnIndex(), comp);
+  }
+
+  /**
+   * Run the component's {@link ColumnUpdater} to update the column with the
+   * specified value.
+   * See {@link SsComponent#getColumnUpdater()}.
+   * Throws if nothing written.
+   *
+   * @param comp
+   * @param value
+   * @return actual item written to the database, after possible conversions.
+   * @throws SQLException
+   */
+  public static DbUpdate runColumnUpdater(SsComponent comp, Object value) throws SQLException {
+    return runColumnUpdater(comp, value, comp.getColumnUpdater());
+  }
+
+  /**
+   * For the typical simple cases run the columnUpdater to set the value.
+   * Note that the columnUpdater typically ignores the comp argument, but
+   * there for special cases.
+   *
+   * @param comp
+   * @param value
+   * @param columnUpdater
+   * @return actual item written to the database, throws if nothing written
+   * @throws SQLException
+   */
+  private static DbUpdate runColumnUpdater(SsComponent comp, Object value,
+                                           ColumnUpdater columnUpdater)
+      throws SQLException {
+    return columnUpdater.update(comp.getRowSet(), comp.getColumnIndex(), comp, value);
   }
 
   /**
@@ -1040,6 +1159,11 @@ public class RowSetOps {
         //		 SSFormattedTextField, SSCommon
         // NOTE: in following should mention column name
         throw new SqlNullException("Null values are not allowed for this field.");
+      } else if (updatedValue.isEmpty() && dbSupportOrNull() instanceof DbSupport dbs
+                 && dbs.emptyStringIsNull()) {
+        // The database would store null, and reject it on save.
+        throw new SqlNullException(
+            "Empty text is stored as null, which is not allowed for this field.");
       }
     }
     assert (updatedValue != null);
@@ -1070,7 +1194,7 @@ public class RowSetOps {
     if (dbValue == null)
       throw new SqlConversionException(sf("'%s' is not a valid %s for %s",
                                           updatedValue, jdbcType, comp.getColumnForLog()));
-    rowSet.updateObject(columnIndex, dbValue);
+    rowSet.updateObject(columnIndex, toDriverValue(dbValue));
     return new DbUpdate(dbValue);
   } // end protected void updateColumnText(String _updatedValue, String _columnName)
 
@@ -1200,7 +1324,7 @@ public class RowSetOps {
    * @throws SQLException
    */
   public static DbUpdate updateColumn(SsComponent comp, Object value) throws SQLException {
-    DbUpdate dbUpdate = DbSupport.runDbUpdater(comp, value);
+    DbUpdate dbUpdate = runColumnUpdater(comp, value);
     return dbUpdate;
   }
 
@@ -1246,7 +1370,7 @@ public class RowSetOps {
   private static void updateColumnObjectDirect(RowSet rowSet, int columnIndex, Object value,
                                                JDBCType type) throws SQLException {
     if (Boolean.TRUE)
-      rowSet.updateObject(columnIndex, value);
+      rowSet.updateObject(columnIndex, toDriverValue(value));
     else
       RowSetOps_NOT_USED.updateColumnObject2(rowSet, columnIndex, value, type);
   }
@@ -1268,7 +1392,7 @@ public class RowSetOps {
   public static void updateColumnObjectDirect(RowSet rowSet, int columnIndex, Object value)
       throws SQLException {
     if (Boolean.TRUE)
-      rowSet.updateObject(columnIndex, value);
+      rowSet.updateObject(columnIndex, toDriverValue(value));
     else
       RowSetOps_NOT_USED.updateColumnObject2(rowSet, columnIndex, value,
                                              getJDBCColumnType(rowSet, columnIndex));

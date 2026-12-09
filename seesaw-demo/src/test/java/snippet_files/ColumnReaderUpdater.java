@@ -19,7 +19,7 @@ import dev.visdb.seesaw.utils.SsComponent;
  * x
  */
 @SuppressWarnings("serial")
-public class DbReaderDbUpdater extends JCheckBox implements SsComponent {
+public class ColumnReaderUpdater extends JCheckBox implements SsComponent {
   @SuppressWarnings("unused")
   void F() {
     // @start region=setColumnReader
