@@ -45,3 +45,7 @@ tags
 TAGS
 .DS_Store
 Thumbs.db
+
+# seesaw-tools run directory: output and connection properties
+seesaw-tools/work/out/
+seesaw-tools/work/*.properties

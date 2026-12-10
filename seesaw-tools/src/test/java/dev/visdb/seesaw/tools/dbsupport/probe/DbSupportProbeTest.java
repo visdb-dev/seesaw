@@ -1,0 +1,170 @@
+/* *****************************************************************************
+ * Portions created by Ernie Rael are
+ * Copyright (C) 2026 Ernie Rael.  All Rights Reserved.
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org.
+ *
+ * Contributor(s): Ernie Rael <errael@raelity.com>
+ * ****************************************************************************/
+package dev.visdb.seesaw.tools.dbsupport.probe;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.visdb.seesaw.tools.dbsupport.CommandLine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Run the probe against an in-memory H2.
+ */
+class DbSupportProbeTest {
+  private static final String URL = "jdbc:h2:mem:probetest;DB_CLOSE_DELAY=-1";
+
+  @TempDir
+  Path tmp;
+
+  private final ByteArrayOutputStream outBytes = new ByteArrayOutputStream();
+  private final ByteArrayOutputStream errBytes = new ByteArrayOutputStream();
+
+  private int run(String... args) {
+    outBytes.reset();
+    errBytes.reset();
+    return DbSupportProbe.run(args, new PrintStream(outBytes, true, StandardCharsets.UTF_8),
+                              new PrintStream(errBytes, true, StandardCharsets.UTF_8));
+  }
+
+  private String out() {
+    return outBytes.toString(StandardCharsets.UTF_8);
+  }
+
+  private String err() {
+    return errBytes.toString(StandardCharsets.UTF_8);
+  }
+
+  @Test
+  void probeH2() throws Exception {
+    Path out = tmp.resolve("h2");
+    Path saved = tmp.resolve("probe-results");
+    assertThat(run("--url", URL, "--user", "sa", "--no-password", "--out", out.toString(),
+                   "--save-to", saved.toString())).as(err()).isZero();
+    for (String f : List.of("facts.json", "report.md", "probe.log", "H2DbSupport.java",
+                            "H2DbSupportCreator.java", "snippets/createRownumQuery.java",
+                            "snippets/fractionRounding.java"))
+      assertThat(out.resolve(f)).exists();
+
+    Facts facts = Facts.read(out.resolve("facts.json"));
+    for (Map<String, Object> c : facts.checks())
+      assertThat(c.get("status")).as(c.get("id") + " " + c.get("reason")).isEqualTo("ok");
+    assertThat(facts.dbId()).isEqualTo("h2");
+    assertThat(facts.str("rownum.form")).isEqualTo("ROWNUM()");
+    assertThat(facts.str("rounding.DECIMAL")).isEqualTo("HALF_UP");
+    assertThat(facts.str("rounding.TIME")).isEqualTo("HALF_UP");
+    assertThat(facts.str("rounding.TIMESTAMP")).isEqualTo("HALF_UP");
+    assertThat(facts.str("time.midnight")).isEqualTo("clamps to 23:59:59.9");
+    assertThat(facts.str("timestamp.midnight")).isEqualTo("carries to 2027-01-01 00:00:00");
+    assertThat(facts.get("javatime.supported")).isEqualTo(true);
+    assertThat(facts.get("getString.isoParses")).isEqualTo(true);
+    assertThat(facts.get("text.emptyStringIsNull")).isEqualTo(false);
+    assertThat(facts.get("rowset.jdbcRowSetWorks")).isEqualTo(true);
+    assertThat(facts.list("o2.candidates")).isEmpty();
+
+    String report = Files.readString(out.resolve("report.md"));
+    assertThat(report).contains("## Summary", "## Suggested DbSupport overrides", "### P10");
+    assertThat(saved.resolve("h2").resolve(facts.resultName() + ".json")).exists();
+    assertThat(saved.resolve("h2").resolve(facts.resultName() + ".md")).exists();
+
+    // The tables are dropped
+    try (Connection conn = DriverManager.getConnection(URL, "sa", "");
+         ResultSet rs = conn.getMetaData().getTables(null, null, "SSPROBE%", null)) {
+      assertThat(rs.next()).isFalse();
+    }
+
+    // --emit-from the saved result
+    assertThat(run("--emit-from", saved.toString(), "--method", "fractionRounding")).isZero();
+    assertThat(out()).contains("// ==== h2", "Optional.of(RoundingMode.HALF_UP)");
+  }
+
+  @Test
+  void setupOnlyNoSetupCleanup() throws Exception {
+    String url = "jdbc:h2:mem:setuptest;DB_CLOSE_DELAY=-1";
+    String[] conn = {"--url", url, "--user", "sa", "--no-password"};
+    assertThat(run(cat(conn, "--setup-only", "--out", tmp.resolve("a").toString())))
+        .as(err()).isZero();
+    assertThat(tableCount(url)).isEqualTo(24);
+    assertThat(run(cat(conn, "--no-setup", "--checks", "p1,P4", "--out",
+                       tmp.resolve("b").toString()))).as(err()).isZero();
+    assertThat(tableCount(url)).isEqualTo(24);
+    Facts facts = Facts.read(tmp.resolve("b").resolve("facts.json"));
+    assertThat(facts.checks()).extracting(c -> c.get("id")).containsExactly("P0", "P1", "P4");
+    assertThat(facts.str("rownum.form")).isEqualTo("ROWNUM()");
+    assertThat(run(cat(conn, "--cleanup"))).isZero();
+    assertThat(tableCount(url)).isZero();
+  }
+
+  private static int tableCount(String url) throws Exception {
+    try (Connection conn = DriverManager.getConnection(url, "sa", "");
+         ResultSet rs = conn.getMetaData().getTables(null, null, "SSPROBE%", null)) {
+      int n = 0;
+      while (rs.next())
+        n++;
+      return n;
+    }
+  }
+
+  private static String[] cat(String[] a, String... b) {
+    String[] r = new String[a.length + b.length];
+    System.arraycopy(a, 0, r, 0, a.length);
+    System.arraycopy(b, 0, r, a.length, b.length);
+    return r;
+  }
+
+  @Test
+  void printSetup() {
+    assertThat(run("--print-setup", "--db", "mysql")).isZero();
+    assertThat(out()).contains("CREATE TABLE SSPROBE_TS1 (ID INTEGER NOT NULL PRIMARY KEY,"
+                               + " V DATETIME(1));",
+                               "INSERT INTO SSPROBE_ROWS (ID, NAME) VALUES (1, 'd');");
+  }
+
+  @Test
+  void usage() {
+    assertThat(run()).isEqualTo(2);
+    assertThat(err()).contains("usage: DbSupportProbe");
+    assertThat(run("--bogus")).isEqualTo(2);
+    assertThat(err()).contains("unknown option");
+    assertThat(run("--url")).isEqualTo(2);
+    assertThat(run("--emit-from", tmp.toString(), "--method", "nope")).isEqualTo(2);
+    assertThat(err()).contains("unknown method nope");
+    assertThat(run("--checks", "P99", "--url", URL, "--no-password")).isEqualTo(2);
+  }
+
+  /** Every option is in the help and in the README. */
+  @Test
+  void helpCoversEveryOption() throws Exception {
+    assertThat(run("--help")).isZero();
+    String help = out();
+    String readme = Files.readString(Path.of("README.md"));
+    CommandLine cl = DbSupportProbe.commandLine();
+    for (CommandLine.Option o : cl.options()) {
+      assertThat(help).contains("--" + o.name());
+      assertThat(readme).as("README.md documents --" + o.name()).contains("--" + o.name());
+    }
+    assertThat(run("-h")).isZero();
+    assertThat(out()).isEqualTo(help);
+  }
+}
+// vi: sw=2 ts=8
