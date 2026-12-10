@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>dev.visdb.seesaw</groupId>
+    <artifactId>visdb-seesaw</artifactId>
+    <version>${revision}</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>seesaw-tools</artifactId>
+  <packaging>jar</packaging>
+
+  <name>${group_abbrev}${project.artifactId}</name>
+
+  <description>
+    Command line tools for SeeSaw: DbSupportProbe finds how a database
+    differs from DbSupport's defaults. Run from a checkout; see README.md
+    and the work directory. Not published.
+  </description>
+
+  <properties>
+    <maven.deploy.skip>true</maven.deploy.skip>
+    <!-- JdbcRowSetImpl(Connection), for the probe's P3 check and its test -->
+    <rowset.exports>--add-exports java.sql.rowset/com.sun.rowset=ALL-UNNAMED</rowset.exports>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>dev.visdb.seesaw</groupId>
+      <artifactId>seesaw</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>gnu.getopt</groupId>
+      <artifactId>java-getopt</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>${rowset.exports}</argLine>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+</project>
+<!-- vi: set sw=2 ts=8: -->

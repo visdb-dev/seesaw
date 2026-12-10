@@ -18,4 +18,8 @@ flattened-pom.xml
 
 tags
 
+# seesaw-tools run directory: output and connection properties
+seesaw-tools/work/out/
+seesaw-tools/work/*.properties
+
 syntax: rootglob

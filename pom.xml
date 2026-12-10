@@ -28,6 +28,7 @@
     <module>seesaw</module>
     <module>seesaw-demo</module>
     <module>contrib</module>
+    <module>seesaw-tools</module>
   </modules>
 
   <licenses>
