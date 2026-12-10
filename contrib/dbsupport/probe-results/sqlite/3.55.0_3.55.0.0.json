@@ -1,0 +1,1025 @@
+{
+  "format" : 1,
+  "tool" : {
+    "name" : "DbSupportProbe",
+    "seesaw" : "0.5.2"
+  },
+  "date" : "2026-12-10T01:24:30Z",
+  "setup" : {
+    "mode" : "auto",
+    "tables" : {
+      "rows" : "ID INTEGER NOT NULL PRIMARY KEY, NAME VARCHAR(20)",
+      "nokey" : "ID INTEGER, NAME VARCHAR(20)",
+      "gen" : "ID SERIAL PRIMARY KEY, NAME VARCHAR(20)",
+      "dec52" : {
+        "DECIMAL(5,2)" : "created"
+      },
+      "num102" : {
+        "NUMERIC(10,2)" : "created"
+      },
+      "numeric" : {
+        "NUMERIC" : "created"
+      },
+      "smallint" : {
+        "SMALLINT" : "created"
+      },
+      "integer" : {
+        "INTEGER" : "created"
+      },
+      "bigint" : {
+        "BIGINT" : "created"
+      },
+      "float" : {
+        "FLOAT" : "created"
+      },
+      "real" : {
+        "REAL" : "created"
+      },
+      "double" : {
+        "DOUBLE PRECISION" : "created"
+      },
+      "date" : {
+        "DATE" : "created"
+      },
+      "time" : {
+        "TIME" : "created"
+      },
+      "time1" : {
+        "TIME(1)" : "created"
+      },
+      "time3" : {
+        "TIME(3)" : "created"
+      },
+      "ts" : {
+        "TIMESTAMP" : "created"
+      },
+      "ts1" : {
+        "TIMESTAMP(1)" : "created"
+      },
+      "ts6" : {
+        "TIMESTAMP(6)" : "created"
+      },
+      "vc5" : {
+        "VARCHAR(5)" : "created"
+      },
+      "vc5nn" : {
+        "VARCHAR(5) NOT NULL" : "created"
+      },
+      "bool" : {
+        "BOOLEAN" : "created"
+      },
+      "intarr" : {
+        "INTEGER ARRAY" : "created"
+      },
+      "vcarr" : {
+        "VARCHAR(10) ARRAY" : "SQLiteException: [SQLITE_ERROR] SQL error or missing database (near \"ARRAY\": syntax error)",
+        "VARCHAR(10)[]" : "SQLiteException: [SQLITE_ERROR] SQL error or missing database (near \"[]\": syntax error)",
+        "VARCHAR[]" : "created"
+      }
+    }
+  },
+  "checks" : [ {
+    "id" : "P0",
+    "title" : "Environment",
+    "status" : "ok",
+    "facts" : {
+      "db.productName" : "SQLite",
+      "db.productVersion" : "3.55.0",
+      "db.id" : "sqlite",
+      "db.majorVersion" : 3,
+      "db.minorVersion" : 55,
+      "driver.name" : "SQLite JDBC",
+      "driver.version" : "3.55.0.0",
+      "driver.majorVersion" : 3,
+      "driver.minorVersion" : 55,
+      "jdbc.majorVersion" : 4,
+      "jdbc.minorVersion" : 2,
+      "jdk.version" : "21.0.13.1",
+      "url" : "jdbc:sqlite:/tmp/runs/p.sqlite",
+      "identifiers.quote" : "\"",
+      "identifiers.case" : "mixed",
+      "transactions.defaultIsolation" : 8,
+      "typeInfo.names" : [ "NULL", "INTEGER", "REAL", "TEXT", "BLOB" ],
+      "seesaw.dbSupport" : "dev.visdb.seesaw.datasources.products.DbSupportBase"
+    },
+    "attempts" : [ ]
+  }, {
+    "id" : "P1",
+    "title" : "Row number query",
+    "status" : "ok",
+    "facts" : {
+      "rownum.unorderedRepeatable" : true,
+      "rownum.forms" : {
+        "ROWNUM()" : "error: SQLiteException: [SQLITE_ERROR] SQL error or missing database (no such function: ROWNUM)",
+        "ROWNUM" : "error: SQLiteException: [SQLITE_ERROR] SQL error or missing database (no such column: ROWNUM)",
+        "ROW_NUMBER() OVER ()" : "match",
+        "ROW_NUMBER() OVER (ORDER BY (SELECT NULL))" : "match",
+        "user variable" : "error: SQLiteException: [SQLITE_ERROR] SQL error or missing database (unrecognized token: \":\")"
+      },
+      "rownum.form" : "ROW_NUMBER() OVER ()",
+      "rownum.template" : "SELECT * FROM (SELECT {cols}, ROW_NUMBER() OVER () AS {rn} FROM {table}) q {trailing}"
+    },
+    "attempts" : [ {
+      "what" : "unordered positions",
+      "sql" : "SELECT ID FROM SSPROBE_ROWS",
+      "result" : [ 1, 2, 3, 4, 5, 6 ]
+    }, {
+      "what" : "ROWNUM()",
+      "sql" : "SELECT ID, NAME, ROWNUM() AS RN FROM SSPROBE_ROWS ORDER BY NAME",
+      "error" : {
+        "message" : "SQLiteException: [SQLITE_ERROR] SQL error or missing database (no such function: ROWNUM)",
+        "sqlState" : null,
+        "vendorCode" : 1
+      }
+    }, {
+      "what" : "ROWNUM",
+      "sql" : "SELECT ID, NAME, ROWNUM AS RN FROM SSPROBE_ROWS ORDER BY NAME",
+      "error" : {
+        "message" : "SQLiteException: [SQLITE_ERROR] SQL error or missing database (no such column: ROWNUM)",
+        "sqlState" : null,
+        "vendorCode" : 1
+      }
+    }, {
+      "what" : "ROW_NUMBER() OVER ()",
+      "sql" : "SELECT * FROM (SELECT ID, NAME, ROW_NUMBER() OVER () AS RN FROM SSPROBE_ROWS) q ORDER BY NAME",
+      "result" : "match: ID->RN [4->4, 2->2, 6->6, 1->1, 5->5, 3->3]"
+    }, {
+      "what" : "ROW_NUMBER() OVER (ORDER BY (SELECT NULL))",
+      "sql" : "SELECT * FROM (SELECT ID, NAME, ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS RN FROM SSPROBE_ROWS) q ORDER BY NAME",
+      "result" : "match: ID->RN [4->4, 2->2, 6->6, 1->1, 5->5, 3->3]"
+    }, {
+      "what" : "user variable",
+      "sql" : "SELECT * FROM (SELECT ID, NAME, @ssprobe_rn := @ssprobe_rn + 1 AS RN FROM SSPROBE_ROWS, (SELECT @ssprobe_rn := 0) r0) q ORDER BY NAME",
+      "error" : {
+        "message" : "SQLiteException: [SQLITE_ERROR] SQL error or missing database (unrecognized token: \":\")",
+        "sqlState" : null,
+        "vendorCode" : 1
+      }
+    } ]
+  }, {
+    "id" : "P2",
+    "title" : "Array element type",
+    "status" : "n/a",
+    "reason" : "no ARRAY column could be created",
+    "facts" : {
+      "array.intarr" : {
+        "jdbcType" : "NUMERIC",
+        "typeName" : "INTEGER ARRAY",
+        "expected" : "INTEGER",
+        "default" : "not reported as ARRAY"
+      },
+      "array.vcarr" : {
+        "jdbcType" : "NUMERIC",
+        "typeName" : "VARCHAR[]",
+        "expected" : "VARCHAR",
+        "default" : "not reported as ARRAY"
+      },
+      "array.elementTypeMethod" : "n/a"
+    },
+    "attempts" : [ ]
+  }, {
+    "id" : "P3",
+    "title" : "rowSet.getStatement().getResultSet()",
+    "status" : "ok",
+    "facts" : {
+      "rowset.fromConnection" : {
+        "error" : "error: NullPointerException: Cannot invoke \"Object.toString()\" because the return value of \"com.sun.rowset.JdbcRowSetResourceBundle.handleGetObject(String)\" is null",
+        "explanation" : "JdbcRowSetImpl.execute failed; the driver refused the row set's statement, probably TYPE_SCROLL_INSENSITIVE and CONCUR_UPDATABLE, and a JDK bug replaced its SQLException with this NullPointerException"
+      },
+      "rowset.fromUrl" : {
+        "error" : "error: NullPointerException: Cannot invoke \"Object.toString()\" because the return value of \"com.sun.rowset.JdbcRowSetResourceBundle.handleGetObject(String)\" is null",
+        "explanation" : "JdbcRowSetImpl.execute failed; the driver refused the row set's statement, probably TYPE_SCROLL_INSENSITIVE and CONCUR_UPDATABLE, and a JDK bug replaced its SQLException with this NullPointerException"
+      },
+      "rowset.jdbcRowSetWorks" : false
+    },
+    "attempts" : [ {
+      "what" : "from connection",
+      "sql" : "SELECT ID, NAME FROM SSPROBE_ROWS",
+      "error" : {
+        "message" : "NullPointerException: Cannot invoke \"Object.toString()\" because the return value of \"com.sun.rowset.JdbcRowSetResourceBundle.handleGetObject(String)\" is null"
+      }
+    }, {
+      "what" : "from URL",
+      "sql" : "SELECT ID, NAME FROM SSPROBE_ROWS",
+      "error" : {
+        "message" : "NullPointerException: Cannot invoke \"Object.toString()\" because the return value of \"com.sun.rowset.JdbcRowSetResourceBundle.handleGetObject(String)\" is null"
+      }
+    } ]
+  }, {
+    "id" : "P4",
+    "title" : "Fraction rounding",
+    "status" : "ok",
+    "facts" : {
+      "rounding.DECIMAL" : "keeps all digits",
+      "rounding.DECIMAL.byMethod" : {
+        "literal" : "keeps all digits",
+        "setBigDecimal" : "keeps all digits"
+      },
+      "rounding.TIME" : "keeps all digits",
+      "rounding.TIME.byMethod" : {
+        "literal" : "keeps all digits",
+        "setObject" : "keeps all digits"
+      },
+      "time.midnight" : "keeps all digits",
+      "time.midnight.byMethod" : {
+        "literal" : "keeps all digits",
+        "setObject" : "keeps all digits"
+      },
+      "rounding.TIMESTAMP" : "keeps all digits",
+      "rounding.TIMESTAMP.byMethod" : {
+        "literal" : "keeps all digits",
+        "setObject" : "keeps all digits"
+      },
+      "timestamp.midnight" : "keeps all digits"
+    },
+    "attempts" : [ {
+      "what" : "DECIMAL(5,2) literal",
+      "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (1, 1.005)",
+      "result" : "1.005"
+    }, {
+      "what" : "DECIMAL(5,2) literal",
+      "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (2, 1.015)",
+      "result" : "1.015"
+    }, {
+      "what" : "DECIMAL(5,2) literal",
+      "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (3, -1.005)",
+      "result" : "-1.005"
+    }, {
+      "what" : "DECIMAL(5,2) literal",
+      "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (4, 1.006)",
+      "result" : "1.006"
+    }, {
+      "what" : "DECIMAL(5,2) literal",
+      "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (5, 1.004)",
+      "result" : "1.004"
+    }, {
+      "what" : "DECIMAL(5,2) setBigDecimal",
+      "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (?, ?) -- 1.005",
+      "result" : "1.005"
+    }, {
+      "what" : "DECIMAL(5,2) setBigDecimal",
+      "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (?, ?) -- 1.015",
+      "result" : "1.015"
+    }, {
+      "what" : "DECIMAL(5,2) setBigDecimal",
+      "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (?, ?) -- -1.005",
+      "result" : "-1.005"
+    }, {
+      "what" : "DECIMAL(5,2) setBigDecimal",
+      "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (?, ?) -- 1.006",
+      "result" : "1.006"
+    }, {
+      "what" : "DECIMAL(5,2) setBigDecimal",
+      "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (?, ?) -- 1.004",
+      "result" : "1.004"
+    }, {
+      "what" : "TIME(1) literal",
+      "sql" : "INSERT INTO SSPROBE_TIME1 (ID, V) VALUES (1, '10:00:00.85')",
+      "result" : "10:00:00.85"
+    }, {
+      "what" : "TIME(1) literal",
+      "sql" : "INSERT INTO SSPROBE_TIME1 (ID, V) VALUES (2, '10:00:00.95')",
+      "result" : "10:00:00.95"
+    }, {
+      "what" : "TIME(1) literal",
+      "sql" : "INSERT INTO SSPROBE_TIME1 (ID, V) VALUES (3, '10:00:00.96')",
+      "result" : "10:00:00.96"
+    }, {
+      "what" : "TIME(1) literal",
+      "sql" : "INSERT INTO SSPROBE_TIME1 (ID, V) VALUES (4, '10:00:00.94')",
+      "result" : "10:00:00.94"
+    }, {
+      "what" : "TIME(1) setObject",
+      "sql" : "setObject(LocalTime 10:00:00.85)",
+      "result" : "10:00:00.850"
+    }, {
+      "what" : "TIME(1) setObject",
+      "sql" : "setObject(LocalTime 10:00:00.95)",
+      "result" : "10:00:00.950"
+    }, {
+      "what" : "TIME(1) setObject",
+      "sql" : "setObject(LocalTime 10:00:00.96)",
+      "result" : "10:00:00.960"
+    }, {
+      "what" : "TIME(1) setObject",
+      "sql" : "setObject(LocalTime 10:00:00.94)",
+      "result" : "10:00:00.940"
+    }, {
+      "what" : "TIME(1) midnight literal",
+      "sql" : "INSERT INTO SSPROBE_TIME1 (ID, V) VALUES (1, '23:59:59.96')",
+      "result" : "23:59:59.96"
+    }, {
+      "what" : "TIME(1) midnight setObject",
+      "sql" : "setObject(LocalTime 23:59:59.96)",
+      "result" : "23:59:59.960"
+    }, {
+      "what" : "TIMESTAMP(1) literal",
+      "sql" : "INSERT INTO SSPROBE_TS1 (ID, V) VALUES (1, '2026-01-02 10:00:00.85')",
+      "result" : "2026-01-02 10:00:00.85"
+    }, {
+      "what" : "TIMESTAMP(1) literal",
+      "sql" : "INSERT INTO SSPROBE_TS1 (ID, V) VALUES (2, '2026-01-02 10:00:00.95')",
+      "result" : "2026-01-02 10:00:00.95"
+    }, {
+      "what" : "TIMESTAMP(1) literal",
+      "sql" : "INSERT INTO SSPROBE_TS1 (ID, V) VALUES (3, '2026-01-02 10:00:00.96')",
+      "result" : "2026-01-02 10:00:00.96"
+    }, {
+      "what" : "TIMESTAMP(1) literal",
+      "sql" : "INSERT INTO SSPROBE_TS1 (ID, V) VALUES (4, '2026-01-02 10:00:00.94')",
+      "result" : "2026-01-02 10:00:00.94"
+    }, {
+      "what" : "TIMESTAMP(1) setObject",
+      "sql" : "setObject(LocalDateTime 2026-01-02 10:00:00.85)",
+      "result" : "2026-01-02T10:00:00.850"
+    }, {
+      "what" : "TIMESTAMP(1) setObject",
+      "sql" : "setObject(LocalDateTime 2026-01-02 10:00:00.95)",
+      "result" : "2026-01-02T10:00:00.950"
+    }, {
+      "what" : "TIMESTAMP(1) setObject",
+      "sql" : "setObject(LocalDateTime 2026-01-02 10:00:00.96)",
+      "result" : "2026-01-02T10:00:00.960"
+    }, {
+      "what" : "TIMESTAMP(1) setObject",
+      "sql" : "setObject(LocalDateTime 2026-01-02 10:00:00.94)",
+      "result" : "2026-01-02T10:00:00.940"
+    }, {
+      "what" : "TIMESTAMP(1) midnight",
+      "sql" : "INSERT INTO SSPROBE_TS1 (ID, V) VALUES (1, '2026-12-31 23:59:59.96')",
+      "result" : "2026-12-31 23:59:59.96"
+    } ]
+  }, {
+    "id" : "P5",
+    "title" : "java.time",
+    "status" : "ok",
+    "facts" : {
+      "javatime.DATE" : {
+        "setObject" : "ok",
+        "getObject" : "ok"
+      },
+      "javatime.TIME" : {
+        "setObject" : "ok",
+        "getObject" : "ok"
+      },
+      "javatime.TIMESTAMP" : {
+        "setObject" : "ok",
+        "getObject" : "ok"
+      },
+      "javatime.supported" : true
+    },
+    "attempts" : [ {
+      "what" : "DATE getObject",
+      "sql" : "SELECT V FROM SSPROBE_DATE -- getObject(1, LocalDate.class)",
+      "result" : "2026-11-23"
+    }, {
+      "what" : "TIME getObject",
+      "sql" : "SELECT V FROM SSPROBE_TIME -- getObject(1, LocalTime.class)",
+      "result" : "10:15:30"
+    }, {
+      "what" : "TIMESTAMP getObject",
+      "sql" : "SELECT V FROM SSPROBE_TS -- getObject(1, LocalDateTime.class)",
+      "result" : "2026-11-23T10:15:30"
+    } ]
+  }, {
+    "id" : "P6",
+    "title" : "getString text",
+    "status" : "ok",
+    "facts" : {
+      "getString.date" : {
+        "text" : "2026-11-23",
+        "isoParses" : true
+      },
+      "getString.time" : {
+        "text" : "10:15:30",
+        "isoParses" : true
+      },
+      "getString.time3" : {
+        "text" : "10:15:30.123",
+        "isoParses" : true
+      },
+      "getString.ts" : {
+        "text" : "2026-11-23 10:15:30",
+        "isoParses" : true
+      },
+      "getString.ts6" : {
+        "text" : "2026-11-23 10:15:30.123456",
+        "isoParses" : true
+      },
+      "getString.isoParses" : true
+    },
+    "attempts" : [ {
+      "what" : "date",
+      "sql" : "INSERT INTO SSPROBE_DATE (ID, V) VALUES (1, '2026-11-23')",
+      "result" : "2026-11-23"
+    }, {
+      "what" : "time",
+      "sql" : "INSERT INTO SSPROBE_TIME (ID, V) VALUES (1, '10:15:30')",
+      "result" : "10:15:30"
+    }, {
+      "what" : "time3",
+      "sql" : "INSERT INTO SSPROBE_TIME3 (ID, V) VALUES (1, '10:15:30.123')",
+      "result" : "10:15:30.123"
+    }, {
+      "what" : "ts",
+      "sql" : "INSERT INTO SSPROBE_TS (ID, V) VALUES (1, '2026-11-23 10:15:30')",
+      "result" : "2026-11-23 10:15:30"
+    }, {
+      "what" : "ts6",
+      "sql" : "INSERT INTO SSPROBE_TS6 (ID, V) VALUES (1, '2026-11-23 10:15:30.123456')",
+      "result" : "2026-11-23 10:15:30.123456"
+    } ]
+  }, {
+    "id" : "P7",
+    "title" : "Column metadata and digits",
+    "status" : "ok",
+    "facts" : {
+      "column.dec52" : {
+        "declared" : "DECIMAL(5,2)",
+        "jdbcType" : "DECIMAL",
+        "typeName" : "DECIMAL",
+        "precision" : 5,
+        "scale" : 2,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : 3,
+        "fractionDigits" : 2,
+        "getObjectClass" : "java.lang.Double"
+      },
+      "column.num102" : {
+        "declared" : "NUMERIC(10,2)",
+        "jdbcType" : "NUMERIC",
+        "typeName" : "NUMERIC",
+        "precision" : 10,
+        "scale" : 2,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : 8,
+        "fractionDigits" : 2,
+        "getObjectClass" : "java.lang.Double"
+      },
+      "column.numeric" : {
+        "declared" : "NUMERIC",
+        "jdbcType" : "NUMERIC",
+        "typeName" : "NUMERIC",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Double"
+      },
+      "column.smallint" : {
+        "declared" : "SMALLINT",
+        "jdbcType" : "SMALLINT",
+        "typeName" : "SMALLINT",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Integer",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Integer"
+      },
+      "column.integer" : {
+        "declared" : "INTEGER",
+        "jdbcType" : "INTEGER",
+        "typeName" : "INTEGER",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Integer",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Integer"
+      },
+      "column.bigint" : {
+        "declared" : "BIGINT",
+        "jdbcType" : "BIGINT",
+        "typeName" : "BIGINT",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Integer",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Integer"
+      },
+      "column.float" : {
+        "declared" : "FLOAT",
+        "jdbcType" : "FLOAT",
+        "typeName" : "FLOAT",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Double"
+      },
+      "column.real" : {
+        "declared" : "REAL",
+        "jdbcType" : "REAL",
+        "typeName" : "REAL",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Double"
+      },
+      "column.double" : {
+        "declared" : "DOUBLE PRECISION",
+        "jdbcType" : "DOUBLE",
+        "typeName" : "DOUBLE PRECISION",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Double"
+      },
+      "column.date" : {
+        "declared" : "DATE",
+        "jdbcType" : "DATE",
+        "typeName" : "DATE",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.String"
+      },
+      "column.time" : {
+        "declared" : "TIME",
+        "jdbcType" : "VARCHAR",
+        "typeName" : "TIME",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.String"
+      },
+      "column.time1" : {
+        "declared" : "TIME(1)",
+        "jdbcType" : "VARCHAR",
+        "typeName" : "TIME",
+        "precision" : 1,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.String"
+      },
+      "column.time3" : {
+        "declared" : "TIME(3)",
+        "jdbcType" : "VARCHAR",
+        "typeName" : "TIME",
+        "precision" : 3,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.String"
+      },
+      "column.ts" : {
+        "declared" : "TIMESTAMP",
+        "jdbcType" : "TIMESTAMP",
+        "typeName" : "TIMESTAMP",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : 0,
+        "getObjectClass" : "java.lang.String"
+      },
+      "column.ts1" : {
+        "declared" : "TIMESTAMP(1)",
+        "jdbcType" : "TIMESTAMP",
+        "typeName" : "TIMESTAMP",
+        "precision" : 1,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : 0,
+        "getObjectClass" : "java.lang.String"
+      },
+      "column.ts6" : {
+        "declared" : "TIMESTAMP(6)",
+        "jdbcType" : "TIMESTAMP",
+        "typeName" : "TIMESTAMP",
+        "precision" : 6,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : 0,
+        "getObjectClass" : "java.lang.String"
+      },
+      "column.vc5" : {
+        "declared" : "VARCHAR(5)",
+        "jdbcType" : "VARCHAR",
+        "typeName" : "VARCHAR",
+        "precision" : 5,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.String"
+      },
+      "column.bool" : {
+        "declared" : "BOOLEAN",
+        "jdbcType" : "BOOLEAN",
+        "typeName" : "BOOLEAN",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Integer",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Integer"
+      },
+      "columnType.candidates" : [ "time: declared TIME, reported VARCHAR TIME", "time1: declared TIME(1), reported VARCHAR TIME", "time3: declared TIME(3), reported VARCHAR TIME" ],
+      "columnInfo.digitMismatches" : [ "time1: declared TIME(1), ColumnInfo digits -1/-1 from precision 1, scale 0", "time3: declared TIME(3), ColumnInfo digits -1/-1 from precision 3, scale 0", "ts1: declared TIMESTAMP(1), ColumnInfo digits -1/0 from precision 1, scale 0", "ts6: declared TIMESTAMP(6), ColumnInfo digits -1/0 from precision 6, scale 0" ],
+      "o2.candidates" : [ ]
+    },
+    "notes" : [ "Reported types outside the declared family; review columnType.", "ColumnInfo's digits don't match the declaration; review columnInfo." ],
+    "attempts" : [ {
+      "what" : "dec52",
+      "sql" : "SELECT V FROM SSPROBE_DEC52",
+      "result" : {
+        "declared" : "DECIMAL(5,2)",
+        "jdbcType" : "DECIMAL",
+        "typeName" : "DECIMAL",
+        "precision" : 5,
+        "scale" : 2,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : 3,
+        "fractionDigits" : 2,
+        "getObjectClass" : "java.lang.Double"
+      }
+    }, {
+      "what" : "num102",
+      "sql" : "SELECT V FROM SSPROBE_NUM102",
+      "result" : {
+        "declared" : "NUMERIC(10,2)",
+        "jdbcType" : "NUMERIC",
+        "typeName" : "NUMERIC",
+        "precision" : 10,
+        "scale" : 2,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : 8,
+        "fractionDigits" : 2,
+        "getObjectClass" : "java.lang.Double"
+      }
+    }, {
+      "what" : "numeric",
+      "sql" : "SELECT V FROM SSPROBE_NUMERIC",
+      "result" : {
+        "declared" : "NUMERIC",
+        "jdbcType" : "NUMERIC",
+        "typeName" : "NUMERIC",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Double"
+      }
+    }, {
+      "what" : "smallint",
+      "sql" : "SELECT V FROM SSPROBE_SMALLINT",
+      "result" : {
+        "declared" : "SMALLINT",
+        "jdbcType" : "SMALLINT",
+        "typeName" : "SMALLINT",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Integer",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Integer"
+      }
+    }, {
+      "what" : "integer",
+      "sql" : "SELECT V FROM SSPROBE_INTEGER",
+      "result" : {
+        "declared" : "INTEGER",
+        "jdbcType" : "INTEGER",
+        "typeName" : "INTEGER",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Integer",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Integer"
+      }
+    }, {
+      "what" : "bigint",
+      "sql" : "SELECT V FROM SSPROBE_BIGINT",
+      "result" : {
+        "declared" : "BIGINT",
+        "jdbcType" : "BIGINT",
+        "typeName" : "BIGINT",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Integer",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Integer"
+      }
+    }, {
+      "what" : "float",
+      "sql" : "SELECT V FROM SSPROBE_FLOAT",
+      "result" : {
+        "declared" : "FLOAT",
+        "jdbcType" : "FLOAT",
+        "typeName" : "FLOAT",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Double"
+      }
+    }, {
+      "what" : "real",
+      "sql" : "SELECT V FROM SSPROBE_REAL",
+      "result" : {
+        "declared" : "REAL",
+        "jdbcType" : "REAL",
+        "typeName" : "REAL",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Double"
+      }
+    }, {
+      "what" : "double",
+      "sql" : "SELECT V FROM SSPROBE_DOUBLE",
+      "result" : {
+        "declared" : "DOUBLE PRECISION",
+        "jdbcType" : "DOUBLE",
+        "typeName" : "DOUBLE PRECISION",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Double"
+      }
+    }, {
+      "what" : "date",
+      "sql" : "SELECT V FROM SSPROBE_DATE",
+      "result" : {
+        "declared" : "DATE",
+        "jdbcType" : "DATE",
+        "typeName" : "DATE",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.String"
+      }
+    }, {
+      "what" : "time",
+      "sql" : "SELECT V FROM SSPROBE_TIME",
+      "result" : {
+        "declared" : "TIME",
+        "jdbcType" : "VARCHAR",
+        "typeName" : "TIME",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.String"
+      }
+    }, {
+      "what" : "time1",
+      "sql" : "SELECT V FROM SSPROBE_TIME1",
+      "result" : {
+        "declared" : "TIME(1)",
+        "jdbcType" : "VARCHAR",
+        "typeName" : "TIME",
+        "precision" : 1,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.String"
+      }
+    }, {
+      "what" : "time3",
+      "sql" : "SELECT V FROM SSPROBE_TIME3",
+      "result" : {
+        "declared" : "TIME(3)",
+        "jdbcType" : "VARCHAR",
+        "typeName" : "TIME",
+        "precision" : 3,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.String"
+      }
+    }, {
+      "what" : "ts",
+      "sql" : "SELECT V FROM SSPROBE_TS",
+      "result" : {
+        "declared" : "TIMESTAMP",
+        "jdbcType" : "TIMESTAMP",
+        "typeName" : "TIMESTAMP",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : 0,
+        "getObjectClass" : "java.lang.String"
+      }
+    }, {
+      "what" : "ts1",
+      "sql" : "SELECT V FROM SSPROBE_TS1",
+      "result" : {
+        "declared" : "TIMESTAMP(1)",
+        "jdbcType" : "TIMESTAMP",
+        "typeName" : "TIMESTAMP",
+        "precision" : 1,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : 0,
+        "getObjectClass" : "java.lang.String"
+      }
+    }, {
+      "what" : "ts6",
+      "sql" : "SELECT V FROM SSPROBE_TS6",
+      "result" : {
+        "declared" : "TIMESTAMP(6)",
+        "jdbcType" : "TIMESTAMP",
+        "typeName" : "TIMESTAMP",
+        "precision" : 6,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : 0,
+        "getObjectClass" : "java.lang.String"
+      }
+    }, {
+      "what" : "vc5",
+      "sql" : "SELECT V FROM SSPROBE_VC5",
+      "result" : {
+        "declared" : "VARCHAR(5)",
+        "jdbcType" : "VARCHAR",
+        "typeName" : "VARCHAR",
+        "precision" : 5,
+        "scale" : 0,
+        "columnClassName" : "java.lang.String",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.String"
+      }
+    }, {
+      "what" : "bool",
+      "sql" : "SELECT V FROM SSPROBE_BOOL",
+      "result" : {
+        "declared" : "BOOLEAN",
+        "jdbcType" : "BOOLEAN",
+        "typeName" : "BOOLEAN",
+        "precision" : 0,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Integer",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "getObjectClass" : "java.lang.Integer"
+      }
+    } ]
+  }, {
+    "id" : "P8",
+    "title" : "Date range",
+    "status" : "ok",
+    "facts" : {
+      "dateRange" : {
+        "0001-01-01" : {
+          "literal" : "stored",
+          "setObject" : "stored"
+        },
+        "1500-06-15" : {
+          "literal" : "stored",
+          "setObject" : "stored"
+        },
+        "1582-10-10" : {
+          "literal" : "stored",
+          "setObject" : "stored"
+        },
+        "9999-12-31" : {
+          "literal" : "stored",
+          "setObject" : "stored"
+        },
+        "0000-00-00" : "accepted: 0000-00-00"
+      }
+    },
+    "attempts" : [ {
+      "what" : "0001-01-01 literal",
+      "sql" : "INSERT INTO SSPROBE_DATE (ID, V) VALUES (1, '0001-01-01')",
+      "result" : "stored"
+    }, {
+      "what" : "1500-06-15 literal",
+      "sql" : "INSERT INTO SSPROBE_DATE (ID, V) VALUES (3, '1500-06-15')",
+      "result" : "stored"
+    }, {
+      "what" : "1582-10-10 literal",
+      "sql" : "INSERT INTO SSPROBE_DATE (ID, V) VALUES (5, '1582-10-10')",
+      "result" : "stored"
+    }, {
+      "what" : "9999-12-31 literal",
+      "sql" : "INSERT INTO SSPROBE_DATE (ID, V) VALUES (7, '9999-12-31')",
+      "result" : "stored"
+    } ]
+  }, {
+    "id" : "P9",
+    "title" : "Metadata honesty",
+    "status" : "ok",
+    "facts" : {
+      "resultset.scrollInsensitiveUpdatable" : false,
+      "metadata.claimed" : {
+        "ownUpdatesAreVisible" : false,
+        "ownInsertsAreVisible" : false,
+        "ownDeletesAreVisible" : false,
+        "deletesAreDetected" : false
+      },
+      "metadata.actual" : {
+        "error" : "error: SQLException: SQLite only supports TYPE_FORWARD_ONLY cursors"
+      }
+    },
+    "attempts" : [ {
+      "what" : "updatable result set",
+      "sql" : "SELECT ID, NAME FROM SSPROBE_ROWS",
+      "error" : {
+        "message" : "SQLException: SQLite only supports TYPE_FORWARD_ONLY cursors",
+        "sqlState" : null,
+        "vendorCode" : 0
+      }
+    } ]
+  }, {
+    "id" : "P10",
+    "title" : "Other differences",
+    "status" : "ok",
+    "facts" : {
+      "text.emptyStringIsNull" : false,
+      "text.emptyStringNotNullColumn" : "accepted",
+      "text.tooLong" : "keeps all of it",
+      "number.smallintOverflow" : "keeps all of it",
+      "number.decimalOverflow" : "keeps all of it",
+      "text.lengthUnit" : "characters",
+      "boolean.column" : {
+        "declared" : "BOOLEAN",
+        "jdbcType" : "BOOLEAN",
+        "typeName" : "BOOLEAN"
+      },
+      "rowset.updatableWithoutKey" : false,
+      "generatedKeys" : "getGeneratedKeys",
+      "generatedKeys.ddl" : "ID SERIAL PRIMARY KEY, NAME VARCHAR(20)",
+      "compare.caseInsensitive" : false,
+      "limit.forms" : {
+        "FETCH FIRST" : "error: SQLiteException: [SQLITE_ERROR] SQL error or missing database (near \"FETCH\": syntax error)",
+        "LIMIT" : "works",
+        "TOP" : "error: SQLiteException: [SQLITE_ERROR] SQL error or missing database (near \"2\": syntax error)"
+      },
+      "resultset.scrollInsensitive" : false
+    },
+    "attempts" : [ {
+      "what" : "empty string",
+      "sql" : "INSERT INTO SSPROBE_VC5 (ID, V) VALUES (1, ?) -- setString(\"\")",
+      "result" : "''"
+    }, {
+      "what" : "text.tooLong",
+      "sql" : "INSERT INTO SSPROBE_VC5 (ID, V) VALUES (1, 'abcdefgh')",
+      "result" : "abcdefgh"
+    }, {
+      "what" : "number.smallintOverflow",
+      "sql" : "INSERT INTO SSPROBE_SMALLINT (ID, V) VALUES (1, 40000)",
+      "result" : "40000"
+    }, {
+      "what" : "number.decimalOverflow",
+      "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (1, 12345.67)",
+      "result" : "12345.67"
+    }, {
+      "what" : "length unit",
+      "sql" : "INSERT INTO SSPROBE_VC5 (ID, V) VALUES (1, ?) -- 5 characters, 10 UTF-8 bytes",
+      "result" : "ééééé"
+    }, {
+      "what" : "updatable without a key",
+      "sql" : "SELECT ID, NAME FROM SSPROBE_NOKEY",
+      "error" : {
+        "message" : "SQLException: SQLite only supports TYPE_FORWARD_ONLY cursors",
+        "sqlState" : null,
+        "vendorCode" : 0
+      }
+    }, {
+      "what" : "generated keys",
+      "sql" : "INSERT INTO SSPROBE_GEN (NAME) VALUES ('g') -- ID SERIAL PRIMARY KEY, NAME VARCHAR(20)",
+      "result" : "1"
+    }, {
+      "what" : "case-insensitive =",
+      "sql" : "SELECT COUNT(*) FROM SSPROBE_ROWS WHERE NAME = 'D'",
+      "result" : 0
+    } ]
+  } ]
+}
