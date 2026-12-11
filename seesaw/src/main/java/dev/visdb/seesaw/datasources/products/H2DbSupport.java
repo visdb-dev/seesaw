@@ -13,8 +13,6 @@ package dev.visdb.seesaw.datasources.products;
 import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.JDBCType;
-import java.sql.ResultSetMetaData;
-import java.sql.SQLException;
 import java.util.Optional;
 
 /**
@@ -72,27 +70,6 @@ public class H2DbSupport extends DbSupportBase {
       case DECIMAL, NUMERIC, TIME, TIMESTAMP -> Optional.of(RoundingMode.HALF_UP);
       default -> Optional.empty();
     };
-  }
-
-  /**
-   * H2 specific. Should also work with HSQLDB, DuckDB.
-   * <p>
-   * Works with typeNames like "INTEGER ARRAY".
-   * {@snippet lang="java":
-   *     String typeName = rmd.getColumnTypeName(columnIndex);
-   *     JDBCType elemtype = JDBCType.valueOf(typeName.split(" ")[0]);
-   * }
-   */
-  @Override
-  public JDBCType resolveArrayElementType(ResultSetMetaData rmd, int columnIndex)
-      throws SQLException {
-    JDBCType columnType = JDBCType.valueOf(rmd.getColumnType(columnIndex));
-    if (columnType != JDBCType.ARRAY)
-      throw new IllegalArgumentException("Column must be JDBCType.ARRAY, not " + columnType);
-    // Assumes first word of column type is element type, eg "INTEGER ARRAY".
-    String typeName = rmd.getColumnTypeName(columnIndex);
-    JDBCType elemtype = JDBCType.valueOf(typeName.split(" ")[0]);
-    return elemtype;
   }
 }
 // vi: sw=2 ts=8

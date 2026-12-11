@@ -58,7 +58,7 @@ public class Globals {
   public static <T> void setOption(Class<T> clazz, T option) {
     List<? extends T> all = (List<? extends T>)globals.lookupResult(clazz).allInstances();
     if (all.size() > 1)
-      throw new IllegalStateException(JStuff.sf("Only one value, not %s", all));
+      throw new IllegalStateException(sf("Only one value, not %s", all));
     if (!all.isEmpty())
       content.remove(all.get(0));
     if (option != null)

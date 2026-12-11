@@ -93,7 +93,19 @@ public interface DbCollection {
 
   /**
    * Create an DbCollection for holding elements of the specified type for
-read/write of the component's table column.
+   * read/write of the component's table column.
+   * <p>
+   * For an ARRAY column, the element type must match the column's element
+   * type, from {@link dev.visdb.seesaw.datasources.DbSupport#resolveArrayElementType
+   * resolveArrayElementType}, or be in the same family, where the elements
+   * are the same Java class: the character types CHAR, VARCHAR,
+   * LONGVARCHAR, NCHAR, NVARCHAR and LONGNVARCHAR (String); and DECIMAL
+   * and NUMERIC (BigDecimal). The collection is built with the column's
+   * element type, so it writes what the column holds.
+   * <p>
+   * A CHAR column pads its values with blanks, and a DECIMAL column keeps
+   * its scale, so a value can read back unequal to what was written
+   * ("ab" as "ab   ", 1.5 as 1.50); see issue 101.
    *
    * @param comp The component
    * @param jdbcType element type of the collection
@@ -115,7 +127,7 @@ read/write of the component's table column.
         // May not be any rows, so only use metadata to determine elemtype
         JDBCType elemType = SsUtils.dbSupport().resolveArrayElementType(md, comp.getColumnIndex());
 
-        if (collectionType != elemType) {
+        if (!sameFamily(collectionType, elemType)) {
           String s = sf("collection type '%s' != ARRAY type '%s'", jdbcType, elemType);
           throw new IllegalArgumentException(s);
         }
@@ -131,6 +143,22 @@ read/write of the component's table column.
       }
     };
     return dbCollection;
+  }
+
+  /**
+   * @return true if a collection of type a can be kept in an ARRAY of b:
+   *         the same type, or both character types, or DECIMAL and NUMERIC
+   */
+  private static boolean sameFamily(JDBCType a, JDBCType b) {
+    return a == b || family(a) != null && family(a).equals(family(b));
+  }
+
+  private static String family(JDBCType t) {
+    return switch (t) {
+      case CHAR, VARCHAR, LONGVARCHAR, NCHAR, NVARCHAR, LONGNVARCHAR -> "character";
+      case DECIMAL, NUMERIC -> "decimal";
+      default -> null;
+    };
   }
 
   /**

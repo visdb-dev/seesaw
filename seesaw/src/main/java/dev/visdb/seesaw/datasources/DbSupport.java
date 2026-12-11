@@ -58,9 +58,9 @@ import java.util.Optional;
 
 import dev.visdb.seesaw.SsDbComboBox2;
 import dev.visdb.seesaw.datasources.products.H2DbSupport;
-import dev.visdb.seesaw.utils.JStuff;
 
 import static dev.visdb.seesaw.datasources.JdbcDataTypeConversionTables.vendorTypeMap;
+import static dev.visdb.seesaw.utils.JStuff.sf;
 
 /**
  * Database specific operations and access mechanisms.
@@ -275,18 +275,23 @@ public interface DbSupport {
   /**
    * Examine the specified JDBCType.ARRAY's columns metadata,
    * and return the array's element type.
-   * See {@link H2DbSupport} for a database specific
-   * example that should also work with HSQLDB and DuckDB.
-   * Best to provide a DB specific implementation.
    * <p>
-   * This default implementation is based on Google search AI. The AI claims
-   * this works with PostgreSQL, H2, HSQLDB, ClickHouse, MySQL/TiDB, Oracle,
-   * DuckDB, and SQL Server.
+   * The default takes the element's name from the column's type name and
+   * looks it up in {@link JdbcDataTypeConversionTables#vendorTypeMap()},
+   * then tries it as a {@link JDBCType} name. It drops a size or precision,
+   * such as "(10)" or "(10, 2)", and the array marker: a trailing " ARRAY"
+   * (H2, HSQLDB), a trailing "[]" (DuckDB), a leading "_" (PostgreSQL) or
+   * "ARRAY(...)" around it. So "CHARACTER VARYING(10) ARRAY", "VARCHAR[]"
+   * and "_varchar" are all VARCHAR. Probed with H2, HSQLDB, DuckDB and
+   * PostgreSQL; a database whose names it can't read needs an override.
    *
-   * @param rmd
-   * @param columnIndex
-   * @return
-   * @throws SQLException
+   * @param rmd the result set's metadata
+   * @param columnIndex the ARRAY column
+   * @return the element type
+   * @throws SQLException from the metadata
+   * @throws IllegalArgumentException if the column isn't an ARRAY, is an
+   *         array of arrays, or its element type has no JDBCType; the
+   *         message has the column's type name
    */
   default JDBCType resolveArrayElementType(ResultSetMetaData rmd, int columnIndex)
       throws SQLException {
@@ -294,7 +299,14 @@ public interface DbSupport {
     if (columnType != JDBCType.ARRAY)
       throw new IllegalArgumentException("Column must be JDBCType.ARRAY, not " + columnType);
 
-    String typeName = getVendorTypeNameForArray(rmd, columnIndex);
+    String rawTypeName = rmd.getColumnTypeName(columnIndex);
+    String typeName = getVendorTypeNameForArray(rawTypeName);
+    if (typeName == null)
+      throw new IllegalArgumentException("ARRAY column has no type name");
+    if (typeName.endsWith(" ARRAY") || typeName.endsWith("[]") || typeName.startsWith("ARRAY(")
+        || typeName.startsWith("_"))
+      throw new IllegalArgumentException(
+          sf("'%s' is an array of arrays, not handled", rawTypeName));
 
     // Lookup metadata type identifier in cross-vendor dictionary mapping
     JDBCType standardType = vendorTypeMap().get(typeName);
@@ -308,7 +320,8 @@ public interface DbSupport {
       return JDBCType.valueOf(typeName); // Seems hopeless
     } catch (IllegalArgumentException e) {
       // Unresolved dialect or complex user-defined structural type (UDT)
-      throw new IllegalArgumentException(JStuff.sf("'%s' is not a JDBCType", typeName));
+      throw new IllegalArgumentException(
+          sf("'%s' (element '%s') is not a JDBCType", rawTypeName, typeName));
     }
   }
 
@@ -324,16 +337,13 @@ public interface DbSupport {
   }
 
   /**
-   * Extracts the inner element type of an array column using meta data.
+   * Extracts the inner element type name from an array column's type name.
    * The result may be vendor specific.
-   * @param metaData
-   * @param columnIndex
-   * @return
-   * @throws SQLException
+   * @param rawTypeName the column's type name from the metadata
+   * @return the element's type name, upper case, without size or array
+   *         marker; or null
    */
-  private static String getVendorTypeNameForArray(ResultSetMetaData metaData, int columnIndex)
-      throws SQLException {
-    String rawTypeName = metaData.getColumnTypeName(columnIndex);
+  private static String getVendorTypeNameForArray(String rawTypeName) {
     if (rawTypeName == null) {
       return null;
     }
@@ -344,7 +354,7 @@ public interface DbSupport {
 
     // 1. Handle "INTEGER ARRAY" / "VARCHAR ARRAY" formats (H2, HSQLDB, DuckDB)
     if (cleanName.endsWith(" ARRAY")) {
-      cleanName = cleanName.substring(0, cleanName.indexOf(" ARRAY")).trim();
+      cleanName = cleanName.substring(0, cleanName.length() - " ARRAY".length()).trim();
     }
 
     // 2. Handle standard suffix arrays like "varchar[]" or "int4[]"
