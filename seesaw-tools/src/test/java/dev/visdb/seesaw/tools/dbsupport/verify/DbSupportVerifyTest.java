@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.visdb.seesaw.tools.dbsupport.CommandLine;
 import dev.visdb.seesaw.tools.dbsupport.probe.DbSupportProbe;
+import dev.visdb.seesaw.tools.dbsupport.probe.Facts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -50,17 +51,16 @@ class DbSupportVerifyTest {
   @Test
   void verifyH2() throws Exception {
     Path out = tmp.resolve("v");
-    // H2DbSupport has one known failure, a VARCHAR array; see VerifierH2ContractTest.
     assertThat(run("--url", URL, "--user", "sa", "--no-password", "--out", out.toString()))
-        .isEqualTo(1);
+        .as(out()).isZero();
     String md = Files.readString(out.resolve("verify.md"));
     assertThat(md).contains("| SS/DbSupport/H2 | dev.visdb.seesaw.datasources.products"
                             + ".H2DbSupportCreator | none | dev.visdb.seesaw.datasources"
                             + ".products.H2DbSupport |",
                             "Checking **dev.visdb.seesaw.datasources.products.H2DbSupport**",
                             "| V1 | createRownumQuery | PASS |",
-                            "| V2.vcarr | resolveArrayElementType | FAIL |",
-                            "1 failed.");
+                            "| V2.vcarr | resolveArrayElementType | PASS |",
+                            "No failures.");
     assertThat(out.resolve("verify.log")).exists();
   }
 
@@ -87,6 +87,14 @@ class DbSupportVerifyTest {
     assertThat(DbSupportProbe.run(cat(conn, "--checks", "P1,P2,P4", "--out", probed.toString()),
                                   new PrintStream(new ByteArrayOutputStream()),
                                   new PrintStream(new ByteArrayOutputStream()))).isZero();
+    // H2 needs no override now; pretend the probe found that it does, and
+    // remake the outputs, so the draft has a method to write.
+    Path json = probed.resolve("facts.json");
+    String facts = Files.readString(json);
+    assertThat(facts).contains("\"array.elementTypeMethod\" : \"default\"");
+    Files.writeString(json, facts.replace("\"array.elementTypeMethod\" : \"default\"",
+                                          "\"array.elementTypeMethod\" : \"override\""));
+    DbSupportProbe.writeOutputs(Facts.read(json), probed);
 
     assertThat(run(cat(conn, "--draft", probed.toString(), "--out",
                        tmp.resolve("v1").toString()))).isEqualTo(1);
@@ -109,10 +117,7 @@ class DbSupportVerifyTest {
         .replace("      \"resolveArrayElementType\",\n", "      // \"resolveArrayElementType\",\n")
         .replace("throw new UnsupportedOperationException(NOT_WRITTEN_MSG"
                  + " + \"resolveArrayElementType\");",
-                 "String n = rmd.getColumnTypeName(columnIndex)"
-                 + ".replaceFirst(\" ARRAY$\", \"\").replaceFirst(\"\\\\(.*\", \"\");\n"
-                 + "return n.equals(\"CHARACTER VARYING\") ? JDBCType.VARCHAR"
-                 + " : JDBCType.valueOf(n);"));
+                 "return super.resolveArrayElementType(rmd, columnIndex);"));
     assertThat(run(cat(conn, "--draft", probed.toString(), "--out",
                        tmp.resolve("v3").toString()))).as(out()).isZero();
 

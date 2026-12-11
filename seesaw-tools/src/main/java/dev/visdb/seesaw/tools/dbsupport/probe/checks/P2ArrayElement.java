@@ -20,15 +20,16 @@ import java.util.Map;
 
 import dev.visdb.seesaw.datasources.DbSupport;
 import dev.visdb.seesaw.datasources.products.DbSupportBase;
-import dev.visdb.seesaw.datasources.products.H2DbSupport;
 import dev.visdb.seesaw.tools.dbsupport.probe.Check;
 import dev.visdb.seesaw.tools.dbsupport.probe.CheckRecord;
 import dev.visdb.seesaw.tools.dbsupport.probe.ProbeContext;
 
 /**
  * P2: ARRAY element type for {@code DbSupport.resolveArrayElementType}.
- * Compares the default and the H2 style ("INTEGER ARRAY") answers with
- * the declared element type.
+ * Compares the default answer with the declared element type. The fact
+ * array.elementTypeMethod is "default" when it's right, "override" when a
+ * DbSupport needs its own; files from before say "h2Style" or "neither"
+ * for that.
  */
 public final class P2ArrayElement implements Check {
   private static final Map<String, JDBCType> EXPECTED = Map.of(
@@ -48,10 +49,8 @@ public final class P2ArrayElement implements Check {
   @Override
   public void run(ProbeContext ctx, CheckRecord rec) throws SQLException {
     DbSupport base = new DbSupportBase(ctx.conn());
-    DbSupport h2 = new H2DbSupport(ctx.conn());
     boolean any = false;
     boolean defaultOk = true;
-    boolean h2Ok = true;
     for (String key : new String[] {"intarr", "vcarr"}) {
       String table = ctx.table(key);
       if (table == null)
@@ -72,11 +71,8 @@ public final class P2ArrayElement implements Check {
         }
         any = true;
         String d = answer(base, md);
-        String h = answer(h2, md);
         f.put("default", d);
-        f.put("h2Style", h);
         defaultOk &= sameFamily(d, EXPECTED.get(key));
-        h2Ok &= sameFamily(h, EXPECTED.get(key));
         rec.fact("array." + key, f);
         rec.tried(key, sql, f);
       } catch (SQLException ex) {
@@ -88,10 +84,10 @@ public final class P2ArrayElement implements Check {
       rec.fact("array.elementTypeMethod", "n/a");
       return;
     }
-    rec.fact("array.elementTypeMethod", defaultOk ? "default" : h2Ok ? "h2Style" : "neither");
-    if (!defaultOk && !h2Ok)
-      rec.note("Neither the default nor the H2 style resolveArrayElementType gives the"
-               + " declared element type; write one from the type names above.");
+    rec.fact("array.elementTypeMethod", defaultOk ? "default" : "override");
+    if (!defaultOk)
+      rec.note("The default resolveArrayElementType doesn't give the declared element"
+               + " type; write one from the type names above.");
   }
 
   private static boolean sameFamily(String got, JDBCType expected) {

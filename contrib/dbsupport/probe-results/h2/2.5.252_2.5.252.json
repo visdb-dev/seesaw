@@ -4,7 +4,7 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-10T01:24:24Z",
+  "date" : "2026-12-11T01:13:13Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
@@ -79,7 +79,7 @@
   "checks" : [ {
     "id" : "P0",
     "title" : "Environment",
-    "status" : "ok",
+    "status" : "ran",
     "facts" : {
       "db.productName" : "H2",
       "db.productVersion" : "2.5.252 (2026-09-23)",
@@ -93,7 +93,7 @@
       "jdbc.majorVersion" : 4,
       "jdbc.minorVersion" : 3,
       "jdk.version" : "21.0.13.1",
-      "url" : "jdbc:h2:mem:p;DB_CLOSE_DELAY=-1",
+      "url" : "jdbc:h2:mem:save;DB_CLOSE_DELAY=-1",
       "identifiers.quote" : "\"",
       "identifiers.case" : "upper",
       "transactions.defaultIsolation" : 2,
@@ -104,7 +104,7 @@
   }, {
     "id" : "P1",
     "title" : "Row number query",
-    "status" : "ok",
+    "status" : "ran",
     "facts" : {
       "rownum.unorderedRepeatable" : true,
       "rownum.forms" : {
@@ -145,7 +145,7 @@
   }, {
     "id" : "P2",
     "title" : "Array element type",
-    "status" : "ok",
+    "status" : "ran",
     "facts" : {
       "array.intarr" : {
         "jdbcType" : "ARRAY",
@@ -158,12 +158,11 @@
         "jdbcType" : "ARRAY",
         "typeName" : "CHARACTER VARYING(10) ARRAY",
         "expected" : "VARCHAR",
-        "default" : "error: IllegalArgumentException: 'CHARACTER VARYING' is not a JDBCType",
-        "h2Style" : "error: IllegalArgumentException: No enum constant java.sql.JDBCType.CHARACTER"
+        "default" : "VARCHAR",
+        "h2Style" : "VARCHAR"
       },
-      "array.elementTypeMethod" : "neither"
+      "array.elementTypeMethod" : "default"
     },
-    "notes" : [ "Neither the default nor the H2 style resolveArrayElementType gives the declared element type; write one from the type names above." ],
     "attempts" : [ {
       "what" : "intarr",
       "sql" : "SELECT V FROM SSPROBE_INTARR WHERE 1=0",
@@ -181,14 +180,14 @@
         "jdbcType" : "ARRAY",
         "typeName" : "CHARACTER VARYING(10) ARRAY",
         "expected" : "VARCHAR",
-        "default" : "error: IllegalArgumentException: 'CHARACTER VARYING' is not a JDBCType",
-        "h2Style" : "error: IllegalArgumentException: No enum constant java.sql.JDBCType.CHARACTER"
+        "default" : "VARCHAR",
+        "h2Style" : "VARCHAR"
       }
     } ]
   }, {
     "id" : "P3",
     "title" : "rowSet.getStatement().getResultSet()",
-    "status" : "ok",
+    "status" : "ran",
     "facts" : {
       "rowset.fromConnection" : {
         "afterExecute" : "non-null",
@@ -230,7 +229,7 @@
   }, {
     "id" : "P4",
     "title" : "Fraction rounding",
-    "status" : "ok",
+    "status" : "ran",
     "facts" : {
       "rounding.DECIMAL" : "HALF_UP",
       "rounding.DECIMAL.byMethod" : {
@@ -374,7 +373,7 @@
   }, {
     "id" : "P5",
     "title" : "java.time",
-    "status" : "ok",
+    "status" : "ran",
     "facts" : {
       "javatime.DATE" : {
         "setObject" : "ok",
@@ -406,7 +405,7 @@
   }, {
     "id" : "P6",
     "title" : "getString text",
-    "status" : "ok",
+    "status" : "ran",
     "facts" : {
       "getString.date" : {
         "text" : "2026-11-23",
@@ -454,7 +453,7 @@
   }, {
     "id" : "P7",
     "title" : "Column metadata and digits",
-    "status" : "ok",
+    "status" : "ran",
     "facts" : {
       "column.dec52" : {
         "declared" : "DECIMAL(5,2)",
@@ -914,7 +913,7 @@
   }, {
     "id" : "P8",
     "title" : "Date range",
-    "status" : "ok",
+    "status" : "ran",
     "facts" : {
       "dateRange" : {
         "0001-01-01" : {
@@ -956,7 +955,7 @@
   }, {
     "id" : "P9",
     "title" : "Metadata honesty",
-    "status" : "ok",
+    "status" : "ran",
     "facts" : {
       "resultset.scrollInsensitiveUpdatable" : true,
       "metadata.reported" : {
@@ -989,7 +988,7 @@
   }, {
     "id" : "P10",
     "title" : "Other differences",
-    "status" : "ok",
+    "status" : "ran",
     "facts" : {
       "text.emptyStringIsNull" : false,
       "text.emptyStringNotNullColumn" : "accepted",

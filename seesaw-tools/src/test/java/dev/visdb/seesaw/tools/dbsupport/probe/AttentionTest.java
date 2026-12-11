@@ -39,7 +39,7 @@ class AttentionTest {
   @Test
   void savedResults() throws Exception {
     assertThat(hints("postgresql")).isEmpty();
-    assertThat(hints("h2")).containsExactly("Array element type");
+    assertThat(hints("h2")).isEmpty();
     assertThat(hints("sqlserver")).containsExactly("Row numbers", "JdbcRowSet");
     assertThat(hints("mysql")).containsExactly("Column digits");
     assertThat(hints("oracle"))
@@ -54,7 +54,7 @@ class AttentionTest {
       Facts f = Facts.read(s.filter(p -> p.toString().endsWith(".json")).findFirst()
                                .orElseThrow());
       assertThat(Attention.status(f, "P1")).isEqualTo("ran");
-      assertThat(Attention.status(f, "P2")).isEqualTo("attention");
+      assertThat(Attention.status(f, "P7")).isEqualTo("ran");
     }
   }
 

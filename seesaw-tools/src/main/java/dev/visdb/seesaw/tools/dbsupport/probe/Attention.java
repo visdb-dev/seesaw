@@ -77,7 +77,7 @@ public final class Attention {
     if (Boolean.FALSE.equals(f.get("rownum.unorderedRepeatable")))
       l.add(new Item("P1", "Unordered order",
                      "two runs of the same unordered query returned different orders"));
-    if ("neither".equals(f.str("array.elementTypeMethod"))) {
+    if (needsArrayOverride(f)) {
       List<String> names = new ArrayList<>();
       for (String k : List.of("intarr", "vcarr")) {
         Map<String, Object> a = f.map("array." + k);
@@ -85,8 +85,8 @@ public final class Attention {
           names.add(a.get("expected") + " array \"" + a.get("typeName") + "\"");
       }
       l.add(new Item("P2", "Array element type",
-                     "neither the default nor the H2 style resolveArrayElementType gives the"
-                     + " element type of " + String.join(", ", names)));
+                     "the default resolveArrayElementType doesn't give the element type of "
+                     + String.join(", ", names)));
     }
     if (Boolean.FALSE.equals(f.get("rowset.jdbcRowSetWorks")))
       l.add(new Item("P3", "JdbcRowSet",
@@ -135,6 +135,16 @@ public final class Attention {
         && of(f).stream().anyMatch(i -> i.check().equals(checkId)))
       return "attention";
     return "attention".equals(own) ? "ran" : own;
+  }
+
+  /**
+   * @param f the facts
+   * @return true if resolveArrayElementType needs an override; older
+   *         files say "h2Style" or "neither", newer "override"
+   */
+  static boolean needsArrayOverride(Facts f) {
+    String how = f.str("array.elementTypeMethod");
+    return how != null && !how.equals("default") && !how.equals("n/a");
   }
 
   private static String str(Object o) {

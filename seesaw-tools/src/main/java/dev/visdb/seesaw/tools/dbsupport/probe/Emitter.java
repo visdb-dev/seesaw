@@ -278,28 +278,6 @@ public final class Emitter {
     if ("default".equals(how) || "n/a".equals(how))
       return dflt(m, "default".equals(how) ? "the default resolves the element type"
                                            : "no ARRAY type");
-    if ("h2Style".equals(how)) {
-      String code = """
-            /**
-             * Probed: the type name is the element type and "ARRAY",
-             * as in "INTEGER ARRAY".
-             */
-            @Override
-            public JDBCType resolveArrayElementType(ResultSetMetaData rmd, int columnIndex)
-                throws SQLException {
-              JDBCType columnType = JDBCType.valueOf(rmd.getColumnType(columnIndex));
-              if (columnType != JDBCType.ARRAY)
-                throw new IllegalArgumentException("Column must be JDBCType.ARRAY, not "
-                                                   + columnType);
-              String typeName = rmd.getColumnTypeName(columnIndex);
-              return JDBCType.valueOf(typeName.split(" ")[0]);
-            }
-          """;
-      return new Snippet(m, Kind.OVERRIDE, code,
-                         Set.of("java.sql.JDBCType", "java.sql.ResultSetMetaData",
-                                "java.sql.SQLException"),
-                         "H2 style type names");
-    }
     StringBuilder names = new StringBuilder();
     for (String k : List.of("intarr", "vcarr")) {
       Map<String, Object> a = f.map("array." + k);
@@ -309,7 +287,7 @@ public final class Emitter {
     }
     String code = """
           /**
-           * Probed: neither the default nor the H2 style works.<br>
+           * Probed: the default doesn't give the element type.<br>
         %s   */
           @Override
           public JDBCType resolveArrayElementType(ResultSetMetaData rmd, int columnIndex)
