@@ -103,7 +103,11 @@ jobs:
 
       - name: Probe
         working-directory: seesaw-tools/work
-        run: mvn -B -ntp -q -P${{ matrix.db }} exec:exec@probe -Dargs="$CONNECT --out out/${{ matrix.db }}"
+        # A database SeeSaw doesn't support (SQL Server, issue 105) stops the
+        # probe with an error, but its report says why; that isn't a failed run.
+        run: |
+          mvn -B -ntp -q -P${{ matrix.db }} exec:exec@probe -Dargs="$CONNECT --out out/${{ matrix.db }}" \
+            || grep -q '"database.unsupported"' out/${{ matrix.db }}/facts.json
 
       - name: Upload the probe's output
         if: always()

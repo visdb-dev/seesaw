@@ -186,11 +186,17 @@ A check the database can't run reports "not applicable", never fails the
 run. Fact ids never change meaning; a check that changes what it measures
 uses a new id.
 
+Each check has a version, recorded in `facts.json`. Whoever changes what a
+check measures (new cases, new facts) bumps it. A saved result from an
+older version still reads; `--emit-from` and the report say, for example,
+"P2 from an older probe (v1, now v2); re-run to update". A result from
+before versions counts as version 1.
+
 | Id | Check | Feeds |
 |---|---|---|
 | P0 | Product, versions, driver, JDBC, identifier case, type names, which `DbSupport` the factory picks | report header, creator |
 | P1 | Row number query: tries `ROWNUM()`, `ROWNUM`, `ROW_NUMBER() OVER ()`, `ROW_NUMBER() OVER (ORDER BY (SELECT NULL))` and a MySQL user variable; keeps the first whose numbers are the rows' positions in the unordered query | `createRownumQuery` |
-| P2 | Array element type, from the default | `resolveArrayElementType` |
+| P2 | Array element type, from the default, for INTEGER, VARCHAR(10), CHAR(5), DECIMAL(10,2) and TIMESTAMP arrays; an answer in the same family (the same Java class: any character type, DECIMAL or NUMERIC) counts as right | `resolveArrayElementType` |
 | P3 | `rowSet.getStatement().getResultSet()` at each stage, from a connection and from the URL; whether JdbcRowSet works at all | `RowSetOps` |
 | P4 | Fraction rounding of DECIMAL(5,2), TIME(1), TIMESTAMP(1); TIME(1) at 23:59:59.96 (clamps, rolls to 24:00:00, or errors); TIMESTAMP(1) carry into the next year | `fractionRounding` |
 | P5 | java.time with setObject and getObject | `supportsJavaTime` |
@@ -234,9 +240,10 @@ can fix this. Send the report.
 ### Fix: Array element type
 
 `resolveArrayElementType` gets an ARRAY column's metadata and returns the
-JDBC type of its elements. `facts.json` has, under `array.intarr` and
-`array.vcarr`, the `getColumnTypeName` the driver gave for each array and
-what the default made of it. The default already drops a size or
+JDBC type of its elements. `facts.json` has, under `array.intarr`,
+`array.vcarr`, `array.chararr`, `array.decarr` and `array.tsarr`, the
+`getColumnTypeName` the driver gave for each array, what the default made
+of it, and whether that's right (`ok`). The default already drops a size or
 precision and the usual array markers (" ARRAY", "[]", a leading "_",
 "ARRAY(...)") and looks the name up in SeeSaw's table of type names, so
 often the only problem is a name the table doesn't have. Then send the
@@ -249,6 +256,14 @@ drop any length or precision, and map it to a `JDBCType`.
 // Type name "CHARACTER VARYING(10) ARRAY": the element is "CHARACTER VARYING",
 // which isn't a JDBCType name; this database means VARCHAR.
 ```
+
+### Fix: Unsupported database
+
+SeeSaw can't run on this database; the report's P0 says why and names the
+issue that tracks it. The probe stops after P0 (no tables, no draft
+`DbSupport`), and the verifier stops after connecting; both exit with
+status 3. Comment on the issue if you need this database, and attach the
+report.
 
 ### Fix: JdbcRowSet
 
@@ -386,13 +401,29 @@ the probe, plus:
 | Id | Method | Check |
 |---|---|---|
 | V1 | `createRownumQuery` | With no trailing clause, `ORDER BY NAME`, `ORDER BY NAME, ID` and `ORDER BY NAME DESC`, before and after a delete and insert, the numbers are the rows' positions in the unordered query; and SyncManager's `absolute(rown)` on the main query lands on the row |
-| V2 | `resolveArrayElementType` | The element type of an INTEGER and a VARCHAR array |
+| V2 | `resolveArrayElementType` | The element type of INTEGER, VARCHAR(10), CHAR(5), DECIMAL(10,2) and TIMESTAMP arrays, or one in the same family |
 | V3 | `fractionRounding` | DECIMAL(5,2), TIME(1), TIMESTAMP(1) store values as the mode predicts |
 | V4 | `supportsJavaTime` | If true, setObject and getObject with java.time work |
 | V5 | `emptyStringIsNull` | An empty string reads back as predicted |
 | V6 | `parseDateTime` | Parses getString's text back to the value written |
 | V7 | `columnInfo` | Type, integer and fraction digits of DECIMAL, NUMERIC, TIME, TIMESTAMP, DATE and BOOLEAN columns |
 | V8 | `getObject` | DECIMAL, INTEGER, BIGINT, DOUBLE, DATE, TIME, TIMESTAMP, VARCHAR and BOOLEAN values read with a plain getObject are `java.*` classes; a vendor class, such as Oracle's `oracle.sql.TIMESTAMP`, fails, and the result says which driver setting fixes it where that's known |
+
+### Seeing a failure
+
+`BrokenDbSupport` is deliberately wrong, so you can see what a failing
+verify looks like. It fails every check that a `DbSupport` can make fail on
+H2 (V1, V2, V3, V5, V6, V7); V4 can't fail there, and V8 checks the
+driver, not the `DbSupport`. Never use it with an application.
+
+```bash
+cd seesaw-tools/work
+mvn -q -Ph2 exec:exec@verify -Dargs="--url jdbc:h2:mem:verify --user sa --no-password \
+    --dbsupport dev.visdb.seesaw.tools.dbsupport.verify.BrokenDbSupport"
+```
+
+Each failure prints what was compared, expected and actual; the exit
+status is 1 (Maven adds its own ERROR lines for that).
 
 ### Checking an installation
 

@@ -165,6 +165,35 @@ public final class Facts {
     return c instanceof List ? (List<Map<String, Object>>)c : List.of();
   }
 
+  /**
+   * Whether a check's record comes from an older version of the check. A
+   * record without a version, from before versions, is version 1.
+   * @param check a record from {@link #checks()}
+   * @return what to say, such as "P2 from an older probe (v1, now v2);
+   *         re-run to update"; null if it's current or the check is unknown
+   */
+  public String staleness(Map<String, Object> check) {
+    String id = String.valueOf(check.get("id"));
+    int saved = check.get("version") instanceof Number n ? n.intValue() : 1;
+    for (Check c : DbSupportProbe.CHECKS) {
+      if (c.id().equals(id) && c.version() > saved)
+        return id + " from an older probe (v" + saved + ", now v" + c.version()
+               + "); re-run to update";
+    }
+    return null;
+  }
+
+  /** @return {@link #staleness} of each check that's out of date */
+  public List<String> staleChecks() {
+    List<String> l = new ArrayList<>();
+    for (Map<String, Object> c : checks()) {
+      String s = staleness(c);
+      if (s != null)
+        l.add(s);
+    }
+    return l;
+  }
+
   /** @return the root, as maps */
   public Map<String, Object> root() {
     return root;

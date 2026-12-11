@@ -46,6 +46,7 @@ public final class CheckRecord {
 
   private final String id;
   private final String title;
+  private final int version;
   private Status status = Status.RAN;
   private String reason;
   private final Map<String, Object> facts = new LinkedHashMap<>();
@@ -57,8 +58,23 @@ public final class CheckRecord {
    * @param title the check's title
    */
   public CheckRecord(String id, String title) {
+    this(id, title, 1);
+  }
+
+  /**
+   * @param id the check's id
+   * @param title the check's title
+   * @param version the check's version
+   */
+  public CheckRecord(String id, String title, int version) {
     this.id = id;
     this.title = title;
+    this.version = version;
+  }
+
+  /** @param check the check */
+  public CheckRecord(Check check) {
+    this(check.id(), check.title(), check.version());
   }
 
   /** @return the check's id */
@@ -146,6 +162,7 @@ public final class CheckRecord {
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("id", id);
     m.put("title", title);
+    m.put("version", version);
     m.put("status", status.json());
     if (reason != null)
       m.put("reason", reason);

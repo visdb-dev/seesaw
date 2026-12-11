@@ -31,6 +31,7 @@ import dev.visdb.seesaw.tools.dbsupport.Connect;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
 import dev.visdb.seesaw.tools.dbsupport.SqlErrors;
 import dev.visdb.seesaw.tools.dbsupport.ToolLog;
+import dev.visdb.seesaw.tools.dbsupport.Unsupported;
 import dev.visdb.seesaw.tools.dbsupport.verify.Verifier.Result;
 import dev.visdb.seesaw.tools.dbsupport.verify.Verifier.Status;
 
@@ -38,7 +39,10 @@ import dev.visdb.seesaw.tools.dbsupport.verify.Verifier.Status;
  * Check a DbSupport against a live database. Loads the DbSupport the way
  * an application does, through DbSupportFactory, or the class named with
  * {@code --dbsupport}; prints pass, fail or n/a for each check, and exits
- * non-zero if any check fails. See seesaw-tools/README.md.
+ * non-zero if any check fails.
+ * See
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md">
+ * seesaw-tools/README.md</a>.
  */
 public final class DbSupportVerify {
   /** The program's name. */
@@ -94,7 +98,8 @@ public final class DbSupportVerify {
    * @param args the arguments
    * @param out normal output
    * @param err errors
-   * @return 0 no failures, 1 a failure, 2 bad command line
+   * @return 0 no failures, 1 a failure, 2 bad command line,
+   *         3 ({@link Unsupported#EXIT}) the database isn't supported
    */
   public static int run(String[] args, PrintStream out, PrintStream err) {
     CommandLine cl = commandLine();
@@ -143,6 +148,11 @@ public final class DbSupportVerify {
           new ProbeTables(conn, dbId, log).dropAll(true);
         }
         return 0;
+      }
+      String unsupported = Unsupported.message(dbId, product);
+      if (unsupported != null) {
+        err.println(NAME + ": " + unsupported);
+        return Unsupported.EXIT;
       }
       Path outDir = Path.of(cl.has("out") ? cl.get("out")
           : "out/verify-" + (dbId != null ? dbId : "unknown") + "-"

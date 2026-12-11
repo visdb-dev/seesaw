@@ -35,6 +35,11 @@ public final class P8DateRange implements Check {
   }
 
   @Override
+  public int version() {
+    return 1;
+  }
+
+  @Override
   public String title() {
     return "Date range";
   }

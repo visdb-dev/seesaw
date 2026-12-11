@@ -12,14 +12,17 @@ package dev.visdb.seesaw.tools.dbsupport;
 
 import java.io.PrintStream;
 import java.sql.Connection;
+import java.sql.JDBCType;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The tables the probe and the verifier use, all named {@code SSPROBE_*}.
@@ -97,7 +100,40 @@ public final class ProbeTables {
       spec("vc5nn", "VARCHAR(5) NOT NULL"),
       spec("bool", "BOOLEAN", "BIT"),
       spec("intarr", "INTEGER ARRAY", "INTEGER[]"),
-      spec("vcarr", "VARCHAR(10) ARRAY", "VARCHAR(10)[]", "VARCHAR[]"));
+      spec("vcarr", "VARCHAR(10) ARRAY", "VARCHAR(10)[]", "VARCHAR[]"),
+      spec("chararr", "CHAR(5) ARRAY", "CHAR(5)[]"),
+      spec("decarr", "DECIMAL(10,2) ARRAY", "DECIMAL(10,2)[]"),
+      spec("tsarr", "TIMESTAMP ARRAY", "TIMESTAMP[]"));
+
+  /**
+   * An array table and the element type it was declared with.
+   * @param key the spec's key
+   * @param expected the declared element type
+   * @param accepted element types that also pass: the same Java class
+   *        (the families of {@code DbCollection}), so SeeSaw reads the
+   *        array the same way
+   */
+  public record ArrayCase(String key, JDBCType expected, Set<JDBCType> accepted) {
+    /**
+     * @param got an answer of resolveArrayElementType
+     * @return true if it's the declared type or one in its family
+     */
+    public boolean matches(JDBCType got) {
+      return got == expected || accepted.contains(got);
+    }
+  }
+
+  private static final Set<JDBCType> CHARACTER
+      = EnumSet.of(JDBCType.CHAR, JDBCType.VARCHAR, JDBCType.LONGVARCHAR,
+                   JDBCType.NCHAR, JDBCType.NVARCHAR, JDBCType.LONGNVARCHAR);
+
+  /** The array tables, in report order. */
+  public static final List<ArrayCase> ARRAYS = List.of(
+      new ArrayCase("intarr", JDBCType.INTEGER, Set.of()),
+      new ArrayCase("vcarr", JDBCType.VARCHAR, CHARACTER),
+      new ArrayCase("chararr", JDBCType.CHAR, CHARACTER),
+      new ArrayCase("decarr", JDBCType.DECIMAL, EnumSet.of(JDBCType.NUMERIC)),
+      new ArrayCase("tsarr", JDBCType.TIMESTAMP, Set.of()));
 
   /**
    * Database specific candidates, tried before the spec's own; by

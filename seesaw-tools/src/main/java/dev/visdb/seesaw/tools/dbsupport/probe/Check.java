@@ -24,6 +24,14 @@ public interface Check {
   String title();
 
   /**
+   * The check's version, recorded in facts.json. Bump it whenever what
+   * the check measures changes (new cases, new facts), so a saved result
+   * from before says it's out of date.
+   * @return 1 or more
+   */
+  int version();
+
+  /**
    * Run the check.
    * @param ctx the probe
    * @param rec where the results go

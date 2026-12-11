@@ -54,6 +54,11 @@ public final class P1Rownum implements Check {
   }
 
   @Override
+  public int version() {
+    return 1;
+  }
+
+  @Override
   public String title() {
     return "Row number query";
   }

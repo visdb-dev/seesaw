@@ -49,6 +49,11 @@ public final class P9MetadataHonesty implements Check {
   }
 
   @Override
+  public int version() {
+    return 1;
+  }
+
+  @Override
   public String title() {
     return "Metadata honesty";
   }

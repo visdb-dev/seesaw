@@ -11,6 +11,8 @@
 /**
  * Shared code for the DbSupport tools, DbSupportProbe and DbSupportVerify:
  * command line options, connecting, the SSPROBE_ tables, the log.
- * See seesaw-tools/README.md.
+ * See
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md">
+ * seesaw-tools/README.md</a>.
  */
 package dev.visdb.seesaw.tools.dbsupport;

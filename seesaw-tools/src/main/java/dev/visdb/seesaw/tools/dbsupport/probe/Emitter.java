@@ -22,6 +22,8 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import dev.visdb.seesaw.datasources.products.DbSupportFactory;
+import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
+import dev.visdb.seesaw.tools.dbsupport.ProbeTables.ArrayCase;
 
 /**
  * Turns facts into DbSupport code: one override per DbSupport method that
@@ -279,7 +281,8 @@ public final class Emitter {
       return dflt(m, "default".equals(how) ? "the default resolves the element type"
                                            : "no ARRAY type");
     StringBuilder names = new StringBuilder();
-    for (String k : List.of("intarr", "vcarr")) {
+    for (ArrayCase ac : ProbeTables.ARRAYS) {
+        String k = ac.key();
       Map<String, Object> a = f.map("array." + k);
       if (!a.isEmpty())
         names.append("   * ").append(a.get("expected")).append(" array: type name \"")

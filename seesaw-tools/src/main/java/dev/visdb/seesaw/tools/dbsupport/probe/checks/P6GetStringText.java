@@ -33,6 +33,11 @@ public final class P6GetStringText implements Check {
   }
 
   @Override
+  public int version() {
+    return 1;
+  }
+
+  @Override
   public String title() {
     return "getString text";
   }

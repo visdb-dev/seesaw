@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.visdb.seesaw.tools.dbsupport.CommandLine;
+import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -100,7 +101,28 @@ class DbSupportProbeTest {
 
     // --emit-from the saved result
     assertThat(run("--emit-from", saved.toString(), "--method", "fractionRounding")).isZero();
-    assertThat(out()).contains("// ==== h2", "Optional.of(RoundingMode.HALF_UP)");
+    assertThat(out()).contains("// ==== h2", "Optional.of(RoundingMode.HALF_UP)")
+        .doesNotContain("older probe");
+
+    // A result from an older P2: no version means version 1.
+    Path json = saved.resolve("h2").resolve(facts.resultName() + ".json");
+    String text = Files.readString(json);
+    String p2 = "\"title\" : \"Array element type\",\n    \"version\" : 2,\n";
+    assertThat(text).contains(p2);
+    Files.writeString(json, text.replace(p2, "\"title\" : \"Array element type\",\n"));
+    assertThat(run("--emit-from", saved.toString(), "--method", "fractionRounding")).isZero();
+    assertThat(out()).contains("// P2 from an older probe (v1, now v2); re-run to update")
+        .doesNotContain("P1 from");
+    assertThat(Report.markdown(Facts.read(json)))
+        .contains("**Out of date:** P2 from an older probe (v1, now v2); re-run to update.");
+  }
+
+  /** Every check has a version; the ids are unique. */
+  @Test
+  void checkVersions() {
+    for (Check c : DbSupportProbe.CHECKS)
+      assertThat(c.version()).as(c.id()).isPositive();
+    assertThat(DbSupportProbe.CHECKS.stream().map(Check::id)).doesNotHaveDuplicates();
   }
 
   @Test
@@ -109,10 +131,10 @@ class DbSupportProbeTest {
     String[] conn = {"--url", url, "--user", "sa", "--no-password"};
     assertThat(run(cat(conn, "--setup-only", "--out", tmp.resolve("a").toString())))
         .as(err()).isZero();
-    assertThat(tableCount(url)).isEqualTo(24);
+    assertThat(tableCount(url)).isEqualTo(ProbeTables.SPECS.size() + 3);
     assertThat(run(cat(conn, "--no-setup", "--checks", "p1,P4", "--out",
                        tmp.resolve("b").toString()))).as(err()).isZero();
-    assertThat(tableCount(url)).isEqualTo(24);
+    assertThat(tableCount(url)).isEqualTo(ProbeTables.SPECS.size() + 3);
     Facts facts = Facts.read(tmp.resolve("b").resolve("facts.json"));
     assertThat(facts.checks()).extracting(c -> c.get("id")).containsExactly("P0", "P1", "P4");
     assertThat(facts.str("rownum.form")).isEqualTo("ROWNUM()");
