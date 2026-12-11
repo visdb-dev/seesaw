@@ -938,13 +938,13 @@
     "status" : "ok",
     "facts" : {
       "resultset.scrollInsensitiveUpdatable" : false,
-      "metadata.claimed" : {
+      "metadata.reported" : {
         "ownUpdatesAreVisible" : false,
         "ownInsertsAreVisible" : false,
         "ownDeletesAreVisible" : false,
         "deletesAreDetected" : false
       },
-      "metadata.actual" : {
+      "metadata.observed" : {
         "error" : "error: SQLException: SQLite only supports TYPE_FORWARD_ONLY cursors"
       }
     },

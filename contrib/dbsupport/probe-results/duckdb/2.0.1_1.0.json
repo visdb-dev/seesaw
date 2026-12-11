@@ -851,13 +851,13 @@
     "status" : "ok",
     "facts" : {
       "resultset.scrollInsensitiveUpdatable" : false,
-      "metadata.claimed" : {
+      "metadata.reported" : {
         "ownUpdatesAreVisible" : "unsupported: SQLFeatureNotSupportedException",
         "ownInsertsAreVisible" : "unsupported: SQLFeatureNotSupportedException",
         "ownDeletesAreVisible" : "unsupported: SQLFeatureNotSupportedException",
         "deletesAreDetected" : "unsupported: SQLFeatureNotSupportedException"
       },
-      "metadata.actual" : {
+      "metadata.observed" : {
         "error" : "error: SQLFeatureNotSupportedException: createStatement"
       }
     },

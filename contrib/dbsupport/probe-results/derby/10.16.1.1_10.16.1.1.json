@@ -808,13 +808,13 @@
     "status" : "ok",
     "facts" : {
       "resultset.scrollInsensitiveUpdatable" : true,
-      "metadata.claimed" : {
+      "metadata.reported" : {
         "ownUpdatesAreVisible" : true,
         "ownInsertsAreVisible" : false,
         "ownDeletesAreVisible" : true,
         "deletesAreDetected" : true
       },
-      "metadata.actual" : {
+      "metadata.observed" : {
         "concurrency" : "updatable",
         "type" : "scroll insensitive",
         "ownUpdatesAreVisible" : true,
