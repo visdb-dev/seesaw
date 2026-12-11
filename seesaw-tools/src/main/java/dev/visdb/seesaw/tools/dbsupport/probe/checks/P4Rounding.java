@@ -46,6 +46,11 @@ public final class P4Rounding implements Check {
   }
 
   @Override
+  public int version() {
+    return 1;
+  }
+
+  @Override
   public String title() {
     return "Fraction rounding";
   }

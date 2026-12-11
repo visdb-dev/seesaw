@@ -34,6 +34,11 @@ public final class P0Environment implements Check {
   }
 
   @Override
+  public int version() {
+    return 1;
+  }
+
+  @Override
   public String title() {
     return "Environment";
   }

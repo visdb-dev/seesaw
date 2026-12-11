@@ -34,6 +34,11 @@ public final class P5JavaTime implements Check {
   }
 
   @Override
+  public int version() {
+    return 1;
+  }
+
+  @Override
   public String title() {
     return "java.time";
   }

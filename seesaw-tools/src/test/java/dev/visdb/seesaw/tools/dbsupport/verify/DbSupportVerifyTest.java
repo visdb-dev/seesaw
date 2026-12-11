@@ -64,6 +64,29 @@ class DbSupportVerifyTest {
     assertThat(out.resolve("verify.log")).exists();
   }
 
+  /** BrokenDbSupport fails every check a DbSupport can fail on H2. */
+  @Test
+  void brokenDbSupport() throws Exception {
+    Path out = tmp.resolve("b");
+    assertThat(run("--url", URL, "--user", "sa", "--no-password", "--out", out.toString(),
+                   "--dbsupport", BrokenDbSupport.class.getName()))
+        .as(out()).isEqualTo(1);
+    String md = Files.readString(out.resolve("verify.md"));
+    assertThat(md).contains("| V1 | createRownumQuery | FAIL |",
+                            "| V2.intarr | resolveArrayElementType | FAIL |",
+                            "| V2.decarr | resolveArrayElementType | FAIL |",
+                            "| V2.tsarr | resolveArrayElementType | FAIL |",
+                            "| V3.DECIMAL | fractionRounding | FAIL |",
+                            "| V3.TIME | fractionRounding | FAIL |",
+                            "| V3.TIMESTAMP | fractionRounding | FAIL |",
+                            "| V5 | emptyStringIsNull | FAIL |",
+                            "| V6.date | parseDateTime | FAIL |",
+                            "| V7.dec52 | columnInfo | FAIL |",
+                            "DOWN gives 10:00:00.900");
+    assertThat(md).doesNotContain("| V4 | supportsJavaTime | FAIL |",
+                                  "No failures.");
+  }
+
   @Test
   void forcedDbSupport() throws Exception {
     Path out = tmp.resolve("f");
@@ -108,7 +131,7 @@ class DbSupportVerifyTest {
                   "UNFINISHED: [resolveArrayElementType]",
                   "| V2.intarr | resolveArrayElementType | FAIL |",
                   "| V1 | createRownumQuery | PASS |",
-                  "2 failed.");
+                  "5 failed.");
 
     // Write the method, as a person would.
     Path src = probed.resolve("H2DbSupport.java");

@@ -16,6 +16,9 @@ import java.util.Map;
 import java.util.Objects;
 
 import dev.visdb.seesaw.tools.dbsupport.DriverAdvice;
+import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
+import dev.visdb.seesaw.tools.dbsupport.ProbeTables.ArrayCase;
+import dev.visdb.seesaw.tools.dbsupport.Unsupported;
 
 /**
  * What a probe found that needs a person: a DbSupport method the probe
@@ -65,6 +68,8 @@ public final class Attention {
    */
   public static List<Item> of(Facts f) {
     List<Item> l = new ArrayList<>();
+    if (f.has(Unsupported.FACT))
+      l.add(new Item("P0", "Unsupported database", f.str(Unsupported.FACT)));
     for (Map<String, Object> c : f.checks()) {
       if ("error".equals(c.get("status")))
         l.add(new Item(str(c.get("id")), "Check errors",
@@ -79,9 +84,13 @@ public final class Attention {
                      "two runs of the same unordered query returned different orders"));
     if (needsArrayOverride(f)) {
       List<String> names = new ArrayList<>();
-      for (String k : List.of("intarr", "vcarr")) {
+      for (ArrayCase ac : ProbeTables.ARRAYS) {
+        String k = ac.key();
         Map<String, Object> a = f.map("array." + k);
-        if (!a.isEmpty() && !Objects.equals(a.get("expected"), a.get("default")))
+        // "ok" is newer; older files only have expected and default
+        boolean ok = a.containsKey("ok") ? Boolean.TRUE.equals(a.get("ok"))
+                                         : Objects.equals(a.get("expected"), a.get("default"));
+        if (!a.isEmpty() && !ok)
           names.add(a.get("expected") + " array \"" + a.get("typeName") + "\"");
       }
       l.add(new Item("P2", "Array element type",

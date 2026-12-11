@@ -20,25 +20,30 @@ import java.util.Map;
 
 import dev.visdb.seesaw.datasources.DbSupport;
 import dev.visdb.seesaw.datasources.products.DbSupportBase;
+import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
+import dev.visdb.seesaw.tools.dbsupport.ProbeTables.ArrayCase;
 import dev.visdb.seesaw.tools.dbsupport.probe.Check;
 import dev.visdb.seesaw.tools.dbsupport.probe.CheckRecord;
 import dev.visdb.seesaw.tools.dbsupport.probe.ProbeContext;
 
 /**
  * P2: ARRAY element type for {@code DbSupport.resolveArrayElementType}.
- * Compares the default answer with the declared element type. The fact
+ * Compares the default answer with the declared element type; an answer
+ * in the same family (the same Java class) counts as right. The fact
  * array.elementTypeMethod is "default" when it's right, "override" when a
  * DbSupport needs its own; files from before say "h2Style" or "neither"
  * for that.
  */
 public final class P2ArrayElement implements Check {
-  private static final Map<String, JDBCType> EXPECTED = Map.of(
-      "intarr", JDBCType.INTEGER,
-      "vcarr", JDBCType.VARCHAR);
-
   @Override
   public String id() {
     return "P2";
+  }
+
+  /** Version 2: CHAR, DECIMAL and TIMESTAMP arrays, and "ok" per array. */
+  @Override
+  public int version() {
+    return 2;
   }
 
   @Override
@@ -51,7 +56,8 @@ public final class P2ArrayElement implements Check {
     DbSupport base = new DbSupportBase(ctx.conn());
     boolean any = false;
     boolean defaultOk = true;
-    for (String key : new String[] {"intarr", "vcarr"}) {
+    for (ArrayCase ac : ProbeTables.ARRAYS) {
+      String key = ac.key();
       String table = ctx.table(key);
       if (table == null)
         continue;
@@ -63,16 +69,25 @@ public final class P2ArrayElement implements Check {
         Map<String, Object> f = new LinkedHashMap<>();
         f.put("jdbcType", typeName(md.getColumnType(1)));
         f.put("typeName", md.getColumnTypeName(1));
-        f.put("expected", EXPECTED.get(key).getName());
+        f.put("expected", ac.expected().getName());
         if (md.getColumnType(1) != java.sql.Types.ARRAY) {
           f.put("default", "not reported as ARRAY");
           rec.fact("array." + key, f);
           continue;
         }
         any = true;
-        String d = answer(base, md);
+        JDBCType got = null;
+        String d;
+        try {
+          got = base.resolveArrayElementType(md, 1);
+          d = got.getName();
+        } catch (SQLException | RuntimeException ex) {
+          d = ProbeContext.errorFact(ex);
+        }
         f.put("default", d);
-        defaultOk &= sameFamily(d, EXPECTED.get(key));
+        boolean ok = got != null && ac.matches(got);
+        f.put("ok", ok);
+        defaultOk &= ok;
         rec.fact("array." + key, f);
         rec.tried(key, sql, f);
       } catch (SQLException ex) {
@@ -88,21 +103,6 @@ public final class P2ArrayElement implements Check {
     if (!defaultOk)
       rec.note("The default resolveArrayElementType doesn't give the declared element"
                + " type; write one from the type names above.");
-  }
-
-  private static boolean sameFamily(String got, JDBCType expected) {
-    if (got.equals(expected.getName()))
-      return true;
-    return expected == JDBCType.VARCHAR
-           && (got.equals("NVARCHAR") || got.equals("CHAR") || got.equals("LONGVARCHAR"));
-  }
-
-  private static String answer(DbSupport sup, ResultSetMetaData md) {
-    try {
-      return sup.resolveArrayElementType(md, 1).getName();
-    } catch (SQLException | RuntimeException ex) {
-      return ProbeContext.errorFact(ex);
-    }
   }
 
   static String typeName(int type) {

@@ -35,6 +35,7 @@ import dev.visdb.seesaw.datasources.DbSupport;
 import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 import dev.visdb.seesaw.tools.dbsupport.DriverAdvice;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
+import dev.visdb.seesaw.tools.dbsupport.ProbeTables.ArrayCase;
 import dev.visdb.seesaw.tools.dbsupport.SqlErrors;
 import dev.visdb.seesaw.tools.dbsupport.ToolLog;
 import dev.visdb.seesaw.tools.dbsupport.probe.ProbeContext;
@@ -237,11 +238,12 @@ public final class Verifier {
 
   private void arrays(String id, String method) throws SQLException {
     boolean any = false;
-    for (String key : List.of("intarr", "vcarr")) {
+    for (ArrayCase ac : ProbeTables.ARRAYS) {
+      String key = ac.key();
       String table = ctx.table(key);
       if (table == null)
         continue;
-      JDBCType expected = key.equals("intarr") ? JDBCType.INTEGER : JDBCType.VARCHAR;
+      JDBCType expected = ac.expected();
       try (Statement st = ctx.conn().createStatement();
            ResultSet rs = st.executeQuery("SELECT V FROM " + table + " WHERE 1=0")) {
         ResultSetMetaData md = rs.getMetaData();
@@ -252,9 +254,7 @@ public final class Verifier {
                        + "\"";
         try {
           JDBCType got = sup.resolveArrayElementType(md, 1);
-          boolean ok = got == expected || expected == JDBCType.VARCHAR
-                       && Set.of(JDBCType.NVARCHAR, JDBCType.CHAR, JDBCType.LONGVARCHAR)
-                           .contains(got);
+          boolean ok = ac.matches(got);
           add(id + "." + key, method, ok ? Status.PASS : Status.FAIL, label + ": " + got);
         } catch (RuntimeException ex) {
           add(id + "." + key, method, Status.FAIL, label + ": " + SqlErrors.oneLine(ex));
@@ -303,10 +303,23 @@ public final class Verifier {
       BigDecimal y = number(text, type);
       BigDecimal want = x.setScale(scale, mode.get());
       if (y == null || want.compareTo(y) != 0)
-        wrong.add(v + " stored " + text + ", " + mode.get() + " gives " + want.toPlainString());
+        wrong.add(v + " stored " + text + ", " + mode.get() + " gives " + text(want, type));
     }
     add(id, method, wrong.isEmpty() ? Status.PASS : Status.FAIL,
         mode.get() + (wrong.isEmpty() ? "" : ": " + wrong));
+  }
+
+  /** The inverse of {@link #number}, for messages. */
+  private static String text(BigDecimal n, JDBCType type) {
+    long seconds = n.setScale(0, RoundingMode.FLOOR).longValueExact();
+    int nanos = n.subtract(BigDecimal.valueOf(seconds)).movePointRight(9).intValue();
+    return switch (type) {
+      case TIME -> seconds >= 86400 ? "24:00:00"
+                                    : LocalTime.ofSecondOfDay(seconds).withNano(nanos).toString();
+      case TIMESTAMP -> LocalDateTime.ofEpochSecond(seconds, nanos, ZoneOffset.UTC).toString()
+          .replace('T', ' ');
+      default -> n.toPlainString();
+    };
   }
 
   /** DECIMAL as is; TIME as seconds of the day; TIMESTAMP as epoch seconds. */

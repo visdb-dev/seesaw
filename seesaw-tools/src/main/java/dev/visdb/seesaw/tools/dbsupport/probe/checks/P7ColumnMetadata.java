@@ -88,6 +88,11 @@ public final class P7ColumnMetadata implements Check {
   }
 
   @Override
+  public int version() {
+    return 1;
+  }
+
+  @Override
   public String title() {
     return "Column metadata and digits";
   }

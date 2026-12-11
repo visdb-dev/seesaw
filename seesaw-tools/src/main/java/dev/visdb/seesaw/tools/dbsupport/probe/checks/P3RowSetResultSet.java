@@ -44,6 +44,11 @@ public final class P3RowSetResultSet implements Check {
   }
 
   @Override
+  public int version() {
+    return 1;
+  }
+
+  @Override
   public String title() {
     return "rowSet.getStatement().getResultSet()";
   }

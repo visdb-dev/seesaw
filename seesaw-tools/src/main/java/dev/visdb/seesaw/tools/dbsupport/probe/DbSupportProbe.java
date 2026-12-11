@@ -37,6 +37,7 @@ import dev.visdb.seesaw.tools.dbsupport.Connect;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
 import dev.visdb.seesaw.tools.dbsupport.SqlErrors;
 import dev.visdb.seesaw.tools.dbsupport.ToolLog;
+import dev.visdb.seesaw.tools.dbsupport.Unsupported;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.P0Environment;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.P10Extras;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.P1Rownum;
@@ -53,7 +54,10 @@ import dev.visdb.seesaw.tools.dbsupport.probe.checks.P9MetadataHonesty;
  * Find how a database differs from DbSupport's defaults. Connects with a
  * JDBC URL, runs a fixed list of checks against tables it creates, and
  * writes facts.json, report.md, a draft DbSupport and creator, and each
- * override as a snippet. See seesaw-tools/README.md.
+ * override as a snippet.
+ * See
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md">
+ * seesaw-tools/README.md</a>.
  */
 public final class DbSupportProbe {
   /** The program's name. */
@@ -118,7 +122,8 @@ public final class DbSupportProbe {
    * @param args the arguments
    * @param out normal output
    * @param err errors
-   * @return the exit status: 0 done, 1 failed, 2 bad command line
+   * @return the exit status: 0 done, 1 failed, 2 bad command line,
+   *         3 ({@link Unsupported#EXIT}) the database isn't supported
    */
   public static int run(String[] args, PrintStream out, PrintStream err) {
     CommandLine cl = commandLine();
@@ -181,6 +186,7 @@ public final class DbSupportProbe {
         }
         return 0;
       }
+      String unsupported = Unsupported.message(dbId, conn.getMetaData().getDatabaseProductName());
       String idName = dbId != null ? dbId : "unknown";
       Path outDir = Path.of(cl.has("out") ? cl.get("out")
           : "out/" + idName + "-"
@@ -190,6 +196,8 @@ public final class DbSupportProbe {
         log.progress(NAME + ": " + conn.getMetaData().getDatabaseProductName() + " "
                      + conn.getMetaData().getDatabaseProductVersion()
                      + (dbId != null ? " (id " + dbId + ")" : " (unknown database id)"));
+        if (unsupported != null)
+          return stopUnsupported(conn, connect, dbId, unsupported, outDir, log, err);
         ProbeTables tables = new ProbeTables(conn, dbId, log);
         String mode;
         if (cl.has("no-setup")) {
@@ -212,7 +220,7 @@ public final class DbSupportProbe {
           if (only != null && !only.contains(check.id()))
             continue;
           log.progress(check.id() + " " + check.title());
-          CheckRecord rec = new CheckRecord(check.id(), check.title());
+          CheckRecord rec = new CheckRecord(check);
           try {
             check.run(ctx, rec);
           } catch (Exception ex) {
@@ -263,7 +271,29 @@ public final class DbSupportProbe {
   }
 
   /**
+   * Run P0 only, record why the database isn't supported, and write
+   * facts.json and report.md; no tables, no draft.
+   */
+  private static int stopUnsupported(Connection conn, Connect connect, String dbId,
+                                     String message, Path outDir, ToolLog log,
+                                     PrintStream err) throws IOException {
+    CheckRecord rec = new CheckRecord(CHECKS.get(0));
+    try {
+      CHECKS.get(0).run(new ProbeContext(conn, connect, dbId, null, log), rec);
+    } catch (Exception ex) {
+      log.error(rec.id() + " failed", ex);
+      rec.error(SqlErrors.oneLine(ex));
+    }
+    rec.fact(Unsupported.FACT, message);
+    writeOutputs(Facts.of(List.of(rec), "none", Map.of()), outDir);
+    log.progress("Wrote " + outDir.resolve("report.md") + " and facts.json.");
+    err.println(NAME + ": " + message);
+    return Unsupported.EXIT;
+  }
+
+  /**
    * Write facts.json, report.md, the draft classes and the snippets.
+   * For an unsupported database, only facts.json and report.md.
    * @param facts the facts
    * @param outDir where
    * @throws IOException on a write error
@@ -274,6 +304,8 @@ public final class DbSupportProbe {
     Facts saved = Facts.read(outDir.resolve("facts.json"));
     Files.writeString(outDir.resolve("report.md"), Report.markdown(saved),
                       StandardCharsets.UTF_8);
+    if (saved.has(Unsupported.FACT))
+      return;
     String prefix = Emitter.classPrefix(saved.dbId());
     Files.writeString(outDir.resolve(prefix + "DbSupport.java"), Emitter.draftDbSupport(saved),
                       StandardCharsets.UTF_8);
@@ -344,6 +376,8 @@ public final class DbSupportProbe {
       out.println("// ==== " + facts.dbId() + ": " + facts.str("db.productName") + " "
                   + facts.str("db.productVersion") + ", driver " + facts.str("driver.version")
                   + " (" + dir.relativize(p) + ")");
+      for (String stale : facts.staleChecks())
+        out.println("// " + stale);
       for (String m : methods) {
         Emitter.Snippet s = Emitter.emit(facts, m);
         switch (s.kind()) {

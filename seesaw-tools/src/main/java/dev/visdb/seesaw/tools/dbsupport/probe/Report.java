@@ -126,6 +126,9 @@ public final class Report {
           sb.append("**Attention:** ").append(i.text()).append(". See [").append(i.section())
               .append("](").append(i.url()).append(").\n\n");
       }
+      String stale = f.staleness(c);
+      if (stale != null)
+        sb.append("**Out of date:** ").append(stale).append(".\n\n");
       String explain = EXPLAIN.get(String.valueOf(c.get("id")));
       if (explain != null)
         sb.append(explain).append("\n\n");

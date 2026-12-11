@@ -36,6 +36,11 @@ public final class P10Extras implements Check {
   }
 
   @Override
+  public int version() {
+    return 1;
+  }
+
+  @Override
   public String title() {
     return "Other differences";
   }
