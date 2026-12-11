@@ -265,6 +265,14 @@ public class JdbcDataTypeConversionTables {
         entry("CHAR", JDBCType.CHAR),
         entry("BPCHAR", JDBCType.CHAR), // PostgreSQL Blank Padded Char
         entry("NVARCHAR", JDBCType.NVARCHAR),
+        // SQL standard names (H2)
+        entry("CHARACTER", JDBCType.CHAR),
+        entry("CHARACTER VARYING", JDBCType.VARCHAR),
+        entry("CHAR VARYING", JDBCType.VARCHAR),
+        entry("VARCHAR_IGNORECASE", JDBCType.VARCHAR),
+        entry("NATIONAL CHARACTER", JDBCType.NCHAR),
+        entry("NATIONAL CHARACTER VARYING", JDBCType.NVARCHAR),
+        entry("CHARACTER LARGE OBJECT", JDBCType.CLOB),
 
         // Floating point numbers
         entry("FLOAT", JDBCType.FLOAT),
@@ -287,10 +295,14 @@ public class JdbcDataTypeConversionTables {
         entry("TIME", JDBCType.TIME),
         entry("TIMESTAMP", JDBCType.TIMESTAMP),
         entry("TIMESTAMPTZ", JDBCType.TIMESTAMP_WITH_TIMEZONE),
+        entry("TIME WITH TIME ZONE", JDBCType.TIME_WITH_TIMEZONE),
+        entry("TIMESTAMP WITH TIME ZONE", JDBCType.TIMESTAMP_WITH_TIMEZONE),
 
         // Binary fields
         entry("BYTEA", JDBCType.VARBINARY),
-        entry("BLOB", JDBCType.BLOB)
+        entry("BLOB", JDBCType.BLOB),
+        entry("BINARY VARYING", JDBCType.VARBINARY),
+        entry("BINARY LARGE OBJECT", JDBCType.BLOB)
       );
     }
     // clang-format on
