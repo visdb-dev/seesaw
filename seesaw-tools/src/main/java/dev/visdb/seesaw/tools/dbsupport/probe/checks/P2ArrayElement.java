@@ -57,6 +57,7 @@ public final class P2ArrayElement implements Check {
       if (table == null)
         continue;
       String sql = "SELECT V FROM " + table + " WHERE 1=0";
+      ctx.log().detail(sql);
       try (Statement st = ctx.conn().createStatement();
            ResultSet rs = st.executeQuery(sql)) {
         ResultSetMetaData md = rs.getMetaData();

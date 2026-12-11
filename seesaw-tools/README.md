@@ -6,6 +6,8 @@ Command line tools for SeeSaw's database support.
   and reports how the database differs from `DbSupport`'s defaults. It
   writes a Markdown report, a `facts.json` with every result, and a draft
   `DbSupport` class with only the overrides this database needs.
+- **DbSupportVerify** checks a `DbSupport`'s answers against a live
+  database, and exits non-zero if any is wrong.
 
 The tools run from a checkout; they aren't published to Maven Central.
 
@@ -24,6 +26,7 @@ build never downloads a dozen drivers. Pass the tool's options in `args`:
 ```bash
 cd seesaw-tools/work
 mvn -q -Ph2 exec:exec@probe -Dargs="--help"
+mvn -q -Ph2 exec:exec@verify -Dargs="--help"
 ```
 
 The profiles are `h2`, `hsqldb`, `derby`, `sqlite`, `duckdb`,
@@ -31,8 +34,9 @@ The profiles are `h2`, `hsqldb`, `derby`, `sqlite`, `duckdb`,
 driver's version is a property, so `-Dpostgresql.version=42.7.4` tries
 another driver without editing the pom.
 
-To run from an IDE instead, the main class is
-`dev.visdb.seesaw.tools.dbsupport.probe.DbSupportProbe`; put the JDBC driver
+To run from an IDE instead, the main classes are
+`dev.visdb.seesaw.tools.dbsupport.probe.DbSupportProbe` and
+`dev.visdb.seesaw.tools.dbsupport.verify.DbSupportVerify`; put the JDBC driver
 on the classpath, and add the VM option
 `--add-exports java.sql.rowset/com.sun.rowset=ALL-UNNAMED` (check P3 builds a
 JdbcRowSet from a connection with it; without it, that half of P3 reports
@@ -44,7 +48,7 @@ n/a).
 |---|---|
 | `-u`, `--url URL` | JDBC URL of the database |
 | `-U`, `--user USER` | database user |
-| `-p`, `--props FILE` | properties file with `url` and `user` |
+| `-p`, `--props FILE` | properties file with `url`, `user` and `connection.<name>` driver properties |
 | `--no-password` | connect without a password and don't prompt (embedded databases) |
 | `-o`, `--out DIR` | output directory; default `out/<id>-<date-time>` |
 | `-c`, `--checks IDS` | run only these checks, such as `P1,P4`; P0 always runs |
@@ -72,6 +76,30 @@ ignored:
 url=jdbc:postgresql://localhost:5432/postgres
 user=postgres
 ```
+
+### Driver settings
+
+Run the tools with the driver settings the application uses. A driver
+connection property goes in the `--props` file with the prefix
+`connection.`; the tool passes it to the driver, without the prefix, when
+it connects (`connection.password` is refused, like `password`):
+
+```properties
+url=jdbc:oracle:thin:@//localhost:1521/FREEPDB1
+user=system
+connection.oracle.jdbc.J2EE13Compliant=true
+```
+
+A JDBC setting that the application gives as a system property goes in
+`jvm.args`, which the work pom puts on the tool's command line:
+
+```bash
+mvn -q -Poracle exec:exec@verify -Djvm.args="-Doracle.jdbc.J2EE13Compliant=true" \
+    -Dargs="--url jdbc:oracle:thin:@//localhost:1521/FREEPDB1 --user system"
+```
+
+P3 also builds a JdbcRowSet from the URL; the driver sees only the
+system properties there, not the `connection.` ones.
 
 ## Setup: automatic, manual, or both
 
@@ -129,19 +157,27 @@ docker rm -f ssprobe-pg
 
 In the output directory:
 
-- `report.md`: environment, a summary of the facts, the suggested
-  overrides, and each check's facts with the SQL it tried and the errors it
+- `report.md`: environment, what needs attention, a summary of the
+  facts, the suggested overrides, and each check's facts with the SQL it tried and the errors it
   got (message, SQLState, vendor code). Ready to paste into an issue.
 - `facts.json`: every result, machine readable, including facts no
   `DbSupport` method uses yet. The report and the draft code are made from
   it.
 - `<Db>DbSupport.java`: a draft class with the overrides that differ from
-  the defaults. An override marked TODO needs a person, for example a
-  `parseDateTime` for text that isn't ISO.
+  the defaults. A method marked TODO needs a person, for example a
+  `parseDateTime` for text that isn't ISO; until it's written it throws,
+  and so does the constructor (see [Writing the draft](#writing-the-draft)).
 - `<Db>DbSupportCreator.java`: a draft creator, without
   `@ServiceProvider`; its javadoc shows the annotation to add.
 - `snippets/<method>.java`: each override on its own.
-- `probe.log`: every statement and full stack traces.
+- `probe.log`: every statement, each check's notes and attention items,
+  and full stack traces.
+
+Each check's status is "ran", "attention" (it ran and found something to
+fix), "n/a" (the database can't run it, for example it has no ARRAY type)
+or "error" (see `probe.log`). The console prints each attention item as
+the check finds it, and a "Needs attention" list at the end that says
+where to read more.
 
 ## The checks
 
@@ -164,6 +200,132 @@ uses a new id.
 | P9 | Metadata honesty: `ownUpdatesAreVisible` and friends against what a result set shows | |
 | P10 | Empty string as NULL, too long text, overflow, length in characters or bytes, BOOLEAN, updatable without a key, generated keys, case-insensitive `=`, row limit syntax | `emptyStringIsNull` |
 
+## Fixing what the probe finds
+
+Each "Needs attention" item names one of the sections below. They say
+what the finding means and where to look. **They are hints, not code to
+copy**: type names, text formats and driver settings differ per database,
+version and driver, and a fragment here shows the shape of a fix, not a
+finished method. Base the code on your own `facts.json` and `report.md`,
+then check it with [`--draft`](#writing-the-draft).
+
+### Fix: Check errors
+
+The check threw something it didn't expect. `probe.log` has the stack
+trace. Run that check alone with `--checks P<n> --verbose` to see each
+statement. A missing privilege or an unsupported statement is common; if
+it looks like a probe bug, send the report.
+
+### Fix: Row numbers
+
+`createRownumQuery` numbers each row by its position in the *unordered*
+main query, whatever the trailing ORDER BY; SyncManager uses that number
+to find a row again. P1 tried several forms; "SQL tried" shows, for each,
+which number each ID got. If the database has another way to number rows
+in their unordered order, use it. If it has none, the method returns null;
+see its javadoc for what that means.
+
+### Fix: Unordered order
+
+Two runs of the same unordered SELECT returned the rows in different
+orders, so a row number doesn't stay with its row. No `DbSupport` method
+can fix this. Send the report.
+
+### Fix: Array element type
+
+`resolveArrayElementType` gets an ARRAY column's metadata and returns the
+JDBC type of its elements. `facts.json` has, under `array.intarr` and
+`array.vcarr`, the `getColumnTypeName` the driver gave for each array and
+what the default and the H2 style made of it. Write the mapping from those
+names: find the element's name in the type name, drop any length or
+precision, and map it to a `JDBCType`; a name that isn't a `JDBCType`
+name needs its own case.
+
+```java
+// Illustration only. Do not copy; the names differ per database and driver.
+// Type name "CHARACTER VARYING(10) ARRAY": the element is "CHARACTER VARYING",
+// which isn't a JDBCType name; this database means VARCHAR.
+```
+
+### Fix: JdbcRowSet
+
+SeeSaw reads and writes through the JDK's `JdbcRowSet`, which asks for a
+scroll insensitive, updatable result set. This driver refused it (a JDK
+bug may turn the driver's SQLException into a NullPointerException; P3's
+facts explain). No `DbSupport` method can fix this. Look for a driver
+setting that allows such result sets; otherwise SeeSaw can't use this
+driver. Send the report.
+
+### Fix: Date and time text
+
+`parseDateTime` turns `getString` text into a `java.time` value when
+`getObject` can't give one. P6 records the text for each date and time
+type (`getString.<key>` in `facts.json`) and whether ISO parsing reads it
+back. Parse the shapes you see there, and keep
+`DbSupport.parseIsoDateTime` for text that is ISO.
+
+```java
+// Illustration only. Do not copy; build the pattern from your own texts.
+// Text "23-NOV-26": a pattern such as "dd-MMM-yy", parsed case-insensitively.
+```
+
+### Fix: Column types
+
+`columnType` says which `JDBCType` SeeSaw treats a column as. P7 lists the
+columns whose reported type is outside the declared type's family, such
+as an INTEGER reported as NUMERIC. For each, decide whether SeeSaw should
+see another type; the type name, precision and scale in P7 tell such
+columns apart. Where the reported type is fine, return
+`super.columnType(md, column)`.
+
+### Fix: Column digits
+
+`ColumnInfo`'s integer and fraction digits come from the column's precision
+and scale. P7 lists the columns where they don't match the declaration,
+for example a driver that reports scale 0 for TIME(3). If the precision or
+type name still says how many digits there are, override `columnInfo` to
+read them from there; if the driver loses them, there's nothing reliable
+to read. Send the report either way.
+
+### Fix: Vendor classes
+
+`getObject` returns a vendor class, not a `java.*` one. SeeSaw code that
+reads a column with a plain `getObject` (combo box key and display columns,
+SyncManager's key, conflict values) expects the standard classes. The fix
+is the driver's configuration, which belongs to the application; SeeSaw
+never changes it. Where the setting is known, the item names it (Oracle:
+`oracle.jdbc.J2EE13Compliant=true`). With it set (see
+[Driver settings](#driver-settings)), DbSupportVerify's V8 passes.
+
+### Writing the draft
+
+The draft `<Db>DbSupport` lists its unwritten methods in `NOT_WRITTEN`.
+While that list isn't empty, the constructor throws
+`IllegalStateException`, so an unfinished draft stops an application the
+first time it connects instead of giving wrong answers later. Each
+unwritten method throws `UnsupportedOperationException` too. Write each
+method, using its TODO and the section above, then delete its line from
+`NOT_WRITTEN`; one name a line, each with its comma:
+
+```java
+private static final List<String> NOT_WRITTEN = List.of(new String[] {
+    "resolveArrayElementType",
+});
+```
+
+To check the draft against the database, edited or not, give DbSupportVerify
+the probe's output directory; the probe prints the command at the end:
+
+```bash
+mvn -q -Ph2 exec:exec@verify \
+    -Dargs="--url jdbc:h2:./out/h2demo --user sa --no-password --draft out/h2-20261210-182547"
+```
+
+It compiles the draft, calls the draft's creator (reporting whether it
+accepts this database), and checks the class it returns. A draft with
+names in `NOT_WRITTEN` isn't checked unless you add `--draft-unfinished`;
+then its unwritten methods fail.
+
 ## Saved results and `--emit-from`
 
 Probe results are kept in the repository under
@@ -182,6 +344,80 @@ mvn -q -Ph2 exec:exec@probe \
 ```
 
 A database whose result doesn't have the fact gets "needs a probe run".
+
+## DbSupportVerify
+
+The verifier loads a `DbSupport` the way an application does, through
+`DbSupportFactory`, creates the same `SSPROBE_` tables as the probe, and
+checks each answer against the database:
+
+```bash
+cd seesaw-tools/work
+mvn -q -Ppostgresql exec:exec@verify \
+    -Dargs="--url jdbc:postgresql://localhost:5432/postgres --user postgres"
+```
+
+It prints pass, fail or n/a for each check, and writes `verify.md` and
+`verify.log` (full stack traces) to the output directory. Every check runs;
+the exit status is 1 if any failed, so CI can tell. A method the
+`DbSupport` doesn't answer (`createRownumQuery` returns null,
+`fractionRounding` is empty) is n/a.
+
+It also lists every creator registered for the database, in the order
+`DbSupportFactory` tries them, with its position and what it returned; so
+you can see that your own creator beat the general one.
+
+Options: the connection options, and the setup options (`--keep`,
+`--no-setup`, `--setup-only`, `--print-setup`, `--db`, `--cleanup`) as for
+the probe, plus:
+
+| Option | |
+|---|---|
+| `--draft DIR` | check the probe's draft `DbSupport` in `DIR`: compile it and use its creator; see [Writing the draft](#writing-the-draft) |
+| `--draft-unfinished` | with `--draft`, check a draft whose `NOT_WRITTEN` isn't empty; its unwritten methods fail |
+| `-d`, `--dbsupport CLASS` | check this class, which has a `(Connection)` constructor, instead of the one `DbSupportFactory` picks; the report warns that it was forced and names the one the factory would choose |
+| `-o`, `--out DIR` | output directory; default `out/verify-<id>-<date-time>` |
+| `-v`, `--verbose` | print every SQL statement |
+| `-h`, `--help` | print the help |
+
+| Id | Method | Check |
+|---|---|---|
+| V1 | `createRownumQuery` | With no trailing clause, `ORDER BY NAME`, `ORDER BY NAME, ID` and `ORDER BY NAME DESC`, before and after a delete and insert, the numbers are the rows' positions in the unordered query; and SyncManager's `absolute(rown)` on the main query lands on the row |
+| V2 | `resolveArrayElementType` | The element type of an INTEGER and a VARCHAR array |
+| V3 | `fractionRounding` | DECIMAL(5,2), TIME(1), TIMESTAMP(1) store values as the mode predicts |
+| V4 | `supportsJavaTime` | If true, setObject and getObject with java.time work |
+| V5 | `emptyStringIsNull` | An empty string reads back as predicted |
+| V6 | `parseDateTime` | Parses getString's text back to the value written |
+| V7 | `columnInfo` | Type, integer and fraction digits of DECIMAL, NUMERIC, TIME, TIMESTAMP, DATE and BOOLEAN columns |
+| V8 | `getObject` | DECIMAL, INTEGER, BIGINT, DOUBLE, DATE, TIME, TIMESTAMP, VARCHAR and BOOLEAN values read with a plain getObject are `java.*` classes; a vendor class, such as Oracle's `oracle.sql.TIMESTAMP`, fails, and the result says which driver setting fixes it where that's known |
+
+### Checking an installation
+
+Run DbSupportVerify once at each site, against the production database
+and with the application's JDBC driver, driver version and driver
+settings (see [Driver settings](#driver-settings)). It checks what
+SeeSaw relies on: that the `DbSupport` the factory picks is the one you
+expect, that its answers match the database, and that the driver is
+configured so SeeSaw gets standard Java types. A failure names what is
+wrong; fix the configuration, or report it (see
+[Sending a report](#sending-a-report)). Run it again after upgrading the
+database, the driver or SeeSaw.
+
+The verifier needs to create its `SSPROBE_` tables. If the account can't,
+a DBA runs the `--print-setup` SQL, and the verifier runs with
+`--no-setup`; `--cleanup` (or the DBA) drops the tables afterward.
+
+From a test, `Verifier.run(connection, dbSupport)` runs the same checks
+and returns the results; the H2 contract test, `VerifierH2ContractTest`,
+uses it.
+
+## CI
+
+The H2 contract test runs with every build. The workflow
+`dbsupport-servers.yml` runs the probe against PostgreSQL, MySQL,
+MariaDB, SQL Server and Oracle in service containers, weekly and on manual
+dispatch, never on pull requests, and keeps each run's output as an
+artifact.
 
 ## Sending a report
 

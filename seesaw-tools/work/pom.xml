@@ -5,6 +5,7 @@
 
   Once, at the top of the checkout: mvn install -DskipTests
   Then, here, for example: mvn -q -Ph2 exec:exec@probe -Dargs="..."
+  or exec:exec@verify
   with the tool's options in args; see ../README.md.
 
   One profile per database adds its JDBC driver; a driver's version is a
@@ -36,6 +37,9 @@
     <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
     <!-- The tools' arguments: -Dargs="..." -->
     <args>--help</args>
+    <!-- JVM options for the tools, such as the app's driver settings:
+         -Djvm.args="-Doracle.jdbc.J2EE13Compliant=true" -->
+    <jvm.args></jvm.args>
     <hsqldb.version>2.7.4</hsqldb.version>
     <derby.version>10.16.1.1</derby.version>
     <sqlite.version>3.55.0.0</sqlite.version>
@@ -70,7 +74,17 @@
             </goals>
             <configuration>
               <executable>java</executable>
-              <commandlineArgs>--add-exports java.sql.rowset/com.sun.rowset=ALL-UNNAMED -classpath %classpath dev.visdb.seesaw.tools.dbsupport.probe.DbSupportProbe ${args}</commandlineArgs>
+              <commandlineArgs>${jvm.args} --add-exports java.sql.rowset/com.sun.rowset=ALL-UNNAMED -classpath %classpath dev.visdb.seesaw.tools.dbsupport.probe.DbSupportProbe ${args}</commandlineArgs>
+            </configuration>
+          </execution>
+          <execution>
+            <id>verify</id>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <executable>java</executable>
+              <commandlineArgs>${jvm.args} -classpath %classpath dev.visdb.seesaw.tools.dbsupport.verify.DbSupportVerify ${args}</commandlineArgs>
             </configuration>
           </execution>
         </executions>

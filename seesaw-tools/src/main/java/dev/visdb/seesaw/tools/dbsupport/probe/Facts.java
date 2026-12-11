@@ -23,6 +23,8 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import tools.jackson.core.util.DefaultPrettyPrinter;
+import tools.jackson.core.util.Separators;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -35,6 +37,10 @@ import dev.visdb.seesaw.utils.Version;
  * holds its facts, keyed by fact id such as {@code rounding.DECIMAL}.
  * A check that changes what a fact means gives it a new id, so old files
  * stay readable.
+ * <p>
+ * A check's status is "ran", "attention" (it ran and found something to
+ * fix, see {@link Attention}), "n/a" or "error". Files from before
+ * "attention" say "ok" for "ran".
  */
 public final class Facts {
   /** The facts.json format version: {@value}. */
@@ -79,7 +85,14 @@ public final class Facts {
     List<Map<String, Object>> checks = new ArrayList<>();
     records.forEach(r -> checks.add(r.toMap()));
     root.put("checks", checks);
-    return new Facts(root);
+    Facts f = new Facts(root);
+    List<Attention.Item> items = Attention.of(f);
+    for (Map<String, Object> c : checks) {
+      if ("ran".equals(c.get("status"))
+          && items.stream().anyMatch(i -> i.check().equals(c.get("id"))))
+        c.put("status", "attention");
+    }
+    return f;
   }
 
   private static String seesawVersion() {
@@ -121,16 +134,28 @@ public final class Facts {
 
   private static final JsonMapper COMPACT = JsonMapper.builder().build();
 
+  /** One line, with a space after each "," and ":". */
+  private static final DefaultPrettyPrinter ONE_LINE = new DefaultPrettyPrinter(
+      new Separators()
+          .withObjectNameValueSpacing(Separators.Spacing.AFTER)
+          .withObjectEntrySpacing(Separators.Spacing.AFTER)
+          .withArrayElementSpacing(Separators.Spacing.AFTER)
+          .withObjectEmptySeparator("")
+          .withArrayEmptySeparator(""))
+      .withArrayIndenter(new DefaultPrettyPrinter.NopIndenter())
+      .withObjectIndenter(new DefaultPrettyPrinter.NopIndenter());
+
   /**
    * @param value a fact's value
-   * @return a string as is; anything else as one line of JSON
+   * @return a string as is; anything else as one line of JSON, with a
+   *         space after each "," and ":"
    */
   public static String compact(Object value) {
     if (value == null)
       return "null";
     if (value instanceof String s)
       return s;
-    return COMPACT.writeValueAsString(value);
+    return COMPACT.writer().with(ONE_LINE).writeValueAsString(value);
   }
 
   /** @return the checks' records, as maps */

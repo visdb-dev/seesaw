@@ -159,6 +159,42 @@ public final class ProbeContext {
   }
 
   /**
+   * Insert a temporal literal into {@code table (ID, V)}, trying the typed
+   * literal ({@code TIME '...'}) and then a plain string ({@code '...'}).
+   * @param table table
+   * @param id the row's id
+   * @param keyword TIME, TIMESTAMP or DATE
+   * @param text the value's text
+   * @return the SQL that worked
+   * @throws SQLException the plain string's exception, if both fail
+   */
+  public String insertLiteral(String table, int id, String keyword, String text)
+      throws SQLException {
+    String typed = "INSERT INTO " + table + " (ID, V) VALUES (" + id + ", " + keyword + " '"
+                   + text + "')";
+    try {
+      update(typed);
+      return typed;
+    } catch (SQLException ex) {
+      log.error(typed, ex);
+    }
+    String plain = "INSERT INTO " + table + " (ID, V) VALUES (" + id + ", '" + text + "')";
+    update(plain);
+    return plain;
+  }
+
+  /**
+   * The text of {@code V}, as getString returns it.
+   * @param table table
+   * @param id row id
+   * @return the text, or null if no row or NULL
+   * @throws SQLException from the driver
+   */
+  public String text(String table, int id) throws SQLException {
+    return first("SELECT V FROM " + table + " WHERE ID = " + id, rs -> rs.getString(1));
+  }
+
+  /**
    * Log an exception and record it in the check's attempts.
    * @param rec the check
    * @param what what it was for

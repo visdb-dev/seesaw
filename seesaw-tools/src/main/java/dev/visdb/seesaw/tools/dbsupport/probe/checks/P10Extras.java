@@ -149,6 +149,7 @@ public final class P10Extras implements Check {
   }
 
   private static String[] typeOf(ProbeContext ctx, String sql) throws SQLException {
+    ctx.log().detail(sql);
     try (Statement st = ctx.conn().createStatement();
          ResultSet rs = st.executeQuery(sql)) {
       return new String[] {P2ArrayElement.typeName(rs.getMetaData().getColumnType(1)),
@@ -163,6 +164,7 @@ public final class P10Extras implements Check {
       return;
     }
     String sql = "SELECT ID, NAME FROM " + table;
+    ctx.log().detail(sql);
     try (Statement st = ctx.conn().createStatement(ResultSet.TYPE_SCROLL_INSENSITIVE,
                                                    ResultSet.CONCUR_UPDATABLE);
          ResultSet rs = st.executeQuery(sql)) {

@@ -19,6 +19,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
+
+import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 
 /**
  * Turns facts into DbSupport code: one override per DbSupport method that
@@ -61,6 +64,13 @@ public final class Emitter {
       Map.entry("sqlserver", "SqlServer"), Map.entry("db2", "Db2"),
       Map.entry("hsqldb", "Hsqldb"), Map.entry("derby", "Derby"), Map.entry("sqlite", "Sqlite"),
       Map.entry("duckdb", "DuckDb"));
+
+  /**
+   * The draft class's list of methods still to write, up to the "=";
+   * DbSupportVerify --draft-unfinished empties it: {@value}.
+   */
+  public static final String NOT_WRITTEN_DECL
+      = "private static final List<String> NOT_WRITTEN";
 
   private Emitter() {
   }
@@ -250,13 +260,13 @@ public final class Emitter {
         %s   */
           @Override
           public Temporal parseDateTime(String text, JDBCType jdbcType) {
-            // TODO: parse this database's text; see the examples above.
-            return DbSupport.parseIsoDateTime(text, jdbcType);
+            // TODO: parse this database's text; see the examples above, and
+            // seesaw-tools/README.md, "Fix: Date and time text".
+            throw new UnsupportedOperationException(NOT_WRITTEN_MSG + "parseDateTime");
           }
         """.formatted(examples);
     return new Snippet(m, Kind.TODO, code,
-                       Set.of("java.sql.JDBCType", "java.time.temporal.Temporal",
-                              "dev.visdb.seesaw.datasources.DbSupport"),
+                       Set.of("java.sql.JDBCType", "java.time.temporal.Temporal"),
                        "getString text isn't ISO");
   }
 
@@ -304,8 +314,9 @@ public final class Emitter {
           @Override
           public JDBCType resolveArrayElementType(ResultSetMetaData rmd, int columnIndex)
               throws SQLException {
-            // TODO: map this database's array type names to the element type.
-            return super.resolveArrayElementType(rmd, columnIndex);
+            // TODO: map this database's array type names to the element type;
+            // see seesaw-tools/README.md, "Fix: Array element type".
+            throw new UnsupportedOperationException(NOT_WRITTEN_MSG + "resolveArrayElementType");
           }
         """.formatted(names);
     return new Snippet(m, Kind.TODO, code,
@@ -342,8 +353,8 @@ public final class Emitter {
       kind = Kind.TODO;
       body = """
                 // TODO: correct the types listed above, where SeeSaw should treat them
-                // as another type.
-                return super.columnType(md, column);
+                // as another type; see seesaw-tools/README.md, "Fix: Column types".
+                throw new UnsupportedOperationException(NOT_WRITTEN_MSG + "columnType");
             """;
     }
     String code = """
@@ -373,6 +384,13 @@ public final class Emitter {
     imports.add("java.sql.Connection");
     imports.add("dev.visdb.seesaw.datasources.products.DbSupportBase");
     StringBuilder body = new StringBuilder();
+    List<String> todo = new ArrayList<>();
+    for (Snippet s : snippets) {
+      if (s.kind() == Kind.TODO)
+        todo.add('"' + s.method() + '"');
+    }
+    if (!todo.isEmpty())
+      imports.add("java.util.List");
     for (Snippet s : snippets) {
       if (s.code() == null)
         continue;
@@ -396,9 +414,38 @@ public final class Emitter {
         .append(facts.str("driver.name")).append(' ').append(facts.str("driver.version"))
         .append(".\n */\n");
     sb.append("public class ").append(cls).append(" extends DbSupportBase {\n");
-    sb.append("  /**\n   * @param sharedConnection the shared connection\n   */\n");
+    if (!todo.isEmpty()) {
+      sb.append("""
+            /**
+             * The methods still to write. While this isn't empty, the
+             * constructor throws, so an unfinished draft can't run in an
+             * application. Delete each name's line once its method is
+             * written; every name has its comma, so any line can go.
+             */
+            %s = List.of(new String[] {
+          %s  });
+
+            private static final String NOT_WRITTEN_MSG = "%s: not written: ";
+
+          """.formatted(NOT_WRITTEN_DECL,
+                       todo.stream().map(t -> "      " + t + ",\n").collect(Collectors.joining()),
+                       cls));
+    }
+    sb.append("  /**\n   * @param sharedConnection the shared connection\n");
+    if (!todo.isEmpty())
+      sb.append("   * @throws IllegalStateException while a method isn't written\n");
+    sb.append("   */\n");
     sb.append("  public ").append(cls).append("(Connection sharedConnection) {\n");
-    sb.append("    super(sharedConnection);\n  }\n");
+    sb.append("    super(sharedConnection);\n");
+    if (!todo.isEmpty()) {
+      sb.append("""
+              if (!NOT_WRITTEN.isEmpty())
+                throw new IllegalStateException("%s is a DbSupportProbe draft; not written: "
+                    + NOT_WRITTEN + ". Write each one (see its TODO), then remove it from"
+                    + " NOT_WRITTEN.");
+          """.formatted(cls));
+    }
+    sb.append("  }\n");
     sb.append(body);
     sb.append("}\n");
     return sb.toString();
@@ -413,8 +460,15 @@ public final class Emitter {
   public static String draftCreator(Facts facts) {
     String id = facts.dbId();
     String prefix = classPrefix(id);
-    String product = facts.str("db.productName");
+    String product = Objects.toString(facts.str("db.productName"), "unknown");
     Object major = facts.get("db.majorVersion");
+    boolean known = DbSupportFactory.databaseId(product) != null;
+    String why = known
+        ? "The factory's rule for the folder's id;\n      //    check the version string too for a fork."
+        : "No database id for this product; the exact name.";
+    String test = known
+        ? "\"" + id + "\".equals(DbSupportFactory.databaseId(dbMeta.getDatabaseProductName()))"
+        : "\"" + product.replace("\"", "\\\"") + "\".equals(dbMeta.getDatabaseProductName())";
     return """
         package dev.visdb.seesaw.contrib.dbsupport.samples.%1$s;
 
@@ -424,6 +478,7 @@ public final class Emitter {
 
         import dev.visdb.seesaw.datasources.DbSupport;
         import dev.visdb.seesaw.datasources.products.DbSupportCreator;
+        import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 
         /**
          * Creates a {@link %2$sDbSupport}.
@@ -440,8 +495,8 @@ public final class Emitter {
           @Override
           public DbSupport create(Connection sharedConnection, DatabaseMetaData dbMeta) {
             try {
-              // 1. Is this my database? Product name, then version string for forks.
-              if (!dbMeta.getDatabaseProductName().startsWith("%3$s"))
+              // 1. Is this my database? %6$s
+              if (!%7$s)
                 return null;
               // 2. Which server versions? Probed on major version %5$s.
               // 3. Which driver? Check getDriverName/getDriverMajorVersion when a
@@ -453,7 +508,7 @@ public final class Emitter {
             }
           }
         }
-        """.formatted(id, prefix, product, facts.str("db.productVersion"), major);
+        """.formatted(id, prefix, product, facts.str("db.productVersion"), major, why, test);
   }
 }
 // vi: sw=2 ts=8
