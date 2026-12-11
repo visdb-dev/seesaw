@@ -190,7 +190,7 @@ uses a new id.
 |---|---|---|
 | P0 | Product, versions, driver, JDBC, identifier case, type names, which `DbSupport` the factory picks | report header, creator |
 | P1 | Row number query: tries `ROWNUM()`, `ROWNUM`, `ROW_NUMBER() OVER ()`, `ROW_NUMBER() OVER (ORDER BY (SELECT NULL))` and a MySQL user variable; keeps the first whose numbers are the rows' positions in the unordered query | `createRownumQuery` |
-| P2 | Array element type, default and H2 style | `resolveArrayElementType` |
+| P2 | Array element type, from the default | `resolveArrayElementType` |
 | P3 | `rowSet.getStatement().getResultSet()` at each stage, from a connection and from the URL; whether JdbcRowSet works at all | `RowSetOps` |
 | P4 | Fraction rounding of DECIMAL(5,2), TIME(1), TIMESTAMP(1); TIME(1) at 23:59:59.96 (clamps, rolls to 24:00:00, or errors); TIMESTAMP(1) carry into the next year | `fractionRounding` |
 | P5 | java.time with setObject and getObject | `supportsJavaTime` |
@@ -236,10 +236,13 @@ can fix this. Send the report.
 `resolveArrayElementType` gets an ARRAY column's metadata and returns the
 JDBC type of its elements. `facts.json` has, under `array.intarr` and
 `array.vcarr`, the `getColumnTypeName` the driver gave for each array and
-what the default and the H2 style made of it. Write the mapping from those
-names: find the element's name in the type name, drop any length or
-precision, and map it to a `JDBCType`; a name that isn't a `JDBCType`
-name needs its own case.
+what the default made of it. The default already drops a size or
+precision and the usual array markers (" ARRAY", "[]", a leading "_",
+"ARRAY(...)") and looks the name up in SeeSaw's table of type names, so
+often the only problem is a name the table doesn't have. Then send the
+report: adding the name to SeeSaw fixes it for everyone. Otherwise write
+the mapping in an override: find the element's name in the type name,
+drop any length or precision, and map it to a `JDBCType`.
 
 ```java
 // Illustration only. Do not copy; the names differ per database and driver.

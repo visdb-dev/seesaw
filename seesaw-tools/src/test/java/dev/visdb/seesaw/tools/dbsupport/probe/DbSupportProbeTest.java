@@ -67,14 +67,10 @@ class DbSupportProbeTest {
       assertThat(out.resolve(f)).exists();
 
     Facts facts = Facts.read(out.resolve("facts.json"));
-    // P2: H2DbSupport's VARCHAR array, issue 99
     for (Map<String, Object> c : facts.checks())
-      assertThat(c.get("status")).as(c.get("id") + " " + c.get("reason"))
-          .isEqualTo(c.get("id").equals("P2") ? "attention" : "ran");
-    assertThat(out()).contains("P2 Array element type\n  ATTENTION: neither",
-                               "Needs attention (1):",
-                               "\"Fix: Array element type\"",
-                               "--draft " + out);
+      assertThat(c.get("status")).as(c.get("id") + " " + c.get("reason")).isEqualTo("ran");
+    assertThat(facts.str("array.elementTypeMethod")).isEqualTo("default");
+    assertThat(out()).doesNotContain("ATTENTION", "Needs attention").contains("--draft " + out);
     assertThat(facts.dbId()).isEqualTo("h2");
     assertThat(facts.str("rownum.form")).isEqualTo("ROWNUM()");
     assertThat(facts.str("rounding.DECIMAL")).isEqualTo("HALF_UP");
@@ -89,12 +85,9 @@ class DbSupportProbeTest {
     assertThat(facts.list("o2.candidates")).isEmpty();
 
     String report = Files.readString(out.resolve("report.md"));
-    assertThat(report).contains("## Needs attention",
-                                "### P2 Array element type (attention)",
-                                "README.md#fix-array-element-type",
-                                "### P1 Row number query (ran)");
-    assertThat(Files.readString(out.resolve("H2DbSupport.java")))
-        .contains("NOT_WRITTEN = List.of(new String[] {\n      \"resolveArrayElementType\",\n  });");
+    assertThat(report).contains("## Needs attention\n\nNothing.",
+                                "### P2 Array element type (ran)");
+    assertThat(Files.readString(out.resolve("H2DbSupport.java"))).doesNotContain("NOT_WRITTEN");
     assertThat(report).contains("## Summary", "## Suggested DbSupport overrides", "### P10");
     assertThat(saved.resolve("h2").resolve(facts.resultName() + ".json")).exists();
     assertThat(saved.resolve("h2").resolve(facts.resultName() + ".md")).exists();

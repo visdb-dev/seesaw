@@ -32,13 +32,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class VerifierH2ContractTest {
   /**
    * Checks known to fail, by id. Each one is asserted to still fail, so
-   * the entry is removed when the bug is fixed.
-   * <ul>
-   * <li>V2.vcarr: issue 99, H2DbSupport.resolveArrayElementType takes the first word
-   *     of "CHARACTER VARYING(10) ARRAY", which isn't a JDBCType.
-   * </ul>
+   * the entry is removed when the bug is fixed. None now; issue 99, a
+   * VARCHAR array, was the last.
    */
-  private static final Set<String> KNOWN_FAILURES = Set.of("V2.vcarr");
+  private static final Set<String> KNOWN_FAILURES = Set.of();
 
   @Test
   void h2DbSupportContract() throws Exception {
