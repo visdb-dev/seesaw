@@ -4,7 +4,7 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-10T01:24:30Z",
+  "date" : "2026-12-11T18:53:07Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
@@ -75,13 +75,25 @@
         "VARCHAR(10) ARRAY" : "SQLiteException: [SQLITE_ERROR] SQL error or missing database (near \"ARRAY\": syntax error)",
         "VARCHAR(10)[]" : "SQLiteException: [SQLITE_ERROR] SQL error or missing database (near \"[]\": syntax error)",
         "VARCHAR[]" : "created"
+      },
+      "chararr" : {
+        "CHAR(5) ARRAY" : "SQLiteException: [SQLITE_ERROR] SQL error or missing database (near \"ARRAY\": syntax error)",
+        "CHAR(5)[]" : "SQLiteException: [SQLITE_ERROR] SQL error or missing database (near \"[]\": syntax error)"
+      },
+      "decarr" : {
+        "DECIMAL(10,2) ARRAY" : "SQLiteException: [SQLITE_ERROR] SQL error or missing database (near \"ARRAY\": syntax error)",
+        "DECIMAL(10,2)[]" : "SQLiteException: [SQLITE_ERROR] SQL error or missing database (near \"[]\": syntax error)"
+      },
+      "tsarr" : {
+        "TIMESTAMP ARRAY" : "created"
       }
     }
   },
   "checks" : [ {
     "id" : "P0",
     "title" : "Environment",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "db.productName" : "SQLite",
       "db.productVersion" : "3.55.0",
@@ -95,7 +107,7 @@
       "jdbc.majorVersion" : 4,
       "jdbc.minorVersion" : 2,
       "jdk.version" : "21.0.13.1",
-      "url" : "jdbc:sqlite:/tmp/runs/p.sqlite",
+      "url" : "jdbc:sqlite::memory:",
       "identifiers.quote" : "\"",
       "identifiers.case" : "mixed",
       "transactions.defaultIsolation" : 8,
@@ -106,7 +118,8 @@
   }, {
     "id" : "P1",
     "title" : "Row number query",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "rownum.unorderedRepeatable" : true,
       "rownum.forms" : {
@@ -159,6 +172,7 @@
   }, {
     "id" : "P2",
     "title" : "Array element type",
+    "version" : 2,
     "status" : "n/a",
     "reason" : "no ARRAY column could be created",
     "facts" : {
@@ -174,13 +188,20 @@
         "expected" : "VARCHAR",
         "default" : "not reported as ARRAY"
       },
+      "array.tsarr" : {
+        "jdbcType" : "NUMERIC",
+        "typeName" : "TIMESTAMP ARRAY",
+        "expected" : "TIMESTAMP",
+        "default" : "not reported as ARRAY"
+      },
       "array.elementTypeMethod" : "n/a"
     },
     "attempts" : [ ]
   }, {
     "id" : "P3",
     "title" : "rowSet.getStatement().getResultSet()",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "attention",
     "facts" : {
       "rowset.fromConnection" : {
         "error" : "error: NullPointerException: Cannot invoke \"Object.toString()\" because the return value of \"com.sun.rowset.JdbcRowSetResourceBundle.handleGetObject(String)\" is null",
@@ -208,7 +229,8 @@
   }, {
     "id" : "P4",
     "title" : "Fraction rounding",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "rounding.DECIMAL" : "keeps all digits",
       "rounding.DECIMAL.byMethod" : {
@@ -352,7 +374,8 @@
   }, {
     "id" : "P5",
     "title" : "java.time",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "javatime.DATE" : {
         "setObject" : "ok",
@@ -384,7 +407,8 @@
   }, {
     "id" : "P6",
     "title" : "getString text",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "getString.date" : {
         "text" : "2026-11-23",
@@ -432,7 +456,8 @@
   }, {
     "id" : "P7",
     "title" : "Column metadata and digits",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "attention",
     "facts" : {
       "column.dec52" : {
         "declared" : "DECIMAL(5,2)",
@@ -893,7 +918,8 @@
   }, {
     "id" : "P8",
     "title" : "Date range",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "dateRange" : {
         "0001-01-01" : {
@@ -935,7 +961,8 @@
   }, {
     "id" : "P9",
     "title" : "Metadata honesty",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "resultset.scrollInsensitiveUpdatable" : false,
       "metadata.reported" : {
@@ -960,7 +987,8 @@
   }, {
     "id" : "P10",
     "title" : "Other differences",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "text.emptyStringIsNull" : false,
       "text.emptyStringNotNullColumn" : "accepted",

@@ -4,7 +4,7 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-11T01:13:13Z",
+  "date" : "2026-12-11T18:53:00Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
@@ -73,12 +73,22 @@
       },
       "vcarr" : {
         "VARCHAR(10) ARRAY" : "created"
+      },
+      "chararr" : {
+        "CHAR(5) ARRAY" : "created"
+      },
+      "decarr" : {
+        "DECIMAL(10,2) ARRAY" : "created"
+      },
+      "tsarr" : {
+        "TIMESTAMP ARRAY" : "created"
       }
     }
   },
   "checks" : [ {
     "id" : "P0",
     "title" : "Environment",
+    "version" : 1,
     "status" : "ran",
     "facts" : {
       "db.productName" : "H2",
@@ -93,7 +103,7 @@
       "jdbc.majorVersion" : 4,
       "jdbc.minorVersion" : 3,
       "jdk.version" : "21.0.13.1",
-      "url" : "jdbc:h2:mem:save;DB_CLOSE_DELAY=-1",
+      "url" : "jdbc:h2:mem:probe",
       "identifiers.quote" : "\"",
       "identifiers.case" : "upper",
       "transactions.defaultIsolation" : 2,
@@ -104,6 +114,7 @@
   }, {
     "id" : "P1",
     "title" : "Row number query",
+    "version" : 1,
     "status" : "ran",
     "facts" : {
       "rownum.unorderedRepeatable" : true,
@@ -145,6 +156,7 @@
   }, {
     "id" : "P2",
     "title" : "Array element type",
+    "version" : 2,
     "status" : "ran",
     "facts" : {
       "array.intarr" : {
@@ -152,14 +164,35 @@
         "typeName" : "INTEGER ARRAY",
         "expected" : "INTEGER",
         "default" : "INTEGER",
-        "h2Style" : "INTEGER"
+        "ok" : true
       },
       "array.vcarr" : {
         "jdbcType" : "ARRAY",
         "typeName" : "CHARACTER VARYING(10) ARRAY",
         "expected" : "VARCHAR",
         "default" : "VARCHAR",
-        "h2Style" : "VARCHAR"
+        "ok" : true
+      },
+      "array.chararr" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "CHARACTER(5) ARRAY",
+        "expected" : "CHAR",
+        "default" : "CHAR",
+        "ok" : true
+      },
+      "array.decarr" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "DECIMAL(10, 2) ARRAY",
+        "expected" : "DECIMAL",
+        "default" : "DECIMAL",
+        "ok" : true
+      },
+      "array.tsarr" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "TIMESTAMP ARRAY",
+        "expected" : "TIMESTAMP",
+        "default" : "TIMESTAMP",
+        "ok" : true
       },
       "array.elementTypeMethod" : "default"
     },
@@ -171,7 +204,7 @@
         "typeName" : "INTEGER ARRAY",
         "expected" : "INTEGER",
         "default" : "INTEGER",
-        "h2Style" : "INTEGER"
+        "ok" : true
       }
     }, {
       "what" : "vcarr",
@@ -181,12 +214,43 @@
         "typeName" : "CHARACTER VARYING(10) ARRAY",
         "expected" : "VARCHAR",
         "default" : "VARCHAR",
-        "h2Style" : "VARCHAR"
+        "ok" : true
+      }
+    }, {
+      "what" : "chararr",
+      "sql" : "SELECT V FROM SSPROBE_CHARARR WHERE 1=0",
+      "result" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "CHARACTER(5) ARRAY",
+        "expected" : "CHAR",
+        "default" : "CHAR",
+        "ok" : true
+      }
+    }, {
+      "what" : "decarr",
+      "sql" : "SELECT V FROM SSPROBE_DECARR WHERE 1=0",
+      "result" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "DECIMAL(10, 2) ARRAY",
+        "expected" : "DECIMAL",
+        "default" : "DECIMAL",
+        "ok" : true
+      }
+    }, {
+      "what" : "tsarr",
+      "sql" : "SELECT V FROM SSPROBE_TSARR WHERE 1=0",
+      "result" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "TIMESTAMP ARRAY",
+        "expected" : "TIMESTAMP",
+        "default" : "TIMESTAMP",
+        "ok" : true
       }
     } ]
   }, {
     "id" : "P3",
     "title" : "rowSet.getStatement().getResultSet()",
+    "version" : 1,
     "status" : "ran",
     "facts" : {
       "rowset.fromConnection" : {
@@ -229,6 +293,7 @@
   }, {
     "id" : "P4",
     "title" : "Fraction rounding",
+    "version" : 1,
     "status" : "ran",
     "facts" : {
       "rounding.DECIMAL" : "HALF_UP",
@@ -373,6 +438,7 @@
   }, {
     "id" : "P5",
     "title" : "java.time",
+    "version" : 1,
     "status" : "ran",
     "facts" : {
       "javatime.DATE" : {
@@ -405,6 +471,7 @@
   }, {
     "id" : "P6",
     "title" : "getString text",
+    "version" : 1,
     "status" : "ran",
     "facts" : {
       "getString.date" : {
@@ -453,6 +520,7 @@
   }, {
     "id" : "P7",
     "title" : "Column metadata and digits",
+    "version" : 1,
     "status" : "ran",
     "facts" : {
       "column.dec52" : {
@@ -913,6 +981,7 @@
   }, {
     "id" : "P8",
     "title" : "Date range",
+    "version" : 1,
     "status" : "ran",
     "facts" : {
       "dateRange" : {
@@ -955,6 +1024,7 @@
   }, {
     "id" : "P9",
     "title" : "Metadata honesty",
+    "version" : 1,
     "status" : "ran",
     "facts" : {
       "resultset.scrollInsensitiveUpdatable" : true,
@@ -988,6 +1058,7 @@
   }, {
     "id" : "P10",
     "title" : "Other differences",
+    "version" : 1,
     "status" : "ran",
     "facts" : {
       "text.emptyStringIsNull" : false,

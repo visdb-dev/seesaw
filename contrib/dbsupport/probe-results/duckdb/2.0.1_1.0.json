@@ -4,7 +4,7 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-10T01:24:33Z",
+  "date" : "2026-12-11T18:53:10Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
@@ -73,13 +73,23 @@
       },
       "vcarr" : {
         "VARCHAR(10) ARRAY" : "created"
+      },
+      "chararr" : {
+        "CHAR(5) ARRAY" : "created"
+      },
+      "decarr" : {
+        "DECIMAL(10,2) ARRAY" : "created"
+      },
+      "tsarr" : {
+        "TIMESTAMP ARRAY" : "created"
       }
     }
   },
   "checks" : [ {
     "id" : "P0",
     "title" : "Environment",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "db.productName" : "DuckDB",
       "db.productVersion" : "v2.0.1",
@@ -93,7 +103,7 @@
       "jdbc.majorVersion" : 1,
       "jdbc.minorVersion" : 0,
       "jdk.version" : "21.0.13.1",
-      "url" : "jdbc:duckdb:/tmp/runs/p.duckdb",
+      "url" : "jdbc:duckdb:",
       "identifiers.quote" : "\"",
       "identifiers.case" : "mixed",
       "transactions.defaultIsolation" : 4,
@@ -104,7 +114,8 @@
   }, {
     "id" : "P1",
     "title" : "Row number query",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "rownum.unorderedRepeatable" : true,
       "rownum.forms" : {
@@ -157,21 +168,43 @@
   }, {
     "id" : "P2",
     "title" : "Array element type",
-    "status" : "ok",
+    "version" : 2,
+    "status" : "ran",
     "facts" : {
       "array.intarr" : {
         "jdbcType" : "ARRAY",
         "typeName" : "INTEGER[]",
         "expected" : "INTEGER",
         "default" : "INTEGER",
-        "h2Style" : "error: IllegalArgumentException: No enum constant java.sql.JDBCType.INTEGER[]"
+        "ok" : true
       },
       "array.vcarr" : {
         "jdbcType" : "ARRAY",
         "typeName" : "VARCHAR[]",
         "expected" : "VARCHAR",
         "default" : "VARCHAR",
-        "h2Style" : "error: IllegalArgumentException: No enum constant java.sql.JDBCType.VARCHAR[]"
+        "ok" : true
+      },
+      "array.chararr" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "VARCHAR[]",
+        "expected" : "CHAR",
+        "default" : "VARCHAR",
+        "ok" : true
+      },
+      "array.decarr" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "DECIMAL(10,2)[]",
+        "expected" : "DECIMAL",
+        "default" : "DECIMAL",
+        "ok" : true
+      },
+      "array.tsarr" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "TIMESTAMP[]",
+        "expected" : "TIMESTAMP",
+        "default" : "TIMESTAMP",
+        "ok" : true
       },
       "array.elementTypeMethod" : "default"
     },
@@ -183,7 +216,7 @@
         "typeName" : "INTEGER[]",
         "expected" : "INTEGER",
         "default" : "INTEGER",
-        "h2Style" : "error: IllegalArgumentException: No enum constant java.sql.JDBCType.INTEGER[]"
+        "ok" : true
       }
     }, {
       "what" : "vcarr",
@@ -193,13 +226,44 @@
         "typeName" : "VARCHAR[]",
         "expected" : "VARCHAR",
         "default" : "VARCHAR",
-        "h2Style" : "error: IllegalArgumentException: No enum constant java.sql.JDBCType.VARCHAR[]"
+        "ok" : true
+      }
+    }, {
+      "what" : "chararr",
+      "sql" : "SELECT V FROM SSPROBE_CHARARR WHERE 1=0",
+      "result" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "VARCHAR[]",
+        "expected" : "CHAR",
+        "default" : "VARCHAR",
+        "ok" : true
+      }
+    }, {
+      "what" : "decarr",
+      "sql" : "SELECT V FROM SSPROBE_DECARR WHERE 1=0",
+      "result" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "DECIMAL(10,2)[]",
+        "expected" : "DECIMAL",
+        "default" : "DECIMAL",
+        "ok" : true
+      }
+    }, {
+      "what" : "tsarr",
+      "sql" : "SELECT V FROM SSPROBE_TSARR WHERE 1=0",
+      "result" : {
+        "jdbcType" : "ARRAY",
+        "typeName" : "TIMESTAMP[]",
+        "expected" : "TIMESTAMP",
+        "default" : "TIMESTAMP",
+        "ok" : true
       }
     } ]
   }, {
     "id" : "P3",
     "title" : "rowSet.getStatement().getResultSet()",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "attention",
     "facts" : {
       "rowset.fromConnection" : {
         "error" : "error: NullPointerException: Cannot invoke \"Object.toString()\" because the return value of \"com.sun.rowset.JdbcRowSetResourceBundle.handleGetObject(String)\" is null",
@@ -227,7 +291,8 @@
   }, {
     "id" : "P4",
     "title" : "Fraction rounding",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "rounding.DECIMAL" : "HALF_UP",
       "rounding.DECIMAL.byMethod" : {
@@ -323,7 +388,8 @@
   }, {
     "id" : "P5",
     "title" : "java.time",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "javatime.DATE" : {
         "setObject" : "ok",
@@ -355,7 +421,8 @@
   }, {
     "id" : "P6",
     "title" : "getString text",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "getString.date" : {
         "text" : "2026-11-23",
@@ -395,7 +462,8 @@
   }, {
     "id" : "P7",
     "title" : "Column metadata and digits",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "attention",
     "facts" : {
       "column.dec52" : {
         "declared" : "DECIMAL(5,2)",
@@ -806,7 +874,8 @@
   }, {
     "id" : "P8",
     "title" : "Date range",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "dateRange" : {
         "0001-01-01" : {
@@ -848,7 +917,8 @@
   }, {
     "id" : "P9",
     "title" : "Metadata honesty",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "resultset.scrollInsensitiveUpdatable" : false,
       "metadata.reported" : {
@@ -873,7 +943,8 @@
   }, {
     "id" : "P10",
     "title" : "Other differences",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "text.emptyStringIsNull" : false,
       "text.emptyStringNotNullColumn" : "accepted",
