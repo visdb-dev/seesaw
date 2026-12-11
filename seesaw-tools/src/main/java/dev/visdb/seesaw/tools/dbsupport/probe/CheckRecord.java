@@ -24,8 +24,11 @@ import dev.visdb.seesaw.tools.dbsupport.SqlErrors;
 public final class CheckRecord {
   /** The check's outcome. */
   public enum Status {
-    /** it ran */
-    OK,
+    /**
+     * it ran; facts.json says "attention" instead when the run found
+     * something to fix, see {@link Attention}
+     */
+    RAN,
     /** the database can't run it, for example it has no TIME type */
     NOT_APPLICABLE,
     /** it failed unexpectedly; see the log */
@@ -34,7 +37,7 @@ public final class CheckRecord {
     /** @return the name used in facts.json */
     public String json() {
       return switch (this) {
-        case OK -> "ok";
+        case RAN -> "ran";
         case NOT_APPLICABLE -> "n/a";
         case ERROR -> "error";
       };
@@ -43,7 +46,7 @@ public final class CheckRecord {
 
   private final String id;
   private final String title;
-  private Status status = Status.OK;
+  private Status status = Status.RAN;
   private String reason;
   private final Map<String, Object> facts = new LinkedHashMap<>();
   private final List<Map<String, Object>> attempts = new ArrayList<>();
@@ -131,6 +134,11 @@ public final class CheckRecord {
   /** @return the status */
   public Status status() {
     return status;
+  }
+
+  /** @return the notes */
+  public List<String> notes() {
+    return notes;
   }
 
   /** @return the record for facts.json */

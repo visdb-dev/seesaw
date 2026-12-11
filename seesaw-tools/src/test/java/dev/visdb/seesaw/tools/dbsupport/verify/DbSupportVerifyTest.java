@@ -1,0 +1,142 @@
+/* *****************************************************************************
+ * Portions created by Ernie Rael are
+ * Copyright (C) 2026 Ernie Rael.  All Rights Reserved.
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org.
+ *
+ * Contributor(s): Ernie Rael <errael@raelity.com>
+ * ****************************************************************************/
+package dev.visdb.seesaw.tools.dbsupport.verify;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.visdb.seesaw.tools.dbsupport.CommandLine;
+import dev.visdb.seesaw.tools.dbsupport.probe.DbSupportProbe;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * DbSupportVerify's command line, against an in-memory H2.
+ */
+class DbSupportVerifyTest {
+  private static final String URL = "jdbc:h2:mem:verifytest;DB_CLOSE_DELAY=-1";
+
+  @TempDir
+  Path tmp;
+
+  private final ByteArrayOutputStream outBytes = new ByteArrayOutputStream();
+  private final ByteArrayOutputStream errBytes = new ByteArrayOutputStream();
+
+  private int run(String... args) {
+    outBytes.reset();
+    errBytes.reset();
+    return DbSupportVerify.run(args, new PrintStream(outBytes, true, StandardCharsets.UTF_8),
+                               new PrintStream(errBytes, true, StandardCharsets.UTF_8));
+  }
+
+  private String out() {
+    return outBytes.toString(StandardCharsets.UTF_8);
+  }
+
+  @Test
+  void verifyH2() throws Exception {
+    Path out = tmp.resolve("v");
+    // H2DbSupport has one known failure, a VARCHAR array; see VerifierH2ContractTest.
+    assertThat(run("--url", URL, "--user", "sa", "--no-password", "--out", out.toString()))
+        .isEqualTo(1);
+    String md = Files.readString(out.resolve("verify.md"));
+    assertThat(md).contains("| SS/DbSupport/H2 | dev.visdb.seesaw.datasources.products"
+                            + ".H2DbSupportCreator | none | dev.visdb.seesaw.datasources"
+                            + ".products.H2DbSupport |",
+                            "Checking **dev.visdb.seesaw.datasources.products.H2DbSupport**",
+                            "| V1 | createRownumQuery | PASS |",
+                            "| V2.vcarr | resolveArrayElementType | FAIL |",
+                            "1 failed.");
+    assertThat(out.resolve("verify.log")).exists();
+  }
+
+  @Test
+  void forcedDbSupport() throws Exception {
+    Path out = tmp.resolve("f");
+    run("--url", URL, "--user", "sa", "--no-password", "--out", out.toString(),
+        "--dbsupport", "dev.visdb.seesaw.datasources.products.DbSupportBase");
+    String md = Files.readString(out.resolve("verify.md"));
+    assertThat(md).contains("was forced; DbSupportFactory would choose"
+                            + " dev.visdb.seesaw.datasources.products.H2DbSupport",
+                            "| V1 | createRownumQuery | NA | returns null",
+                            "| V3.DECIMAL | fractionRounding | NA |");
+    assertThat(run("--url", URL, "--user", "sa", "--no-password", "--dbsupport",
+                   "no.such.Class")).isEqualTo(2);
+  }
+
+  /** The probe's draft: refused while unfinished, checked when written. */
+  @Test
+  void draft() throws Exception {
+    String url = "jdbc:h2:mem:drafttest;DB_CLOSE_DELAY=-1";
+    String[] conn = {"--url", url, "--user", "sa", "--no-password"};
+    Path probed = tmp.resolve("probed");
+    assertThat(DbSupportProbe.run(cat(conn, "--checks", "P1,P2,P4", "--out", probed.toString()),
+                                  new PrintStream(new ByteArrayOutputStream()),
+                                  new PrintStream(new ByteArrayOutputStream()))).isZero();
+
+    assertThat(run(cat(conn, "--draft", probed.toString(), "--out",
+                       tmp.resolve("v1").toString()))).isEqualTo(1);
+    assertThat(out()).contains("isn't finished; not written: [resolveArrayElementType]");
+
+    Path v2 = tmp.resolve("v2");
+    assertThat(run(cat(conn, "--draft", probed.toString(), "--draft-unfinished", "--out",
+                       v2.toString()))).isEqualTo(1);
+    assertThat(Files.readString(v2.resolve("verify.md")))
+        .contains("Checking **dev.visdb.seesaw.contrib.dbsupport.samples.h2.H2DbSupport**",
+                  "UNFINISHED: [resolveArrayElementType]",
+                  "| V2.intarr | resolveArrayElementType | FAIL |",
+                  "| V1 | createRownumQuery | PASS |",
+                  "2 failed.");
+
+    // Write the method, as a person would.
+    Path src = probed.resolve("H2DbSupport.java");
+    Files.writeString(src, Files.readString(src)
+        // Commented out, not deleted: the class's list is what counts.
+        .replace("      \"resolveArrayElementType\",\n", "      // \"resolveArrayElementType\",\n")
+        .replace("throw new UnsupportedOperationException(NOT_WRITTEN_MSG"
+                 + " + \"resolveArrayElementType\");",
+                 "String n = rmd.getColumnTypeName(columnIndex)"
+                 + ".replaceFirst(\" ARRAY$\", \"\").replaceFirst(\"\\\\(.*\", \"\");\n"
+                 + "return n.equals(\"CHARACTER VARYING\") ? JDBCType.VARCHAR"
+                 + " : JDBCType.valueOf(n);"));
+    assertThat(run(cat(conn, "--draft", probed.toString(), "--out",
+                       tmp.resolve("v3").toString()))).as(out()).isZero();
+
+    assertThat(run(cat(conn, "--draft", probed.toString(), "--dbsupport", "x.Y"))).isEqualTo(2);
+  }
+
+  private static String[] cat(String[] a, String... b) {
+    String[] r = java.util.Arrays.copyOf(a, a.length + b.length);
+    System.arraycopy(b, 0, r, a.length, b.length);
+    return r;
+  }
+
+  /** Every option is in the help and in the README. */
+  @Test
+  void helpCoversEveryOption() throws Exception {
+    assertThat(run("--help")).isZero();
+    String help = out();
+    String readme = Files.readString(Path.of("README.md"));
+    CommandLine cl = DbSupportVerify.commandLine();
+    for (CommandLine.Option o : cl.options()) {
+      assertThat(help).contains("--" + o.name());
+      assertThat(readme).as("README.md documents --" + o.name()).contains("--" + o.name());
+    }
+    assertThat(run()).isEqualTo(2);
+  }
+}
+// vi: sw=2 ts=8

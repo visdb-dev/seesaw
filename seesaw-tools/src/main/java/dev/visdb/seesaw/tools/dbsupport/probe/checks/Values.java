@@ -53,17 +53,7 @@ final class Values {
    */
   static String insertLiteral(ProbeContext ctx, String table, int id, String keyword,
                               String text) throws SQLException {
-    String typed = "INSERT INTO " + table + " (ID, V) VALUES (" + id + ", " + keyword + " '"
-                   + text + "')";
-    try {
-      ctx.update(typed);
-      return typed;
-    } catch (SQLException ex) {
-      ctx.log().error(typed, ex);
-    }
-    String plain = "INSERT INTO " + table + " (ID, V) VALUES (" + id + ", '" + text + "')";
-    ctx.update(plain);
-    return plain;
+    return ctx.insertLiteral(table, id, keyword, text);
   }
 
   /**
@@ -75,7 +65,7 @@ final class Values {
    * @throws SQLException from the driver
    */
   static String text(ProbeContext ctx, String table, int id) throws SQLException {
-    return ctx.first("SELECT V FROM " + table + " WHERE ID = " + id, rs -> rs.getString(1));
+    return ctx.text(table, id);
   }
 
   /**

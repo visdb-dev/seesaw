@@ -1,0 +1,513 @@
+/* *****************************************************************************
+ * Portions created by Ernie Rael are
+ * Copyright (C) 2026 Ernie Rael.  All Rights Reserved.
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org.
+ *
+ * Contributor(s): Ernie Rael <errael@raelity.com>
+ * ****************************************************************************/
+package dev.visdb.seesaw.tools.dbsupport.verify;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Connection;
+import java.sql.JDBCType;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.time.temporal.Temporal;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import dev.visdb.seesaw.datasources.ColumnInfo;
+import dev.visdb.seesaw.datasources.DbSupport;
+import dev.visdb.seesaw.datasources.products.DbSupportFactory;
+import dev.visdb.seesaw.tools.dbsupport.DriverAdvice;
+import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
+import dev.visdb.seesaw.tools.dbsupport.SqlErrors;
+import dev.visdb.seesaw.tools.dbsupport.ToolLog;
+import dev.visdb.seesaw.tools.dbsupport.probe.ProbeContext;
+
+/**
+ * Check a DbSupport's answers against the database. Every check runs; a
+ * failure never stops the others. The checks depend only on the shared
+ * {@code SSPROBE_} tables.
+ * <p>
+ * Use {@link #run(Connection, DbSupport)} in a test: it creates the tables,
+ * runs every check, and drops the tables.
+ */
+public final class Verifier {
+  /** A check's outcome. */
+  public enum Status {
+    /** the DbSupport's answer matches the database */
+    PASS,
+    /** it doesn't */
+    FAIL,
+    /** the database can't run the check, or the DbSupport doesn't answer */
+    NA
+  }
+
+  /**
+   * One check's result.
+   * @param id the check's id, such as V3.TIME
+   * @param method the DbSupport method checked
+   * @param status pass, fail, n/a
+   * @param detail what was compared, or why it's n/a
+   */
+  public record Result(String id, String method, Status status, String detail) {
+  }
+
+  private final ProbeContext ctx;
+  private final DbSupport sup;
+  private final List<Result> results = new ArrayList<>();
+
+  private Verifier(ProbeContext ctx, DbSupport sup) {
+    this.ctx = ctx;
+    this.sup = sup;
+  }
+
+  /**
+   * Create the tables, run every check, drop the tables.
+   * @param conn connection, in auto commit mode
+   * @param dbSupport the DbSupport to check
+   * @return the results
+   * @throws SQLException if the metadata can't be read
+   */
+  public static List<Result> run(Connection conn, DbSupport dbSupport) throws SQLException {
+    String dbId = DbSupportFactory.databaseId(conn.getMetaData().getDatabaseProductName());
+    try (ToolLog log = new ToolLog(null, null, false)) {
+      ProbeTables tables = new ProbeTables(conn, dbId, log);
+      tables.create();
+      try {
+        return run(conn, dbSupport, tables, log);
+      } finally {
+        tables.dropAll(false);
+      }
+    } catch (java.io.IOException ex) {
+      throw new IllegalStateException(ex);
+    }
+  }
+
+  /**
+   * Run every check with tables that are ready.
+   * @param conn connection, in auto commit mode
+   * @param dbSupport the DbSupport to check
+   * @param tables the tables
+   * @param log the log
+   * @return the results
+   */
+  public static List<Result> run(Connection conn, DbSupport dbSupport, ProbeTables tables,
+                                 ToolLog log) {
+    String dbId = null;
+    try {
+      dbId = DbSupportFactory.databaseId(conn.getMetaData().getDatabaseProductName());
+    } catch (SQLException ex) {
+      // no id
+    }
+    Verifier v = new Verifier(new ProbeContext(conn, null, dbId, tables, log), dbSupport);
+    v.check("V1", "createRownumQuery", v::rownum);
+    v.check("V2", "resolveArrayElementType", v::arrays);
+    v.check("V3", "fractionRounding", v::rounding);
+    v.check("V4", "supportsJavaTime", v::javaTime);
+    v.check("V5", "emptyStringIsNull", v::emptyString);
+    v.check("V6", "parseDateTime", v::parseDateTime);
+    v.check("V7", "columnInfo", v::columnInfo);
+    v.check("V8", "getObject", v::standardClasses);
+    return v.results;
+  }
+
+  private interface Body {
+    void run(String id, String method) throws Exception;
+  }
+
+  private void check(String id, String method, Body body) {
+    ctx.log().progress(id + " " + method);
+    int before = results.size();
+    try {
+      body.run(id, method);
+    } catch (Exception ex) {
+      ctx.log().error(id + " " + method, ex);
+      add(id, method, Status.FAIL, "unexpected: " + SqlErrors.oneLine(ex));
+    }
+    for (Result r : results.subList(before, results.size()))
+      ctx.log().progress("  " + r.status() + " " + r.id() + ": " + r.detail());
+  }
+
+  private void add(String id, String method, Status status, String detail) {
+    results.add(new Result(id, method, status, detail));
+  }
+
+  // ---------------------------------------------------------------- V1
+
+  private static final List<String> TRAILING = List.of(
+      "", "ORDER BY NAME", "ORDER BY NAME, ID", "ORDER BY NAME DESC");
+
+  private void rownum(String id, String method) throws SQLException {
+    String table = ctx.table("rows");
+    if (table == null) {
+      add(id, method, Status.NA, "no rows table");
+      return;
+    }
+    if (sup.createRownumQuery("ID, NAME", "RN", table, "") == null) {
+      add(id, method, Status.NA, "returns null; SyncManager searches");
+      return;
+    }
+    ctx.tables().fillRows();
+    rownumCases(id, method, "");
+    // Change the physical order, then check again.
+    ctx.update("DELETE FROM " + table + " WHERE ID = 2");
+    ctx.update("INSERT INTO " + table + " (ID, NAME) VALUES (7, 'aa')");
+    ctx.update("INSERT INTO " + table + " (ID, NAME) VALUES (2, 'b')");
+    rownumCases(id, method, " after delete and insert");
+    syncManagerPath(id, method);
+    ctx.tables().fillRows();
+  }
+
+  private void rownumCases(String id, String method, String when) throws SQLException {
+    String table = ctx.table("rows");
+    Map<Integer, Integer> position = positions(table);
+    for (String trailing : TRAILING) {
+      String sql = sup.createRownumQuery("ID, NAME", "RN", table, trailing);
+      String label = (trailing.isEmpty() ? "no trailing clause" : trailing) + when;
+      try {
+        List<int[]> rows = ctx.query(sql, rs -> new int[] {rs.getInt("ID"), rs.getInt("RN")});
+        List<String> wrong = new ArrayList<>();
+        for (int[] r : rows) {
+          if (!Integer.valueOf(r[1]).equals(position.get(r[0])))
+            wrong.add("ID " + r[0] + " RN " + r[1] + " position " + position.get(r[0]));
+        }
+        if (rows.size() != position.size())
+          wrong.add(rows.size() + " rows, expected " + position.size());
+        add(id, method, wrong.isEmpty() ? Status.PASS : Status.FAIL,
+            label + (wrong.isEmpty() ? "" : ": " + wrong));
+      } catch (SQLException ex) {
+        ctx.log().error(sql, ex);
+        add(id, method, Status.FAIL, label + ": " + SqlErrors.oneLine(ex));
+      }
+    }
+  }
+
+  private Map<Integer, Integer> positions(String table) throws SQLException {
+    List<Integer> ids = ctx.query("SELECT ID FROM " + table, rs -> rs.getInt(1));
+    Map<Integer, Integer> m = new HashMap<>();
+    for (int i = 0; i < ids.size(); i++)
+      m.put(ids.get(i), i + 1);
+    return m;
+  }
+
+  /** What SyncManager does: absolute(rown) on the main query has the row's key. */
+  private void syncManagerPath(String id, String method) throws SQLException {
+    String table = ctx.table("rows");
+    String sql = sup.createRownumQuery("ID, NAME", "RN", table, "ORDER BY NAME");
+    List<int[]> combo = ctx.query(sql, rs -> new int[] {rs.getInt("ID"), rs.getInt("RN")});
+    String main = "SELECT * FROM " + table;
+    try (Statement st = ctx.conn().createStatement(ResultSet.TYPE_SCROLL_INSENSITIVE,
+                                                   ResultSet.CONCUR_READ_ONLY);
+         ResultSet rs = st.executeQuery(main)) {
+      if (rs.getType() == ResultSet.TYPE_FORWARD_ONLY) {
+        add(id, method, Status.NA, "SyncManager path: forward only result set");
+        return;
+      }
+      int hits = 0;
+      List<String> misses = new ArrayList<>();
+      for (int[] c : combo) {
+        if (rs.absolute(c[1]) && rs.getInt("ID") == c[0])
+          hits++;
+        else
+          misses.add("ID " + c[0] + " at row " + c[1]);
+      }
+      add(id, method, misses.isEmpty() ? Status.PASS : Status.FAIL,
+          "SyncManager path, absolute(rown) on " + main + ": " + hits + " of " + combo.size()
+          + " hit" + (misses.isEmpty() ? "" : "; missed " + misses));
+    }
+  }
+
+  // ---------------------------------------------------------------- V2
+
+  private void arrays(String id, String method) throws SQLException {
+    boolean any = false;
+    for (String key : List.of("intarr", "vcarr")) {
+      String table = ctx.table(key);
+      if (table == null)
+        continue;
+      JDBCType expected = key.equals("intarr") ? JDBCType.INTEGER : JDBCType.VARCHAR;
+      try (Statement st = ctx.conn().createStatement();
+           ResultSet rs = st.executeQuery("SELECT V FROM " + table + " WHERE 1=0")) {
+        ResultSetMetaData md = rs.getMetaData();
+        if (md.getColumnType(1) != java.sql.Types.ARRAY)
+          continue;
+        any = true;
+        String label = expected.getName() + " array, type name \"" + md.getColumnTypeName(1)
+                       + "\"";
+        try {
+          JDBCType got = sup.resolveArrayElementType(md, 1);
+          boolean ok = got == expected || expected == JDBCType.VARCHAR
+                       && Set.of(JDBCType.NVARCHAR, JDBCType.CHAR, JDBCType.LONGVARCHAR)
+                           .contains(got);
+          add(id + "." + key, method, ok ? Status.PASS : Status.FAIL, label + ": " + got);
+        } catch (RuntimeException ex) {
+          add(id + "." + key, method, Status.FAIL, label + ": " + SqlErrors.oneLine(ex));
+        }
+      }
+    }
+    if (!any)
+      add(id, method, Status.NA, "no ARRAY column");
+  }
+
+  // ---------------------------------------------------------------- V3
+
+  private void rounding(String id, String method) throws SQLException {
+    roundingCase(id + ".DECIMAL", method, "dec52", JDBCType.DECIMAL, 2, null,
+                 List.of("1.005", "1.015", "-1.005", "1.006", "1.004"));
+    roundingCase(id + ".TIME", method, "time1", JDBCType.TIME, 1, "TIME",
+                 List.of("10:00:00.85", "10:00:00.95", "10:00:00.96", "10:00:00.94"));
+    roundingCase(id + ".TIMESTAMP", method, "ts1", JDBCType.TIMESTAMP, 1, "TIMESTAMP",
+                 List.of("2026-01-02 10:00:00.85", "2026-01-02 10:00:00.95",
+                         "2026-01-02 10:00:00.96", "2026-01-02 10:00:00.94"));
+  }
+
+  private void roundingCase(String id, String method, String key, JDBCType type, int scale,
+                            String keyword, List<String> values) throws SQLException {
+    String table = ctx.table(key);
+    if (table == null) {
+      add(id, method, Status.NA, "no " + type + " column");
+      return;
+    }
+    Optional<RoundingMode> mode = sup.fractionRounding(type);
+    if (mode.isEmpty()) {
+      add(id, method, Status.NA, "unknown (empty)");
+      return;
+    }
+    ctx.update("DELETE FROM " + table);
+    List<String> wrong = new ArrayList<>();
+    for (int i = 0; i < values.size(); i++) {
+      String v = values.get(i);
+      int rid = i + 1;
+      if (keyword == null)
+        ctx.update("INSERT INTO " + table + " (ID, V) VALUES (" + rid + ", " + v + ")");
+      else
+        ctx.insertLiteral(table, rid, keyword, v);
+      String text = ctx.text(table, rid);
+      BigDecimal x = number(v, type);
+      BigDecimal y = number(text, type);
+      BigDecimal want = x.setScale(scale, mode.get());
+      if (y == null || want.compareTo(y) != 0)
+        wrong.add(v + " stored " + text + ", " + mode.get() + " gives " + want.toPlainString());
+    }
+    add(id, method, wrong.isEmpty() ? Status.PASS : Status.FAIL,
+        mode.get() + (wrong.isEmpty() ? "" : ": " + wrong));
+  }
+
+  /** DECIMAL as is; TIME as seconds of the day; TIMESTAMP as epoch seconds. */
+  private static BigDecimal number(String text, JDBCType type) {
+    if (text == null)
+      return null;
+    String t = text.strip();
+    try {
+      return switch (type) {
+        case TIME -> {
+          if (t.startsWith("24:00:00"))
+            yield BigDecimal.valueOf(86400);
+          LocalTime lt = LocalTime.parse(t);
+          yield BigDecimal.valueOf(lt.toSecondOfDay()).add(BigDecimal.valueOf(lt.getNano(), 9));
+        }
+        case TIMESTAMP -> {
+          LocalDateTime ldt = LocalDateTime.parse(t.replace(' ', 'T'));
+          yield BigDecimal.valueOf(ldt.toEpochSecond(ZoneOffset.UTC))
+              .add(BigDecimal.valueOf(ldt.getNano(), 9));
+        }
+        default -> new BigDecimal(t);
+      };
+    } catch (RuntimeException ex) {
+      return null;
+    }
+  }
+
+  // ---------------------------------------------------------------- V4
+
+  private void javaTime(String id, String method) throws SQLException {
+    boolean claim = sup.supportsJavaTime();
+    Map<String, Object> values = Map.of("date", LocalDate.of(2026, 11, 23),
+                                        "time", LocalTime.of(10, 15, 30),
+                                        "ts", LocalDateTime.of(2026, 11, 23, 10, 15, 30));
+    boolean any = false;
+    List<String> failures = new ArrayList<>();
+    for (String key : List.of("date", "time", "ts")) {
+      String table = ctx.table(key);
+      if (table == null)
+        continue;
+      any = true;
+      Object v = values.get(key);
+      ctx.update("DELETE FROM " + table);
+      try {
+        ctx.update("INSERT INTO " + table + " (ID, V) VALUES (1, ?)", ps -> ps.setObject(1, v));
+        Object got = ctx.first("SELECT V FROM " + table + " WHERE ID = 1",
+                               rs -> rs.getObject(1, v.getClass()));
+        if (!v.equals(got))
+          failures.add(key + " read back " + got);
+      } catch (SQLException | RuntimeException ex) {
+        failures.add(key + ": " + SqlErrors.oneLine(ex));
+      }
+    }
+    if (!any) {
+      add(id, method, Status.NA, "no DATE, TIME or TIMESTAMP column");
+      return;
+    }
+    boolean works = failures.isEmpty();
+    if (claim)
+      add(id, method, works ? Status.PASS : Status.FAIL,
+          "true" + (works ? "" : ", but " + failures));
+    else
+      add(id, method, Status.PASS, "false" + (works ? "; java.time works, true would be"
+                                                      + " right too" : ""));
+  }
+
+  // ---------------------------------------------------------------- V5
+
+  private void emptyString(String id, String method) throws SQLException {
+    String table = ctx.table("vc5");
+    if (table == null) {
+      add(id, method, Status.NA, "no VARCHAR column");
+      return;
+    }
+    ctx.update("DELETE FROM " + table);
+    ctx.update("INSERT INTO " + table + " (ID, V) VALUES (1, ?)", ps -> ps.setString(1, ""));
+    boolean isNull = ctx.text(table, 1) == null;
+    boolean claim = sup.emptyStringIsNull();
+    add(id, method, claim == isNull ? Status.PASS : Status.FAIL,
+        claim + "; the database stores " + (isNull ? "NULL" : "''"));
+  }
+
+  // ---------------------------------------------------------------- V6
+
+  private void parseDateTime(String id, String method) throws SQLException {
+    String[][] cases = {
+      {"date", "DATE", "2026-11-23", "2026-11-23"},
+      {"time3", "TIME", "10:15:30.123", "10:15:30.123"},
+      {"time", "TIME", "10:15:30", "10:15:30"},
+      {"ts6", "TIMESTAMP", "2026-11-23 10:15:30.123456", "2026-11-23T10:15:30.123456"},
+      {"ts", "TIMESTAMP", "2026-11-23 10:15:30", "2026-11-23T10:15:30"},
+    };
+    boolean any = false;
+    for (String[] c : cases) {
+      String table = ctx.table(c[0]);
+      if (table == null)
+        continue;
+      any = true;
+      ctx.update("DELETE FROM " + table);
+      ctx.insertLiteral(table, 1, c[1], c[2]);
+      String text = ctx.text(table, 1);
+      Temporal t = sup.parseDateTime(text, JDBCType.valueOf(c[1]));
+      boolean ok = t != null && t.toString().equals(c[3]);
+      add(id + "." + c[0], method, ok ? Status.PASS : Status.FAIL,
+          "\"" + text + "\" -> " + t + (ok ? "" : ", expected " + c[3]));
+    }
+    if (!any)
+      add(id, method, Status.NA, "no DATE, TIME or TIMESTAMP column");
+  }
+
+  // ---------------------------------------------------------------- V7
+
+  private void columnInfo(String id, String method) throws SQLException {
+    // key, family, integer digits, fraction digits (null: don't check)
+    Object[][] cases = {
+      {"dec52", Set.of(JDBCType.DECIMAL, JDBCType.NUMERIC), 3, 2},
+      {"num102", Set.of(JDBCType.DECIMAL, JDBCType.NUMERIC), 8, 2},
+      {"time1", Set.of(JDBCType.TIME), null, 1},
+      {"time3", Set.of(JDBCType.TIME), null, 3},
+      {"ts1", Set.of(JDBCType.TIMESTAMP), null, 1},
+      {"ts6", Set.of(JDBCType.TIMESTAMP), null, 6},
+      {"date", Set.of(JDBCType.DATE, JDBCType.TIMESTAMP), null, null},
+      {"bool", Set.of(JDBCType.BOOLEAN, JDBCType.BIT), null, null},
+    };
+    boolean any = false;
+    for (Object[] c : cases) {
+      String key = (String)c[0];
+      String table = ctx.table(key);
+      if (table == null)
+        continue;
+      any = true;
+      @SuppressWarnings("unchecked")
+      Set<JDBCType> family = (Set<JDBCType>)c[1];
+      try (Statement st = ctx.conn().createStatement();
+           ResultSet rs = st.executeQuery("SELECT V FROM " + table + " WHERE 1=0")) {
+        ColumnInfo ci = sup.columnInfo(rs.getMetaData(), 1);
+        List<String> wrong = new ArrayList<>();
+        if (!family.contains(ci.type()))
+          wrong.add("type " + ci.type());
+        if (c[2] != null && !c[2].equals(ci.integerDigits().orElse(-1)))
+          wrong.add("integer digits " + ci.integerDigits().orElse(-1) + ", expected " + c[2]);
+        if (c[3] != null && !c[3].equals(ci.fractionDigits().orElse(-1)))
+          wrong.add("fraction digits " + ci.fractionDigits().orElse(-1) + ", expected " + c[3]);
+        String declared = ctx.tables().get(key).ddlType();
+        add(id + "." + key, method, wrong.isEmpty() ? Status.PASS : Status.FAIL,
+            declared + ": " + (wrong.isEmpty() ? ci.toString() : String.join("; ", wrong)));
+      }
+    }
+    if (!any)
+      add(id, method, Status.NA, "no value tables");
+  }
+
+  // ---------------------------------------------------------------- V8
+
+  /**
+   * getObject returns java.* classes. A vendor class, such as Oracle's
+   * oracle.sql.TIMESTAMP, breaks the code that reads a column with a plain
+   * getObject: combo box key and display columns, SyncManager's key,
+   * conflict values. The fix is the driver's configuration, the app's job;
+   * the result says what to set where it's known.
+   */
+  private void standardClasses(String id, String method) throws SQLException {
+    // key, a literal; a temporal is "TYPE text"
+    String[][] cases = {
+      {"dec52", "1.25"}, {"integer", "12"}, {"bigint", "12"}, {"double", "1.5"},
+      {"date", "DATE 2026-11-23"}, {"time", "TIME 10:15:30"},
+      {"ts", "TIMESTAMP 2026-11-23 10:15:30"}, {"ts6", "TIMESTAMP 2026-11-23 10:15:30.123456"},
+      {"vc5", "'abc'"}, {"bool", "TRUE"},
+    };
+    boolean any = false;
+    for (String[] c : cases) {
+      String table = ctx.table(c[0]);
+      if (table == null)
+        continue;
+      ctx.update("DELETE FROM " + table);
+      String lit = c[1];
+      int sp = lit.indexOf(' ');
+      try {
+        if (sp > 0 && Character.isLetter(lit.charAt(0)))
+          ctx.insertLiteral(table, 1, lit.substring(0, sp), lit.substring(sp + 1));
+        else
+          ctx.update("INSERT INTO " + table + " (ID, V) VALUES (1, " + lit + ")");
+      } catch (SQLException ex) {
+        if (!lit.equals("TRUE"))
+          throw ex;
+        ctx.update("INSERT INTO " + table + " (ID, V) VALUES (1, 1)");
+      }
+      any = true;
+      Object o = ctx.first("SELECT V FROM " + table + " WHERE ID = 1", rs -> rs.getObject(1));
+      String cls = o == null ? null : o.getClass().getName();
+      String declared = ctx.tables().get(c[0]).ddlType();
+      if (cls == null || cls.startsWith("java.")) {
+        add(id + "." + c[0], method, Status.PASS, declared + ": " + cls);
+      } else {
+        String advice = DriverAdvice.forClass(cls);
+        add(id + "." + c[0], method, Status.FAIL, declared + ": " + cls
+            + (advice != null ? "; " + advice : "; a vendor class"));
+      }
+    }
+    if (!any)
+      add(id, method, Status.NA, "no value tables");
+  }
+}
+// vi: sw=2 ts=8

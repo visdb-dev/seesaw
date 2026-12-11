@@ -28,7 +28,9 @@ import dev.visdb.seesaw.tools.dbsupport.CommandLine.UsageException;
  * How the tools connect: a JDBC URL and user from the command line or a
  * properties file; the password from the environment variable
  * {@value #PASSWORD_ENV} or a prompt, never from the command line or the
- * file.
+ * file. A properties file can also give the driver's own connection
+ * properties, as {@code connection.<name>=value}, so the tools connect the
+ * way the application does.
  */
 public final class Connect {
   /** The environment variable with the password: {@value}. */
@@ -39,18 +41,23 @@ public final class Connect {
       new Option("url", 'u', "URL", "JDBC URL of the database"),
       new Option("user", 'U', "USER", "database user"),
       new Option("props", 'p', "FILE",
-                 "properties file with url and user (keep it in work/; it's ignored)"),
+                 "properties file: url, user, connection.<name> driver properties"),
       new Option("no-password", (char)0, null,
                  "connect without a password, don't prompt (embedded databases)"));
+
+  /** The prefix of a driver connection property in a properties file: {@value}. */
+  public static final String CONNECTION_PREFIX = "connection.";
 
   private final String url;
   private final String user;
   private final String password;
+  private final Properties driverProps;
 
-  private Connect(String url, String user, String password) {
+  private Connect(String url, String user, String password, Properties driverProps) {
     this.url = url;
     this.user = user;
     this.password = password;
+    this.driverProps = driverProps;
   }
 
   /**
@@ -63,6 +70,7 @@ public final class Connect {
   public static Connect from(CommandLine cl) throws UsageException {
     String url = cl.get("url");
     String user = cl.get("user");
+    Properties driverProps = new Properties();
     if (cl.has("props")) {
       Properties p = new Properties();
       try (Reader r = Files.newBufferedReader(Path.of(cl.get("props")))) {
@@ -77,6 +85,14 @@ public final class Connect {
         url = p.getProperty("url");
       if (user == null)
         user = p.getProperty("user");
+      for (String name : p.stringPropertyNames()) {
+        if (name.startsWith(CONNECTION_PREFIX)) {
+          String driverName = name.substring(CONNECTION_PREFIX.length());
+          if (driverName.equalsIgnoreCase("password"))
+            throw new UsageException(cl.get("props") + ": a password doesn't go in the file");
+          driverProps.setProperty(driverName, p.getProperty(name));
+        }
+      }
     }
     if (url == null)
       throw new UsageException("no --url and no url in --props");
@@ -88,7 +104,7 @@ public final class Connect {
         password = pw == null ? null : new String(pw);
       }
     }
-    return new Connect(url, user, password);
+    return new Connect(url, user, password, driverProps);
   }
 
   /**
@@ -99,7 +115,12 @@ public final class Connect {
    * @return the connection details
    */
   public static Connect of(String url, String user, String password) {
-    return new Connect(url, user, password);
+    return new Connect(url, user, password, new Properties());
+  }
+
+  /** @return the driver connection properties from the properties file */
+  public Properties driverProperties() {
+    return driverProps;
   }
 
   /** @return the URL */
@@ -133,6 +154,7 @@ public final class Connect {
    */
   public Connection open() throws SQLException {
     Properties p = new Properties();
+    p.putAll(driverProps);
     if (user != null)
       p.setProperty("user", user);
     if (password != null)

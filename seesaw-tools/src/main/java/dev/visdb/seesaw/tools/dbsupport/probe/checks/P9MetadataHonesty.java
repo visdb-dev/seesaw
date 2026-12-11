@@ -66,24 +66,25 @@ public final class P9MetadataHonesty implements Check {
     rec.fact("resultset.scrollInsensitiveUpdatable", supported);
     ctx.tables().fillRows();
     String sql = "SELECT ID, NAME FROM " + table;
-    Map<String, Object> claimed = new LinkedHashMap<>();
-    claimed.put("ownUpdatesAreVisible", claim(() -> md.ownUpdatesAreVisible(TYPE)));
-    claimed.put("ownInsertsAreVisible", claim(() -> md.ownInsertsAreVisible(TYPE)));
-    claimed.put("ownDeletesAreVisible", claim(() -> md.ownDeletesAreVisible(TYPE)));
-    claimed.put("deletesAreDetected", claim(() -> md.deletesAreDetected(TYPE)));
-    Map<String, Object> actual = new LinkedHashMap<>();
+    Map<String, Object> reported = new LinkedHashMap<>();
+    reported.put("ownUpdatesAreVisible", claim(() -> md.ownUpdatesAreVisible(TYPE)));
+    reported.put("ownInsertsAreVisible", claim(() -> md.ownInsertsAreVisible(TYPE)));
+    reported.put("ownDeletesAreVisible", claim(() -> md.ownDeletesAreVisible(TYPE)));
+    reported.put("deletesAreDetected", claim(() -> md.deletesAreDetected(TYPE)));
+    Map<String, Object> observed = new LinkedHashMap<>();
+    ctx.log().detail(sql);
     try (Statement st = ctx.conn().createStatement(TYPE, ResultSet.CONCUR_UPDATABLE);
          ResultSet rs = st.executeQuery(sql)) {
-      actual.put("concurrency", rs.getConcurrency() == ResultSet.CONCUR_UPDATABLE
+      observed.put("concurrency", rs.getConcurrency() == ResultSet.CONCUR_UPDATABLE
                                 ? "updatable" : "read only");
-      actual.put("type", rs.getType() == TYPE ? "scroll insensitive"
+      observed.put("type", rs.getType() == TYPE ? "scroll insensitive"
                          : rs.getType() == ResultSet.TYPE_FORWARD_ONLY ? "forward only"
                          : "scroll sensitive");
       if (rs.getConcurrency() != ResultSet.CONCUR_UPDATABLE || rs.getType() != TYPE) {
-        rec.fact("metadata.claimed", claimed);
-        rec.fact("metadata.actual", actual);
-        rec.notApplicable("the driver gave a " + actual.get("type") + ", "
-                          + actual.get("concurrency") + " result set");
+        rec.fact("metadata.reported", reported);
+        rec.fact("metadata.observed", observed);
+        rec.notApplicable("the driver gave a " + observed.get("type") + ", "
+                          + observed.get("concurrency") + " result set");
         return;
       }
       rs.absolute(1);
@@ -91,7 +92,7 @@ public final class P9MetadataHonesty implements Check {
       rs.updateRow();
       rs.absolute(2);
       rs.absolute(1);
-      actual.put("ownUpdatesAreVisible", "upd".equals(rs.getString(2)));
+      observed.put("ownUpdatesAreVisible", "upd".equals(rs.getString(2)));
 
       rs.last();
       int before = rs.getRow();
@@ -101,7 +102,7 @@ public final class P9MetadataHonesty implements Check {
       rs.insertRow();
       rs.moveToCurrentRow();
       rs.last();
-      actual.put("ownInsertsAreVisible", rs.getRow() > before);
+      observed.put("ownInsertsAreVisible", rs.getRow() > before);
 
       rs.absolute(2);
       int id2 = rs.getInt(1);
@@ -113,7 +114,7 @@ public final class P9MetadataHonesty implements Check {
       } catch (SQLException ex) {
         // not detected
       }
-      actual.put("deletesAreDetected", detected);
+      observed.put("deletesAreDetected", detected);
       boolean gone = true;
       rs.beforeFirst();
       while (rs.next()) {
@@ -124,20 +125,20 @@ public final class P9MetadataHonesty implements Check {
           // a deleted row may throw
         }
       }
-      actual.put("ownDeletesAreVisible", gone);
-      rec.tried("update, insert, delete", sql, actual);
+      observed.put("ownDeletesAreVisible", gone);
+      rec.tried("update, insert, delete", sql, observed);
     } catch (SQLException ex) {
       ctx.failed(rec, "updatable result set", sql, ex);
-      actual.put("error", ProbeContext.errorFact(ex));
+      observed.put("error", ProbeContext.errorFact(ex));
     } finally {
       ctx.tables().fillRows();
     }
-    rec.fact("metadata.claimed", claimed);
-    rec.fact("metadata.actual", actual);
-    for (String k : claimed.keySet()) {
-      if (actual.containsKey(k) && !claimed.get(k).equals(actual.get(k)))
-        rec.note(k + ": the metadata says " + claimed.get(k) + ", the result set shows "
-                 + actual.get(k));
+    rec.fact("metadata.reported", reported);
+    rec.fact("metadata.observed", observed);
+    for (String k : reported.keySet()) {
+      if (observed.containsKey(k) && !reported.get(k).equals(observed.get(k)))
+        rec.note(k + ": the metadata says " + reported.get(k) + ", the result set shows "
+                 + observed.get(k));
     }
   }
 }

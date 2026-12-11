@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -218,6 +219,10 @@ public final class DbSupportProbe {
             log.error(check.id() + " failed", ex);
             rec.error(SqlErrors.oneLine(ex));
           }
+          for (String n : rec.notes())
+            log.detail("note: " + n);
+          for (Attention.Item i : Attention.of(Facts.of(List.of(rec), mode, Map.of())))
+            log.progress("  ATTENTION: " + i.text());
           records.add(rec);
         }
         if (!cl.has("keep") && !cl.has("no-setup"))
@@ -231,6 +236,21 @@ public final class DbSupportProbe {
           Path saved = save(facts, outDir, Path.of(cl.get("save-to")));
           log.progress("Saved as " + saved);
         }
+        List<Attention.Item> attention = Attention.of(facts);
+        if (!attention.isEmpty()) {
+          log.progress("");
+          log.progress("Needs attention (" + attention.size() + "):");
+          for (Attention.Item i : attention) {
+            log.progress("  " + i.check() + ": " + i.text());
+            log.progress("    " + i.more());
+          }
+          log.progress("  The hints say what to look at; they are not code to copy.");
+        }
+        log.progress("");
+        log.progress("To check the draft DbSupport against the database after editing it:");
+        log.progress("  mvn -q -P" + (dbId != null ? dbId : "<db>") + " exec:exec@verify -Dargs=\""
+                     + connectArgs(cl) + " --draft " + outDir + "\"");
+        log.progress("");
         log.progress("Please send the report: open a \"DbSupport report\" issue,");
         log.progress("  " + Report.ISSUE_URL);
         log.progress("  and paste report.md; attach facts.json.");
@@ -266,6 +286,18 @@ public final class DbSupportProbe {
         Files.writeString(snippets.resolve(s.method() + ".java"), s.code(),
                           StandardCharsets.UTF_8);
     }
+  }
+
+  /** The connection options as given, for a command line to copy. */
+  private static String connectArgs(CommandLine cl) {
+    StringBuilder sb = new StringBuilder();
+    for (String o : List.of("url", "user", "props")) {
+      if (cl.has(o))
+        sb.append(sb.isEmpty() ? "" : " ").append("--").append(o).append(' ').append(cl.get(o));
+    }
+    if (cl.has("no-password"))
+      sb.append(" --no-password");
+    return sb.toString();
   }
 
   private static Path save(Facts facts, Path outDir, Path dir) throws IOException {

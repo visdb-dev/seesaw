@@ -1,0 +1,144 @@
+/* *****************************************************************************
+ * Portions created by Ernie Rael are
+ * Copyright (C) 2026 Ernie Rael.  All Rights Reserved.
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org.
+ *
+ * Contributor(s): Ernie Rael <errael@raelity.com>
+ * ****************************************************************************/
+package dev.visdb.seesaw.tools.dbsupport.probe;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import dev.visdb.seesaw.tools.dbsupport.DriverAdvice;
+
+/**
+ * What a probe found that needs a person: a DbSupport method the probe
+ * can't write, a driver setting, a driver that can't run SeeSaw. Made
+ * from the facts alone, so a saved result gets the same list.
+ * <p>
+ * Each item names a hint: a subsection of seesaw-tools/README.md,
+ * "Fixing what the probe finds", titled "Fix: " and the hint.
+ */
+public final class Attention {
+  /** The README with the hints. */
+  public static final String README = "seesaw-tools/README.md";
+
+  /** The README on GitHub, for links in a report. */
+  public static final String README_URL
+      = "https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md";
+
+  /**
+   * One thing to look at.
+   * @param check the check's id, such as P2
+   * @param hint the README subsection, such as "Array element type"
+   * @param text what was found, one line
+   */
+  public record Item(String check, String hint, String text) {
+    /** @return the README subsection's title */
+    public String section() {
+      return "Fix: " + hint;
+    }
+
+    /** @return the README subsection's link */
+    public String url() {
+      return README_URL + "#fix-" + hint.toLowerCase(java.util.Locale.ROOT).replace(' ', '-');
+    }
+
+    /** @return where to read more, one line */
+    public String more() {
+      return "More: report.md, " + check + "; " + README + ", \"" + section() + "\".";
+    }
+  }
+
+  private Attention() {
+  }
+
+  /**
+   * @param f the facts
+   * @return the items, in check order
+   */
+  public static List<Item> of(Facts f) {
+    List<Item> l = new ArrayList<>();
+    for (Map<String, Object> c : f.checks()) {
+      if ("error".equals(c.get("status")))
+        l.add(new Item(str(c.get("id")), "Check errors",
+                       "the check failed: " + c.get("reason") + "; probe.log has the stack trace"));
+    }
+    if (f.has("rownum.form") && f.get("rownum.form") == null)
+      l.add(new Item("P1", "Row numbers",
+                     "no row number form numbers rows in their unordered position;"
+                     + " createRownumQuery returns null"));
+    if (Boolean.FALSE.equals(f.get("rownum.unorderedRepeatable")))
+      l.add(new Item("P1", "Unordered order",
+                     "two runs of the same unordered query returned different orders"));
+    if ("neither".equals(f.str("array.elementTypeMethod"))) {
+      List<String> names = new ArrayList<>();
+      for (String k : List.of("intarr", "vcarr")) {
+        Map<String, Object> a = f.map("array." + k);
+        if (!a.isEmpty() && !Objects.equals(a.get("expected"), a.get("default")))
+          names.add(a.get("expected") + " array \"" + a.get("typeName") + "\"");
+      }
+      l.add(new Item("P2", "Array element type",
+                     "neither the default nor the H2 style resolveArrayElementType gives the"
+                     + " element type of " + String.join(", ", names)));
+    }
+    if (Boolean.FALSE.equals(f.get("rowset.jdbcRowSetWorks")))
+      l.add(new Item("P3", "JdbcRowSet",
+                     "the JDK's JdbcRowSet doesn't work with this driver; SeeSaw can't run"
+                     + " on it"));
+    if (Boolean.FALSE.equals(f.get("getString.isoParses")))
+      l.add(new Item("P6", "Date and time text",
+                     "getString text for dates or times isn't ISO; parseDateTime needs"
+                     + " writing"));
+    List<Object> types = f.list("columnType.candidates");
+    if (!types.isEmpty())
+      l.add(new Item("P7", "Column types",
+                     types.size() + " column type(s) reported outside the declared family,"
+                     + " such as " + types.get(0)));
+    List<Object> digits = f.list("columnInfo.digitMismatches");
+    if (!digits.isEmpty())
+      l.add(new Item("P7", "Column digits",
+                     digits.size() + " column(s) where ColumnInfo's digits don't match the"
+                     + " declaration, such as " + digits.get(0)));
+    List<Object> vendor = f.list("o2.candidates");
+    if (!vendor.isEmpty()) {
+      String first = str(vendor.get(0));
+      String advice = DriverAdvice.forClass(first.replaceFirst(".* returns ", ""));
+      l.add(new Item("P7", "Vendor classes",
+                     "getObject returns vendor classes, such as " + first
+                     + (advice != null ? "; " + advice : "")));
+    }
+    return l;
+  }
+
+  /**
+   * @param f the facts
+   * @param checkId a check's id
+   * @return the check's status for display: its own, or "attention"
+   *         when it has items; "ok" from an older file reads "ran"
+   */
+  public static String status(Facts f, String checkId) {
+    String own = null;
+    for (Map<String, Object> c : f.checks()) {
+      if (checkId.equals(c.get("id")))
+        own = str(c.get("status"));
+    }
+    if ("ok".equals(own))
+      own = "ran";
+    if (("ran".equals(own) || "attention".equals(own))
+        && of(f).stream().anyMatch(i -> i.check().equals(checkId)))
+      return "attention";
+    return "attention".equals(own) ? "ran" : own;
+  }
+
+  private static String str(Object o) {
+    return o == null ? null : o.toString();
+  }
+}
+// vi: sw=2 ts=8

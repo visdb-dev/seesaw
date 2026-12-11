@@ -112,6 +112,7 @@ public final class P7ColumnMetadata implements Check {
       Map<String, Object> f = new LinkedHashMap<>();
       ProbeTables.Ready ready = ctx.tables().get(key);
       f.put("declared", ready.ddlType());
+      ctx.log().detail(sql);
       try (Statement st = ctx.conn().createStatement();
            ResultSet rs = st.executeQuery(sql)) {
         ResultSetMetaData md = rs.getMetaData();

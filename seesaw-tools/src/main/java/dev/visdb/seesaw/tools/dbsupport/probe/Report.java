@@ -25,6 +25,12 @@ public final class Report {
   private Report() {
   }
 
+  /** What a check's facts mean, where the ids don't say it. */
+  private static final Map<String, String> EXPLAIN = Map.of(
+      "P9", "`metadata.reported`: what the driver's DatabaseMetaData methods return, at"
+            + " run time, for a scroll insensitive result set. `metadata.observed`: what"
+            + " such a result set did when the probe updated, inserted and deleted rows.");
+
   /** Fact id and label, for the summary table. */
   private static final String[][] SUMMARY = {
     {"rownum.form", "Row number form (createRownumQuery)"},
@@ -76,6 +82,17 @@ public final class Report {
     row(sb, "Probe", Facts.compact(tool) + ", " + f.root().get("date"));
     sb.append('\n');
 
+    List<Attention.Item> attention = Attention.of(f);
+    sb.append("## Needs attention\n\n");
+    if (attention.isEmpty())
+      sb.append("Nothing.\n\n");
+    for (Attention.Item i : attention) {
+      sb.append("- **").append(i.check()).append("**: ").append(i.text()).append(". See [")
+          .append(i.section()).append("](").append(i.url()).append(").\n");
+    }
+    if (!attention.isEmpty())
+      sb.append("\nThe hints say what to look at; they are not code to copy.\n\n");
+
     sb.append("## Summary\n\n| Fact | Result |\n|---|---|\n");
     for (String[] s : SUMMARY) {
       if (f.has(s[0]))
@@ -103,7 +120,15 @@ public final class Report {
     sb.append("## Checks\n\n");
     for (Map<String, Object> c : f.checks()) {
       sb.append("### ").append(c.get("id")).append(' ').append(c.get("title")).append(" (")
-          .append(c.get("status")).append(")\n\n");
+          .append(Attention.status(f, String.valueOf(c.get("id")))).append(")\n\n");
+      for (Attention.Item i : attention) {
+        if (i.check().equals(c.get("id")))
+          sb.append("**Attention:** ").append(i.text()).append(". See [").append(i.section())
+              .append("](").append(i.url()).append(").\n\n");
+      }
+      String explain = EXPLAIN.get(String.valueOf(c.get("id")));
+      if (explain != null)
+        sb.append(explain).append("\n\n");
       if (c.get("reason") != null)
         sb.append(c.get("reason")).append("\n\n");
       if (c.get("facts") instanceof Map<?, ?> facts) {
@@ -136,9 +161,39 @@ public final class Report {
       }
     }
 
-    sb.append("## Setup\n\n");
-    sb.append("```\n").append(Facts.compact(f.root().get("setup"))).append("\n```\n");
+    setup(sb, f.root().get("setup"));
     return sb.toString();
+  }
+
+  /** The setup facts: one row per table and column type tried. */
+  private static void setup(StringBuilder sb, Object setup) {
+    sb.append("## Setup\n\n");
+    if (!(setup instanceof Map<?, ?> m)) {
+      sb.append("No setup facts.\n");
+      return;
+    }
+    sb.append("Mode: ").append(m.get("mode")).append(".\n\n");
+    if (!(m.get("tables") instanceof Map<?, ?> tables))
+      return;
+    sb.append("| Table | Columns | Result |\n|---|---|---|\n");
+    for (Map.Entry<?, ?> e : tables.entrySet()) {
+      String table = "SSPROBE_" + String.valueOf(e.getKey()).toUpperCase(java.util.Locale.ROOT);
+      if (e.getValue() instanceof Map<?, ?> tried) {
+        for (Map.Entry<?, ?> t : tried.entrySet())
+          tableRow(sb, table, "ID, V " + t.getKey(), String.valueOf(t.getValue()));
+      } else {
+        String v = String.valueOf(e.getValue());
+        if (v.startsWith("failed: ") || v.startsWith("missing: ") || v.equals("existing"))
+          tableRow(sb, table, "", v);
+        else
+          tableRow(sb, table, v, "created");
+      }
+    }
+  }
+
+  private static void tableRow(StringBuilder sb, String a, String b, String c) {
+    sb.append("| ").append(cell(a)).append(" | ").append(cell(b)).append(" | ").append(cell(c))
+        .append(" |\n");
   }
 
   private static void row(StringBuilder sb, String k, String v) {
