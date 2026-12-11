@@ -1,0 +1,114 @@
+name: DbSupport servers
+
+# Runs DbSupportProbe against database servers in service containers and
+# keeps each run's output (facts.json, report.md, the draft DbSupport) as
+# an artifact. Weekly and on manual dispatch only, never on pull requests:
+# the containers take minutes to start.
+#
+# The embedded databases need no container; their checks run in the
+# normal build.
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'   # weekly, Monday 05:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: postgresql
+            image: postgres:17
+            port: 5432
+            url: jdbc:postgresql://localhost:5432/postgres
+            user: postgres
+          - db: mysql
+            image: mysql:8.4
+            port: 3306
+            url: jdbc:mysql://localhost:3306/probe
+            user: root
+          - db: mariadb
+            image: mariadb:11.4
+            port: 3306
+            url: jdbc:mariadb://localhost:3306/probe
+            user: root
+          - db: sqlserver
+            image: mcr.microsoft.com/mssql/server:2022-latest
+            port: 1433
+            url: jdbc:sqlserver://localhost:1433;encrypt=false
+            user: sa
+          - db: oracle
+            image: gvenzl/oracle-free:23-slim-faststart
+            port: 1521
+            url: jdbc:oracle:thin:@localhost:1521/FREEPDB1
+            user: system
+
+    services:
+      db:
+        image: ${{ matrix.image }}
+        ports:
+          - ${{ matrix.port }}:${{ matrix.port }}
+        # Each image reads only its own variables. One password meets
+        # SQL Server's complexity rules and suits the others.
+        env:
+          POSTGRES_PASSWORD: Probe_12345
+          MYSQL_ROOT_PASSWORD: Probe_12345
+          MYSQL_DATABASE: probe
+          MARIADB_ROOT_PASSWORD: Probe_12345
+          MARIADB_DATABASE: probe
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Probe_12345
+          ORACLE_PASSWORD: Probe_12345
+
+    env:
+      SSPROBE_PASSWORD: Probe_12345
+      CONNECT: --url ${{ matrix.url }} --user ${{ matrix.user }}
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build
+        run: mvn install -B -ntp -DskipTests
+
+      - name: Wait for the database
+        working-directory: seesaw-tools/work
+        run: |
+          # --print-setup connects and prints; retry until the server answers.
+          for i in $(seq 40); do
+            if mvn -B -ntp -q -P${{ matrix.db }} exec:exec@probe \
+                 -Dargs="$CONNECT --print-setup" > /dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "The ${{ matrix.db }} server didn't answer"
+          exit 1
+
+      - name: Probe
+        working-directory: seesaw-tools/work
+        run: mvn -B -ntp -q -P${{ matrix.db }} exec:exec@probe -Dargs="$CONNECT --out out/${{ matrix.db }}"
+
+      - name: Upload the probe's output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-${{ matrix.db }}
+          path: seesaw-tools/work/out/
+          if-no-files-found: ignore
