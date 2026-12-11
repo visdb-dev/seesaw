@@ -937,13 +937,13 @@
     "status" : "ok",
     "facts" : {
       "resultset.scrollInsensitiveUpdatable" : false,
-      "metadata.claimed" : {
+      "metadata.reported" : {
         "ownUpdatesAreVisible" : false,
         "ownInsertsAreVisible" : false,
         "ownDeletesAreVisible" : false,
         "deletesAreDetected" : false
       },
-      "metadata.actual" : {
+      "metadata.observed" : {
         "error" : "error: SQLServerException: The cursor type/concurrency combination is not supported."
       }
     },

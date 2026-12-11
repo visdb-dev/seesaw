@@ -970,13 +970,13 @@
     "status" : "ok",
     "facts" : {
       "resultset.scrollInsensitiveUpdatable" : true,
-      "metadata.claimed" : {
+      "metadata.reported" : {
         "ownUpdatesAreVisible" : true,
         "ownInsertsAreVisible" : true,
         "ownDeletesAreVisible" : true,
         "deletesAreDetected" : false
       },
-      "metadata.actual" : {
+      "metadata.observed" : {
         "concurrency" : "updatable",
         "type" : "scroll insensitive",
         "ownUpdatesAreVisible" : true,
