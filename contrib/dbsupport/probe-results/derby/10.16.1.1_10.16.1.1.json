@@ -4,7 +4,7 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-10T01:24:28Z",
+  "date" : "2026-12-11T18:53:05Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
@@ -76,13 +76,26 @@
         "VARCHAR(10) ARRAY" : "SQLSyntaxErrorException: Syntax error: Encountered \"ARRAY\" at line 1, column 76. [SQLState 42X01]",
         "VARCHAR(10)[]" : "SQLSyntaxErrorException: Syntax error: Encountered \"[\" at line 1, column 75. [SQLState 42X01]",
         "VARCHAR[]" : "SQLSyntaxErrorException: Syntax error: Encountered \"[\" at line 1, column 71. [SQLState 42X01]"
+      },
+      "chararr" : {
+        "CHAR(5) ARRAY" : "SQLSyntaxErrorException: Syntax error: Encountered \"ARRAY\" at line 1, column 74. [SQLState 42X01]",
+        "CHAR(5)[]" : "SQLSyntaxErrorException: Syntax error: Encountered \"[\" at line 1, column 73. [SQLState 42X01]"
+      },
+      "decarr" : {
+        "DECIMAL(10,2) ARRAY" : "SQLSyntaxErrorException: Syntax error: Encountered \"ARRAY\" at line 1, column 79. [SQLState 42X01]",
+        "DECIMAL(10,2)[]" : "SQLSyntaxErrorException: Syntax error: Encountered \"[\" at line 1, column 78. [SQLState 42X01]"
+      },
+      "tsarr" : {
+        "TIMESTAMP ARRAY" : "SQLSyntaxErrorException: Syntax error: Encountered \"ARRAY\" at line 1, column 74. [SQLState 42X01]",
+        "TIMESTAMP[]" : "SQLSyntaxErrorException: Syntax error: Encountered \"[\" at line 1, column 73. [SQLState 42X01]"
       }
     }
   },
   "checks" : [ {
     "id" : "P0",
     "title" : "Environment",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "db.productName" : "Apache Derby",
       "db.productVersion" : "10.16.1.1 - (1901046)",
@@ -96,7 +109,7 @@
       "jdbc.majorVersion" : 4,
       "jdbc.minorVersion" : 2,
       "jdk.version" : "21.0.13.1",
-      "url" : "jdbc:derby:memory:p;create=true",
+      "url" : "jdbc:derby:memory:probe;create=true",
       "identifiers.quote" : "\"",
       "identifiers.case" : "upper",
       "transactions.defaultIsolation" : 2,
@@ -107,7 +120,8 @@
   }, {
     "id" : "P1",
     "title" : "Row number query",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "rownum.unorderedRepeatable" : true,
       "rownum.forms" : {
@@ -164,6 +178,7 @@
   }, {
     "id" : "P2",
     "title" : "Array element type",
+    "version" : 2,
     "status" : "n/a",
     "reason" : "no ARRAY column could be created",
     "facts" : {
@@ -173,7 +188,8 @@
   }, {
     "id" : "P3",
     "title" : "rowSet.getStatement().getResultSet()",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "rowset.fromConnection" : {
         "afterExecute" : "non-null",
@@ -215,7 +231,8 @@
   }, {
     "id" : "P4",
     "title" : "Fraction rounding",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "rounding.DECIMAL" : "DOWN",
       "rounding.DECIMAL.byMethod" : {
@@ -271,7 +288,8 @@
   }, {
     "id" : "P5",
     "title" : "java.time",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "javatime.DATE" : {
         "setObject" : "error: SQLDataException: An attempt was made to get a data value of type 'DATE' from a data value of type 'java.time.LocalDate'. [SQLState 22005]",
@@ -339,7 +357,8 @@
   }, {
     "id" : "P6",
     "title" : "getString text",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "getString.date" : {
         "text" : "2026-11-23",
@@ -371,7 +390,8 @@
   }, {
     "id" : "P7",
     "title" : "Column metadata and digits",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "column.dec52" : {
         "declared" : "DECIMAL(5,2)",
@@ -731,7 +751,8 @@
   }, {
     "id" : "P8",
     "title" : "Date range",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "dateRange" : {
         "0001-01-01" : {
@@ -805,7 +826,8 @@
   }, {
     "id" : "P9",
     "title" : "Metadata honesty",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "resultset.scrollInsensitiveUpdatable" : true,
       "metadata.reported" : {
@@ -838,7 +860,8 @@
   }, {
     "id" : "P10",
     "title" : "Other differences",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "text.emptyStringIsNull" : false,
       "text.emptyStringNotNullColumn" : "accepted",
