@@ -28,6 +28,10 @@ import java.util.Optional;
  * @param fractionDigits for DECIMAL and NUMERIC, the most digits after the
  *        decimal point; for TIME and TIMESTAMP, the fraction of second
  *        digits; empty if there is no limit or it's unknown
+ * @param significantDigits for DECFLOAT, a decimal floating point type,
+ *        the most significant digits; the decimal point can be anywhere,
+ *        so it has no integer or fraction digit limits; empty if there is
+ *        no limit or it's unknown, and for other types
  * @param rounding how the database handles a value with more fraction
  *        digits than the column holds: {@link RoundingMode#HALF_UP},
  *        {@link RoundingMode#HALF_EVEN}, {@link RoundingMode#DOWN}
@@ -40,6 +44,7 @@ import java.util.Optional;
 public record ColumnInfo(JDBCType type,
                          Optional<Integer> integerDigits,
                          Optional<Integer> fractionDigits,
+                         Optional<Integer> significantDigits,
                          Optional<RoundingMode> rounding,
                          Optional<EndOfDay> endOfDay) {
   /**
@@ -58,6 +63,11 @@ public record ColumnInfo(JDBCType type,
    * <li>DECIMAL, NUMERIC: precision and scale. A precision of 0 or more than
    *     {@link #MAX_SENSIBLE_PRECISION} means no limit, for both. A negative
    *     scale (Oracle) means no fraction digits.
+   * <li>DECFLOAT, reported by the driver as DECIMAL or NUMERIC (H2, Db2)
+   *     and recognized by its type name: no integer or fraction digit
+   *     limits; the precision, if 1 to {@link #MAX_SENSIBLE_PRECISION}, is
+   *     the significant digits. There's no JDBCType.DECFLOAT before JDBC 4.5
+   *     (JDK 26).
    * <li>TIME, TIMESTAMP and their WITH_TIMEZONE forms: the scale, 0 to 9,
    *     is the fraction of second digits.
    * <li>Other types: no limits.
@@ -76,11 +86,15 @@ public record ColumnInfo(JDBCType type,
       throws SQLException {
     Optional<Integer> integerDigits = Optional.empty();
     Optional<Integer> fractionDigits = Optional.empty();
+    Optional<Integer> significantDigits = Optional.empty();
     switch (type) {
       case DECIMAL, NUMERIC -> {
         int precision = md.getPrecision(column);
         int scale = md.getScale(column);
-        if (precision > 0 && precision <= MAX_SENSIBLE_PRECISION) {
+        if (isDecfloat(md, column)) {
+          if (precision > 0 && precision <= MAX_SENSIBLE_PRECISION)
+            significantDigits = Optional.of(precision);
+        } else if (precision > 0 && precision <= MAX_SENSIBLE_PRECISION) {
           if (scale < 0) {
             integerDigits = Optional.of(precision - scale);
             fractionDigits = Optional.of(0);
@@ -97,7 +111,21 @@ public record ColumnInfo(JDBCType type,
       }
       default -> { }
     }
-    return new ColumnInfo(type, integerDigits, fractionDigits, rounding, endOfDay);
+    return new ColumnInfo(type, integerDigits, fractionDigits, significantDigits, rounding,
+                          endOfDay);
+  }
+
+  /**
+   * @return true if the column's type name starts with DECFLOAT; false if
+   *         the name can't be read
+   */
+  private static boolean isDecfloat(ResultSetMetaData md, int column) {
+    try {
+      String name = md.getColumnTypeName(column);
+      return name != null && name.regionMatches(true, 0, "DECFLOAT", 0, 8);
+    } catch (SQLException | RuntimeException ex) {
+      return false;
+    }
   }
 }
 // vi: sw=2 ts=8

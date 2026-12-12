@@ -83,6 +83,7 @@ public final class ProbeTables {
       spec("dec52", "DECIMAL(5,2)"),
       spec("num102", "NUMERIC(10,2)"),
       spec("numeric", "NUMERIC"),
+      spec("decfloat10", "DECFLOAT(10)"),
       spec("smallint", "SMALLINT"),
       spec("integer", "INTEGER"),
       spec("bigint", "BIGINT"),

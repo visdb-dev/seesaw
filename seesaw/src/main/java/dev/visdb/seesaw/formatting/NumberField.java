@@ -138,6 +138,8 @@ public abstract class NumberField extends Field {
   private Integer columnIntegerDigits;
   /** Column fraction digits, scale; null if not known. */
   private Integer columnFractionDigits;
+  /** Column significant digits, DECFLOAT's precision; null if not known. */
+  private Integer columnSignificantDigits;
   /** How the database rounds excess fraction digits; empty if not known. */
   private Optional<RoundingMode> columnRounding = Optional.empty();
 
@@ -291,13 +293,15 @@ public abstract class NumberField extends Field {
   }
 
   /**
-   * Read the column's precision and scale for DECIMAL and NUMERIC columns.
+   * Read the column's precision and scale for DECIMAL and NUMERIC columns;
+   * for DECFLOAT, its significant digits.
    */
   @Override
   public void metadataChange() {
     super.metadataChange();
     columnIntegerDigits = null;
     columnFractionDigits = null;
+    columnSignificantDigits = null;
     columnRounding = Optional.empty();
     if (getRowSet() != null && getColumnName() != null && getColumnIndex() > 0) {
       JDBCType type = getColumnJDBCType();
@@ -306,6 +310,7 @@ public abstract class NumberField extends Field {
         if (info.isPresent()) {
           columnIntegerDigits = info.get().integerDigits().orElse(null);
           columnFractionDigits = info.get().fractionDigits().orElse(null);
+          columnSignificantDigits = info.get().significantDigits().orElse(null);
           columnRounding = info.get().rounding();
         }
       }
@@ -329,7 +334,8 @@ public abstract class NumberField extends Field {
    * The application's limits are errors. The column's limits come from
    * metadata: too many integer digits is an error, the database would
    * reject it; too many fraction digits is a warning and the value is sent
-   * as is, the database rounds or truncates it.
+   * as is, the database rounds or truncates it. Likewise too many
+   * significant digits for a DECFLOAT column is a warning.
    */
   private ValidationCheck checkFit(Object value) {
     BigDecimal bd = toBigDecimal(value);
@@ -345,6 +351,8 @@ public abstract class NumberField extends Field {
     if (err != null)
       return ValidationCheck.error(sf("%s: %s", getDisplayColumnName(), err));
     String warning = checkFit(bd, null, columnFractionDigits);
+    if (warning == null)
+      warning = checkSignificant(bd, columnSignificantDigits);
     if (warning != null)
       return ValidationCheck.warning(sf("%s: %s; %s", getDisplayColumnName(), warning,
                                         roundingText(columnRounding)));
@@ -361,6 +369,14 @@ public abstract class NumberField extends Field {
     if (fractionDigits != null && fd > fractionDigits)
       return sf("%d decimals, max %d", fd, fractionDigits);
     return null;
+  }
+
+  private static String checkSignificant(BigDecimal bd, Integer significantDigits) {
+    if (significantDigits == null || bd.signum() == 0)
+      return null;
+    int sd = bd.stripTrailingZeros().precision();
+    return sd > significantDigits ? sf("%d significant digits, max %d", sd, significantDigits)
+           : null;
   }
 
   private static BigDecimal toBigDecimal(Object value) {

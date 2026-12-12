@@ -201,9 +201,10 @@ public class NumberDigitsTest {
         (
             tbl_pk INTEGER PRIMARY KEY,
             c_num NUMERIC(5, 2),
-            c_dbl DOUBLE PRECISION
+            c_dbl DOUBLE PRECISION,
+            c_df DECFLOAT(10)
         );
-        INSERT INTO tbl VALUES (1, 123.45, 1.5);
+        INSERT INTO tbl VALUES (1, 123.45, 1.5, 2.25);
         """);
     rs.setCommand("SELECT * FROM tbl ORDER BY tbl_pk");
     return rs;
@@ -254,6 +255,37 @@ public class NumberDigitsTest {
       // DOUBLE has no limits from the column
       assertEquals(-1, f[1].getIntegerDigits());
       assertEquals(-1, f[1].getFractionDigits());
+    });
+  }
+
+  /**
+   * DECFLOAT(10): no integer or fraction limits, 10 significant digits.
+   * H2 rounds DECFLOAT half up, probed 2.5.252.
+   */
+  @Test
+  void testDecfloatSignificantDigits() throws Exception {
+    SsNumericField[] f = new SsNumericField[1];
+    onEdt(() -> {
+      f[0] = new SsNumericField(null, null, Locale.US);
+      RowsModel.create(rowSet()).bind(f[0], "c_df");
+    });
+    onEdt(() -> {
+      SsNumericField df = f[0];
+      assertEquals(-1, df.getIntegerDigits());
+      assertEquals(-1, df.getFractionDigits());
+      df.setValue(new BigDecimal("2.25"));
+      assertEquals(OK, df.componentValidate().severity());
+      df.setValue(new BigDecimal("1234567890"));
+      assertEquals(OK, df.componentValidate().severity());
+      df.setValue(new BigDecimal("1.234567890000"));
+      assertEquals(OK, df.componentValidate().severity());
+      df.setValue(new BigDecimal("12345678901"));
+      ValidationCheck warn = df.componentValidate();
+      assertEquals(WARNING, warn.severity());
+      assertEquals("c_df: 11 significant digits, max 10; DB rounds", warn.msg());
+      df.setValue(new BigDecimal("0.00012345678901"));
+      assertEquals("c_df: 11 significant digits, max 10; DB rounds",
+                   df.componentValidate().msg());
     });
   }
 
