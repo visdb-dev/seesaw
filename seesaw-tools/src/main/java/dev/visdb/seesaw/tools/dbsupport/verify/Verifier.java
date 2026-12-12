@@ -168,21 +168,52 @@ public final class Verifier {
       return;
     }
     ctx.tables().fillRows();
-    rownumCases(id, method, "");
+    rownumCases(id, method, table, "");
+    indexedCases(id, method, "");
     // Change the physical order, then check again.
-    ctx.update("DELETE FROM " + table + " WHERE ID = 2");
-    ctx.update("INSERT INTO " + table + " (ID, NAME) VALUES (7, 'aa')");
-    ctx.update("INSERT INTO " + table + " (ID, NAME) VALUES (2, 'b')");
-    rownumCases(id, method, " after delete and insert");
+    for (String t : new String[] {table, ctx.table("idx")}) {
+      if (t == null)
+        continue;
+      String cols = t.equals(table) ? "(ID, NAME)" : "(ID, NAME, NOTE)";
+      String extra = t.equals(table) ? "" : ", 'x'";
+      ctx.update("DELETE FROM " + t + " WHERE ID = 2");
+      ctx.update("INSERT INTO " + t + " " + cols + " VALUES (7, 'aa'" + extra + ")");
+      ctx.update("INSERT INTO " + t + " " + cols + " VALUES (2, 'b'" + extra + ")");
+    }
+    rownumCases(id, method, table, " after delete and insert");
+    indexedCases(id, method, " after delete and insert");
     syncManagerPath(id, method);
     ctx.tables().fillRows();
   }
 
-  private void rownumCases(String id, String method, String when) throws SQLException {
-    String table = ctx.table("rows");
+  /**
+   * Cases on a table with an index on NAME, selecting only indexed columns,
+   * as a combo box does: ID and NAME, which a database can read from the
+   * NAME index in name order (H2, MySQL), and ID alone, which it can read
+   * from the key's index in key order (Derby).
+   */
+  private void indexedCases(String id, String method, String when) throws SQLException {
+    String idx = ctx.table("idx");
+    if (idx == null) {
+      add(id, method, Status.NA, "indexed NAME" + when + ": no " + ProbeTables.IDX + " table");
+      return;
+    }
+    rownumCases(id, method, idx, "ID, NAME", INDEXED_TRAILING, ", indexed NAME" + when);
+    rownumCases(id, method, idx, "ID", INDEXED_TRAILING, ", ID only, indexed NAME" + when);
+  }
+
+  private static final List<String> INDEXED_TRAILING = List.of("", "ORDER BY NAME");
+
+  private void rownumCases(String id, String method, String table, String when)
+      throws SQLException {
+    rownumCases(id, method, table, "ID, NAME", TRAILING, when);
+  }
+
+  private void rownumCases(String id, String method, String table, String cols,
+                           List<String> trailings, String when) throws SQLException {
     Map<Integer, Integer> position = positions(table);
-    for (String trailing : TRAILING) {
-      String sql = sup.createRownumQuery("ID, NAME", "RN", table, trailing);
+    for (String trailing : trailings) {
+      String sql = sup.createRownumQuery(cols, "RN", table, trailing);
       String label = (trailing.isEmpty() ? "no trailing clause" : trailing) + when;
       try {
         List<int[]> rows = ctx.query(sql, rs -> new int[] {rs.getInt("ID"), rs.getInt("RN")});
@@ -456,6 +487,13 @@ public final class Verifier {
       if (table == null)
         continue;
       any = true;
+      String declared = ctx.tables().get(key).ddlType();
+      if (key.equals("bool") && !declared.equalsIgnoreCase("BOOLEAN")) {
+        // No BOOLEAN type, such as Oracle before 23: the stand-in, NUMBER(1),
+        // is a number, and a DbSupport shouldn't call every one a boolean.
+        add(id + "." + key, method, Status.NA, "no BOOLEAN type; the setup used " + declared);
+        continue;
+      }
       @SuppressWarnings("unchecked")
       Set<JDBCType> family = (Set<JDBCType>)c[1];
       try (Statement st = ctx.conn().createStatement();
@@ -468,7 +506,6 @@ public final class Verifier {
           wrong.add("integer digits " + ci.integerDigits().orElse(-1) + ", expected " + c[2]);
         if (c[3] != null && !c[3].equals(ci.fractionDigits().orElse(-1)))
           wrong.add("fraction digits " + ci.fractionDigits().orElse(-1) + ", expected " + c[3]);
-        String declared = ctx.tables().get(key).ddlType();
         add(id + "." + key, method, wrong.isEmpty() ? Status.PASS : Status.FAIL,
             declared + ": " + (wrong.isEmpty() ? ci.toString() : String.join("; ", wrong)));
       }

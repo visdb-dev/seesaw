@@ -28,7 +28,8 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * Every method here comes from that probe:
  * <ul>
  * <li>{@link #createRownumQuery createRownumQuery}: {@code ROWNUM()}
- *     numbers rows in the unordered query, as H2's does.</li>
+ *     numbers rows in the unordered query, as H2's does, in a subquery that
+ *     selects every column; see the method for why.</li>
  * <li>{@link #fractionRounding fractionRounding}: DECIMAL and NUMERIC round
  *     half down, 1.015 in a DECIMAL(5,2) is 1.01 and 1.006 is 1.01; TIME and
  *     TIMESTAMP truncate the fraction of a second.</li>
@@ -53,16 +54,30 @@ public class HsqldbDbSupport extends DbSupportBase {
 
   /**
    * HSQLDB's {@code ROWNUM()} numbers the rows before the trailing ORDER BY,
-   * so each row gets its position in the unordered query. For example
+   * so each row gets its position in the unordered query. The rows are
+   * numbered in a subquery that selects every column:
    * {@snippet :
-   * SELECT part_id, part_name, ROWNUM() AS rown FROM part_data ORDER BY part_name
+   * SELECT part_id, part_name, rown
+   * FROM (SELECT t.*, ROWNUM() AS rown FROM part_data t) q
+   * ORDER BY part_name
    * }
+   * The row numbers must follow the main query's order, and an
+   * application's main query, {@code SELECT *}, reads the table. HSQLDB
+   * reads a query whose columns are all in one index, such as the key and
+   * an indexed name, from that index, in its order. Selecting {@code t.*}
+   * in the subquery makes HSQLDB read the table whatever
+   * {@code selectColumns} names.
+   * <p>
+   * {@code selectColumns} is {@code "*"} or column names without a table
+   * name; the trailing clause can name any column of the table.
    */
   @Override
   public String createRownumQuery(String selectColumns, String rownumberColumn,
                                   String tableName, String trailingClause) {
-    return ("SELECT " + selectColumns + ", ROWNUM() AS " + rownumberColumn
-            + " FROM " + tableName + " " + trailingClause).strip();
+    String cols = selectColumns.strip().equals("*") ? "*"
+                  : selectColumns + ", " + rownumberColumn;
+    return ("SELECT " + cols + " FROM (SELECT t.*, ROWNUM() AS " + rownumberColumn
+            + " FROM " + tableName + " t) q " + trailingClause).strip();
   }
 
   /**

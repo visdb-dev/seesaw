@@ -12,6 +12,7 @@ package dev.visdb.seesaw.tools.dbsupport.verify;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -222,7 +223,24 @@ public final class DbSupportVerify {
           String name = cl.get("creator");
           DatabaseMetaData dmd = conn.getMetaData();
           String what = product + " " + dmd.getDatabaseProductVersion();
-          DbSupport made = creator(name).create(conn, dmd);
+          DbSupport made;
+          try {
+            made = creator(name).create(conn, dmd);
+          } catch (RuntimeException ex) {
+            // A creator throws when SeeSaw must not run, such as a server
+            // older than it can handle or a misconfigured driver; an
+            // application stops there, so the other checks don't apply.
+            Result r = new Result("V0", "creator", Status.FAIL,
+                name + " threw for " + what + ": " + ex);
+            log.progress("  FAIL V0: " + r.detail());
+            md.append("## Results\n\n| Check | Method | Result | Detail |\n|---|---|---|---|\n")
+                .append("| V0 | creator | FAIL | ").append(r.detail().replace("|", "\\|"))
+                .append(" |\n\nThe creator threw, so an application stops here;"
+                        + " the other checks weren't run.\n");
+            Files.writeString(outDir.resolve("verify.md"), md.toString(),
+                              StandardCharsets.UTF_8);
+            return 1;
+          }
           if (made == null) {
             creatorResult = new Result("V0", "creator", Status.FAIL,
                 name + " returned null for " + what + ": not its database, or a version it"
@@ -299,6 +317,8 @@ public final class DbSupportVerify {
     try {
       return (DbSupport)Class.forName(className).getConstructor(Connection.class)
           .newInstance(conn);
+    } catch (InvocationTargetException ex) {
+      throw new UsageException("the " + className + " constructor threw: " + ex.getCause());
     } catch (ReflectiveOperationException | ClassCastException ex) {
       throw new UsageException("can't make a " + className + " from a Connection: " + ex);
     }

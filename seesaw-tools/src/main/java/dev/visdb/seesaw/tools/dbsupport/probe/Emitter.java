@@ -26,6 +26,7 @@ import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables.ArrayCase;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.Midnight;
+import dev.visdb.seesaw.tools.dbsupport.probe.checks.P1Rownum;
 
 /**
  * Turns facts into DbSupport code: one override per DbSupport method that
@@ -136,19 +137,28 @@ public final class Emitter {
     if (!f.has("rownum.form"))
       return needs(m, "rownum.form");
     String form = f.str("rownum.form");
-    String template = f.str("rownum.template");
+    // The probe's current template for the form; results from P1 version 1
+    // saved a template without the t.* subquery, which numbers an index's
+    // order on some databases.
+    String template = form == null ? null
+        : P1Rownum.FORMS.getOrDefault(form, f.str("rownum.template"));
     if (form == null || template == null)
       return dflt(m, "no row number form matched the unordered positions; the default"
                      + " returns null");
     String code = """
           /**
            * Row numbers in the unordered query; probed form: %s.
+           * Numbered in a subquery that selects every column, so the
+           * database reads the table, as the main query does, and not an
+           * index of the selected columns.
            */
           @Override
           public String createRownumQuery(String selectColumns, String rownumberColumn,
                                           String tableName, String trailingClause) {
+            String cols = selectColumns.strip().equals("*") ? "*"
+                          : selectColumns + ", " + rownumberColumn;
             return "%s"
-                .replace("{cols}", selectColumns)
+                .replace("{cols}", cols)
                 .replace("{rn}", rownumberColumn)
                 .replace("{table}", tableName)
                 .replace("{trailing}", trailingClause)
