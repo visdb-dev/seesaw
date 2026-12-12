@@ -412,6 +412,23 @@ the probe, plus:
 | V8 | `getObject` | DECIMAL, INTEGER, BIGINT, DOUBLE, DATE, TIME, TIMESTAMP, VARCHAR and BOOLEAN values read with a plain getObject are `java.*` classes; a vendor class, such as Oracle's `oracle.sql.TIMESTAMP`, fails, and the result says which driver setting fixes it where that's known |
 | V9 | `endOfDayRounding` | TIME(1) and TIMESTAMP(1) at 23:59:59.96 store what the answer says: clamped, 24:00:00, 00:00:00, the next day, or an error. For a truncating database `CLAMPS` passes too; it stores the same value |
 
+### Samples
+
+`contrib/dbsupport` has sample `DbSupport` classes, with their creators,
+for databases SeeSaw doesn't support out of the box; see its
+[README](../contrib/dbsupport/README.md). The work directory depends on
+them, so the verifier can check a sample's creator against your server
+and version:
+
+```bash
+cd seesaw-tools/work
+mvn -q -Pderby exec:exec@verify -Dargs="--url jdbc:derby:memory:v;create=true --user sa \
+    --no-password --creator dev.visdb.seesaw.contrib.dbsupport.samples.derby.DerbyDbSupportCreator"
+```
+
+V0 fails if the creator rejects the server, for example a version older
+than the one the sample was checked on; the creator's log says why.
+
 ### Seeing a failure
 
 `BrokenDbSupport` is deliberately wrong, so you can see what a failing
@@ -455,6 +472,13 @@ The H2 contract test runs with every build. The workflow
 MariaDB, SQL Server and Oracle in service containers, weekly and on manual
 dispatch, never on pull requests, and keeps each run's output as an
 artifact.
+
+The workflow `dbsupport-embedded.yml` checks the `contrib/dbsupport`
+samples against HSQLDB and Derby (JUnit tag `dbsupport-embedded`, left out
+of the normal build): weekly, on manual dispatch, and on pushes and pull
+requests that change the samples, these tools, or the library's
+`datasources` package. Locally, after `mvn install -DskipTests`:
+`mvn -pl contrib/dbsupport verify -Pdbsupport-embedded`.
 
 ## Sending a report
 
