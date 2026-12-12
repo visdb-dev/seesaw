@@ -494,3 +494,14 @@ DbSupportVerify: --creator checks an unregistered creator (V0); V1 now
 takes row positions from SELECT *, so it no longer fails Derby falsely.
 The probe and the verifier stop on SQLite (#113) and DuckDB (#114) with
 exit status 3, as on SQL Server.
+
+H2DbSupport.createRownumQuery numbers the rows in a subquery that selects
+every column, "SELECT cols, rown FROM (SELECT t.*, ROWNUM() AS rown FROM
+table t) q ORDER BY ...". Before, "SELECT cols, ROWNUM() AS rown FROM
+table ORDER BY ..." let H2 read a combo box query whose columns are all
+in one index (the key and an indexed name) from that index, so the row
+numbers followed the index, not the main query's SELECT *; SyncManager
+then missed and searched for every row (slow, not wrong). The HSQLDB
+sample had the same problem and is fixed the same way. DbSupportProbe's
+row number forms (P1, version 2) and DbSupportVerify's V1 now check a
+table with an index on NAME too; the setup adds SSPROBE_IDX and its index.
