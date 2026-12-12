@@ -34,13 +34,21 @@ public class H2DbSupport extends DbSupportBase {
    * unordered main query; see {@link dev.visdb.seesaw.datasources.DbSupport#createRownumQuery}.
    * H2's {@code ROWNUM()} numbers rows before ordering, so it gives the
    * row's position in the unordered query, not its sorted position.
-   * It returns a string like {@snippet :
-   * SELECT part_id, part_name, ROWNUM() AS rown
-   * FROM part_data
+   * The rows are numbered in a subquery that selects every column:
+   * {@snippet :
+   * SELECT part_id, part_name, rown
+   * FROM (SELECT t.*, ROWNUM() AS rown FROM part_data t) q
    * ORDER BY part_name;
    * }
+   * The application's main query, {@code SELECT *}, reads the table. H2
+   * answers a query whose columns are all in one index, such as the key
+   * and an indexed name, from that index, in the index's order; numbering
+   * in such a query would give each row the wrong number, and SyncManager
+   * would fall back to searching. Selecting {@code t.*} makes H2 read the
+   * table whatever {@code selectColumns} names.
    *
-   * @param selectColumns columns for the combo box, could be "*"
+   * @param selectColumns columns for the combo box, without a table name;
+   *        could be "*"
    * @param rownumberColumn name for the row number column
    * @param tableName the table the main RowSet selects from
    * @param trailingClause for example "ORDER BY part_name"
@@ -49,11 +57,13 @@ public class H2DbSupport extends DbSupportBase {
   @Override
   public String createRownumQuery(String selectColumns, String rownumberColumn, String tableName,
                                   String trailingClause) {
+    String cols = selectColumns.strip().equals("*") ? "*"
+                  : selectColumns + ", " + rownumberColumn;
     String query = """
-                 SELECT {selectColumns}, ROWNUM() AS {rownumberColumn}
-                 FROM {tableName}
+                 SELECT {cols}
+                 FROM (SELECT t.*, ROWNUM() AS {rownumberColumn} FROM {tableName} t) q
                  {trailingClause};
-                 """.replace("{selectColumns}", selectColumns)
+                 """.replace("{cols}", cols)
                        .replace("{rownumberColumn}", rownumberColumn)
                        .replace("{tableName}", tableName)
                        .replace("{trailingClause}", trailingClause);
