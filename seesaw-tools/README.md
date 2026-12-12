@@ -431,8 +431,30 @@ mvn -q -Pderby exec:exec@verify -Dargs="--url jdbc:derby:memory:v;create=true --
     --no-password --creator dev.visdb.seesaw.contrib.dbsupport.samples.derby.DerbyDbSupportCreator"
 ```
 
-V0 fails if the creator rejects the server, for example a version older
-than the one the sample was checked on; the creator's log says why.
+For a server sample, start the server and name its creator; Oracle
+needs its [driver setting](#driver-settings):
+
+```bash
+docker run -d --name ss-pg -e POSTGRES_PASSWORD=probe -p 5432:5432 postgres:17
+export SSPROBE_PASSWORD=probe
+mvn -q -Ppostgresql exec:exec@verify -Dargs="--url jdbc:postgresql://localhost:5432/postgres \
+    --user postgres --creator dev.visdb.seesaw.contrib.dbsupport.samples.postgresql.PostgreSqlDbSupportCreator"
+mvn -q -Poracle exec:exec@verify -Djvm.args="-Doracle.jdbc.J2EE13Compliant=true" \
+    -Dargs="--url jdbc:oracle:thin:@//localhost:1521/FREEPDB1 --user system \
+    --creator dev.visdb.seesaw.contrib.dbsupport.samples.oracle.OracleDbSupportCreator"
+```
+
+The creators are `samples.<id>.<Name>DbSupportCreator` for `postgresql`
+(`PostgreSql`), `mysql` (`MySql`), `mariadb` (`MariaDb`) and `oracle`
+(`Oracle`).
+
+V0 fails if the creator returns null, for example for a database it
+doesn't handle, or throws, for example for a server older than its
+`MINIMUM` or Oracle without the driver setting; the creator's message
+says why and links to the fix. After a throw the other checks don't
+run: an application stops there too. To see one, leave out the Oracle
+`-Djvm.args`, or point the MySQL creator at a MariaDB server
+(`-Pmysql`, `jdbc:mysql://...`).
 
 ### Seeing a failure
 
@@ -476,7 +498,8 @@ The H2 contract test runs with every build. The workflow
 `dbsupport-servers.yml` runs the probe against PostgreSQL, MySQL,
 MariaDB, SQL Server and Oracle in service containers, weekly and on manual
 dispatch, never on pull requests, and keeps each run's output as an
-artifact.
+artifact. For each database with a sample it then runs DbSupportVerify
+`--creator` with that sample's creator; a failure fails the job.
 
 The workflow `dbsupport-embedded.yml` checks the `contrib/dbsupport`
 samples against HSQLDB and Derby (JUnit tag `dbsupport-embedded`, left out

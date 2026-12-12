@@ -58,6 +58,10 @@ public class DbSupportFactory {
   /** The folder, under {@link #DBSUPPORT_PATH}, searched last: {@value}. */
   public static final String ANY = "any";
 
+  /** The DbSupport samples' README: how to use a sample or write one. */
+  private static final String SAMPLES_README
+      = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md";
+
   /**
    * Product name prefix, compared ignoring case, to database id.
    * More specific prefixes must come first.
@@ -151,7 +155,8 @@ public class DbSupportFactory {
       dbSupport = tryCreators(ANY, sharedConnection, dbMeta);
     if (dbSupport == null) {
       logger.log(ERROR, () -> "No DbSupportCreator for " + productName
-          + ", using DbSupportBase defaults");
+          + ", using DbSupportBase defaults; row numbers, rounding and dates may be"
+          + " wrong. Use a sample or write one; see " + SAMPLES_README);
       dbSupport = new DbSupportBase(sharedConnection);
     }
     return dbSupport;

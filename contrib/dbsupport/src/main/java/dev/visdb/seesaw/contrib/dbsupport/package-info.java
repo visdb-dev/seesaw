@@ -47,6 +47,29 @@
  * </tbody>
  * </table>
  *
+ * <table class="striped">
+ * <caption>Server databases</caption>
+ * <thead>
+ * <tr><th>Database</th><th>Id</th><th>Status</th></tr>
+ * </thead>
+ * <tbody>
+ * <tr><td>PostgreSQL</td><td>postgresql</td><td>sample:
+ *     {@link dev.visdb.seesaw.contrib.dbsupport.samples.postgresql.PostgreSqlDbSupport}</td></tr>
+ * <tr><td>MySQL</td><td>mysql</td><td>sample:
+ *     {@link dev.visdb.seesaw.contrib.dbsupport.samples.mysql.MySqlDbSupport}</td></tr>
+ * <tr><td>MariaDB</td><td>mariadb</td><td>sample:
+ *     {@link dev.visdb.seesaw.contrib.dbsupport.samples.mariadb.MariaDbDbSupport}</td></tr>
+ * <tr><td>Oracle</td><td>oracle</td><td>sample, needs the driver setting
+ *     {@code oracle.jdbc.J2EE13Compliant=true}:
+ *     {@link dev.visdb.seesaw.contrib.dbsupport.samples.oracle.OracleDbSupport}</td></tr>
+ * <tr><td>SQL Server</td><td>sqlserver</td><td>not supported, the driver
+ *     refuses a scroll-insensitive updatable result set;
+ *     <a href="https://github.com/visdb-dev/seesaw/issues/105">issue 105</a></td></tr>
+ * <tr><td>Db2</td><td>db2</td><td>not probed yet;
+ *     <a href="https://github.com/visdb-dev/seesaw/issues/117">issue 117</a></td></tr>
+ * </tbody>
+ * </table>
+ *
  * <p>
  * <b>Adopting a sample.</b>
  * <ol>
@@ -59,6 +82,10 @@
  *     <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#samples">seesaw-tools
  *     README, Samples</a>.</li>
  * </ol>
+ * Each creator accepts its database from a minimum version upward, and
+ * throws below it; see the
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions">README,
+ * Versions</a>.
  * <p>
  * <b>Evidence.</b> Each sample implements what DbSupportProbe found;
  * the saved results are in

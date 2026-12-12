@@ -1,0 +1,107 @@
+/* *****************************************************************************
+ * Portions created by Ernie Rael are
+ * Copyright (C) 2026 Ernie Rael.  All Rights Reserved.
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org.
+ *
+ * Contributor(s): Ernie Rael <errael@raelity.com>
+ * ****************************************************************************/
+package dev.visdb.seesaw.contrib.dbsupport.samples.postgresql;
+
+import java.math.RoundingMode;
+import java.sql.Connection;
+import java.sql.JDBCType;
+import java.util.Optional;
+
+import dev.visdb.seesaw.datasources.EndOfDay;
+import dev.visdb.seesaw.datasources.products.DbSupportBase;
+
+/**
+ * DbSupport for PostgreSQL, a sample; see
+ * {@link dev.visdb.seesaw.contrib.dbsupport.samples} for what that means and
+ * {@link PostgreSqlDbSupportCreator} for the versions it accepts.
+ * <p>
+ * <b>Status.</b> Probed and verified on PostgreSQL 17.12 with PostgreSQL
+ * JDBC Driver 42.7.15, JDK 21, 2026-12-12, and on 14.25 and 9.6.24, which
+ * gave the same probe facts; in
+ * {@code contrib/dbsupport/probe-results/postgresql/}.
+ * Every method here comes from that probe:
+ * <ul>
+ * <li>{@link #createRownumQuery createRownumQuery}: {@code ROW_NUMBER() OVER ()}
+ *     in a subquery that selects every column; see the method.</li>
+ * <li>{@link #fractionRounding fractionRounding}: DECIMAL, NUMERIC, TIME
+ *     and TIMESTAMP round half up.</li>
+ * <li>{@link #endOfDayRounding endOfDayRounding}: a TIME that rounds up
+ *     past 23:59:59 becomes 24:00:00; a TIMESTAMP becomes midnight of the
+ *     next day.</li>
+ * </ul>
+ * Defaults, because the probe found nothing to change:
+ * {@code supportsJavaTime}, {@code columnType}, {@code columnInfo},
+ * {@code emptyStringIsNull}, {@code parseDateTime} and
+ * {@code resolveArrayElementType}.
+ * <p>
+ * Known gaps: reading a TIME of 24:00:00 gives 23:59:59.999999999
+ * (issue #110). Not checked: TIME and TIMESTAMP WITH TIME ZONE,
+ * PostgreSQL look-alikes (the creator refuses them).
+ */
+public class PostgreSqlDbSupport extends DbSupportBase {
+  /**
+   * @param sharedConnection the application's shared connection
+   */
+  public PostgreSqlDbSupport(Connection sharedConnection) {
+    super(sharedConnection);
+  }
+
+  /**
+   * Number the rows with {@code ROW_NUMBER() OVER ()} in a subquery that selects every
+   * column of the table:
+   * {@snippet :
+   * SELECT part_id, part_name, rown
+   * FROM (SELECT t.*, ROW_NUMBER() OVER () AS rown FROM part_data t) q
+   * ORDER BY part_name
+   * }
+   * The row numbers must follow the main query's unordered order.
+   * PostgreSQL numbered an index-only query in table order when probed, but
+   * selecting {@code t.*} makes sure the subquery reads the table whatever
+   * {@code selectColumns} names, as the other samples do.
+   * <p>
+   * {@code selectColumns} is {@code "*"} or column names without a table
+   * name; the trailing clause can name any column of the table.
+   */
+  @Override
+  public String createRownumQuery(String selectColumns, String rownumberColumn,
+                                  String tableName, String trailingClause) {
+    String cols = selectColumns.strip().equals("*") ? "*"
+                  : selectColumns + ", " + rownumberColumn;
+    return ("SELECT " + cols + " FROM (SELECT t.*, ROW_NUMBER() OVER () AS "
+            + rownumberColumn + " FROM " + tableName + " t) q " + trailingClause).strip();
+  }
+
+  /**
+   * DECIMAL, NUMERIC, TIME and TIMESTAMP: {@link RoundingMode#HALF_UP}.
+   */
+  @Override
+  public Optional<RoundingMode> fractionRounding(JDBCType type) {
+    return switch (type) {
+      case DECIMAL, NUMERIC, TIME, TIMESTAMP -> Optional.of(RoundingMode.HALF_UP);
+      default -> Optional.empty();
+    };
+  }
+
+  /**
+   * TIME: {@link EndOfDay#ROLLS_TO_24}, TIME(1) 23:59:59.96 is stored as
+   * 24:00:00. TIMESTAMP: {@link EndOfDay#NEXT_DAY}, 2026-12-31 23:59:59.96
+   * is stored as 2027-01-01 00:00:00.
+   */
+  @Override
+  public Optional<EndOfDay> endOfDayRounding(JDBCType type) {
+    return switch (type) {
+      case TIME -> Optional.of(EndOfDay.ROLLS_TO_24);
+      case TIMESTAMP -> Optional.of(EndOfDay.NEXT_DAY);
+      default -> Optional.empty();
+    };
+  }
+}
+// vi: sw=2 ts=8

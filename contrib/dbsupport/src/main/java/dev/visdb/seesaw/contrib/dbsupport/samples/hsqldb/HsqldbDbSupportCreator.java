@@ -18,11 +18,12 @@ import dev.visdb.seesaw.datasources.DbSupport;
 import dev.visdb.seesaw.datasources.products.DbSupportCreator;
 import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 
+import static java.lang.System.Logger.Level.ERROR;
 import static java.lang.System.Logger.Level.INFO;
 import static java.lang.System.Logger.Level.WARNING;
 
 /**
- * Creates a {@link HsqldbDbSupport} for HSQLDB 2.7 and newer; a sample, see
+ * Creates a {@link HsqldbDbSupport} for HSQLDB 2.4 and newer; a sample, see
  * {@link dev.visdb.seesaw.contrib.dbsupport.samples}.
  * <p>
  * To use it, copy it with {@link HsqldbDbSupport} and register it, with a
@@ -36,24 +37,44 @@ import static java.lang.System.Logger.Level.WARNING;
  * <p>
  * <b>Versions.</b> This creator decides which server versions get which
  * class; {@code position} plays no part in that, it only orders creators.
- * It accepts HSQLDB from {@link #OLDEST_MAJOR}.{@link #OLDEST_MINOR} up, with
- * no upper limit. An older server gets a WARNING and null, so the factory
- * tries the next creator; a server newer than
- * {@link #NEWEST_MAJOR}.{@link #NEWEST_MINOR} is accepted with an INFO line.
+ * <ul>
+ * <li>From {@link #OLDEST_MAJOR OLDEST} up, with no upper limit, it
+ *     returns a HsqldbDbSupport. A server newer than {@link #NEWEST_MAJOR NEWEST}
+ *     gets an INFO line.
+ * <li>From {@link #MINIMUM_MAJOR MINIMUM} up to OLDEST it returns a
+ *     HsqldbDbSupport with a WARNING: the vendor's documentation says the
+ *     features it uses are there, but it wasn't checked.
+ * <li>Below MINIMUM it logs an ERROR, prints it to stderr and throws
+ *     IllegalStateException: SeeSaw would knowingly give wrong results, so
+ *     the application must not run.
+ * </ul>
+ * HSQLDB 2.3 and older fail java.time (DbSupportVerify V4), so
+ * MINIMUM is the oldest version checked, 2.4.1.
  * If an older version behaves differently, lower the constants to cover it
  * and choose another class for it in step 4, for example
  * {@code if (compare(major, minor, X, Y) < 0) return new OldHsqldbDbSupport(conn);}.
+ * Each message ends with a link to the samples' README, "Versions".
  */
 public class HsqldbDbSupportCreator implements DbSupportCreator {
   private static final System.Logger logger
       = System.getLogger(HsqldbDbSupportCreator.class.getName());
 
+  /** Where the messages point: the samples' README, "Versions". */
+  public static final String README
+      = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions";
+
   /**
-   * The oldest version this class was checked on, major and minor. Lower
-   * it to use an older server once DbSupportVerify {@code --creator}
-   * passes there.
+   * The oldest version that has what {@link HsqldbDbSupport} uses, from the
+   * vendor's documentation, major and minor. Below it the creator throws.
    */
-  public static final int OLDEST_MAJOR = 2, OLDEST_MINOR = 7;
+  public static final int MINIMUM_MAJOR = 2, MINIMUM_MINOR = 4;
+
+  /**
+   * The oldest version this class was checked on, major and minor; from
+   * MINIMUM up to here it's used with a WARNING. Lower it once
+   * DbSupportVerify {@code --creator} passes on an older server.
+   */
+  public static final int OLDEST_MAJOR = 2, OLDEST_MINOR = 4;
 
   /**
    * The newest version this class was checked on. A newer server is
@@ -66,35 +87,58 @@ public class HsqldbDbSupportCreator implements DbSupportCreator {
   public HsqldbDbSupportCreator() {
   }
 
+  /**
+   * {@inheritDoc}
+   * @throws IllegalStateException if SeeSaw must not run with this server;
+   *         the message says why and what to do
+   */
   @Override
   public DbSupport create(Connection sharedConnection, DatabaseMetaData dbMeta) {
+    String server;
+    int major;
+    int minor;
     try {
       // 1. Is this my database?
       if (!"hsqldb".equals(DbSupportFactory.databaseId(dbMeta.getDatabaseProductName())))
         return null;
-      // 2. Which server versions?
-      int major = dbMeta.getDatabaseMajorVersion();
-      int minor = dbMeta.getDatabaseMinorVersion();
-      String server = dbMeta.getDatabaseProductName() + " " + dbMeta.getDatabaseProductVersion();
-      if (compare(major, minor, OLDEST_MAJOR, OLDEST_MINOR) < 0) {
-        logger.log(WARNING, () -> server + " is older than " + getClass().getSimpleName()
-                   + ".OLDEST_MAJOR/MINOR " + OLDEST_MAJOR + "." + OLDEST_MINOR
-                   + ", so this creator doesn't accept it and the next creator is tried."
-                   + " To use this one, run DbSupportVerify --creator on it, then lower them.");
-        return null;
-      }
-      if (compare(major, minor, NEWEST_MAJOR, NEWEST_MINOR) > 0)
-        logger.log(INFO, () -> server + " is newer than " + getClass().getSimpleName()
-                   + " was checked on (" + NEWEST_MAJOR + "." + NEWEST_MINOR
-                   + "); run DbSupportVerify --creator on it");
-      // 3. Which driver? Nothing here depends on it.
-      // 4. Pick the class.
-      return new HsqldbDbSupport(sharedConnection);
+      server = dbMeta.getDatabaseProductName() + " " + dbMeta.getDatabaseProductVersion();
+      major = dbMeta.getDatabaseMajorVersion();
+      minor = dbMeta.getDatabaseMinorVersion();
     } catch (SQLException ex) {
       logger.log(WARNING, getClass().getSimpleName()
-                 + ": can't read the database metadata; using the next creator", ex);
+                 + ": can't read the database metadata; the next creator is tried. See "
+                 + README, ex);
       return null;
     }
+    // 2. Which server versions?
+    if (compare(major, minor, MINIMUM_MAJOR, MINIMUM_MINOR) < 0)
+      throw fail(server + " is older than " + getClass().getSimpleName() + ".MINIMUM "
+                 + MINIMUM_MAJOR + "." + MINIMUM_MINOR + "; HsqldbDbSupport needs features it"
+                 + " doesn't have, so SeeSaw won't run. To support it, run DbSupportProbe on"
+                 + " it, finish the draft it writes, check that with DbSupportVerify --draft,"
+                 + " and send the report. See " + README);
+    if (compare(major, minor, OLDEST_MAJOR, OLDEST_MINOR) < 0)
+      logger.log(WARNING, () -> server + " is older than " + getClass().getSimpleName()
+                 + ".OLDEST " + OLDEST_MAJOR + "." + OLDEST_MINOR + ", the oldest version"
+                 + " HsqldbDbSupport was checked on; using it anyway. Run DbSupportVerify"
+                 + " --creator on it, then lower OLDEST. See " + README);
+    else if (compare(major, minor, NEWEST_MAJOR, NEWEST_MINOR) > 0)
+      logger.log(INFO, () -> server + " is newer than " + getClass().getSimpleName()
+                 + " was checked on (" + NEWEST_MAJOR + "." + NEWEST_MINOR
+                 + "); run DbSupportVerify --creator on it. See " + README);
+    // 3. Which driver? Nothing here depends on it.
+    // 4. Pick the class.
+    return new HsqldbDbSupport(sharedConnection);
+  }
+
+  /**
+   * Log the message as an ERROR, print it to stderr, which a log
+   * configuration can't hide, and return the exception to throw.
+   */
+  private static IllegalStateException fail(String msg) {
+    logger.log(ERROR, msg);
+    System.err.println("ERROR: " + msg);
+    return new IllegalStateException(msg);
   }
 
   private static int compare(int major, int minor, int otherMajor, int otherMinor) {

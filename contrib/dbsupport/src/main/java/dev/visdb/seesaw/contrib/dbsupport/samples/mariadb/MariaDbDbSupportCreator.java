@@ -1,0 +1,152 @@
+/* *****************************************************************************
+ * Portions created by Ernie Rael are
+ * Copyright (C) 2026 Ernie Rael.  All Rights Reserved.
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org.
+ *
+ * Contributor(s): Ernie Rael <errael@raelity.com>
+ * ****************************************************************************/
+package dev.visdb.seesaw.contrib.dbsupport.samples.mariadb;
+
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.SQLException;
+
+import dev.visdb.seesaw.datasources.DbSupport;
+import dev.visdb.seesaw.datasources.products.DbSupportCreator;
+import dev.visdb.seesaw.datasources.products.DbSupportFactory;
+
+import static java.lang.System.Logger.Level.ERROR;
+import static java.lang.System.Logger.Level.INFO;
+import static java.lang.System.Logger.Level.WARNING;
+
+/**
+ * Creates a {@link MariaDbDbSupport} for MariaDB 10.6 and newer; a sample, see
+ * {@link dev.visdb.seesaw.contrib.dbsupport.samples}.
+ * <p>
+ * It sees MariaDB only through MariaDB Connector/J, which reports the
+ * product name "MariaDB"; MySQL Connector/J reports "MySQL", and
+ * {@code MySqlDbSupportCreator} refuses it.
+ * <p>
+ * To use it, copy it with {@link MariaDbDbSupport} and register it, with a
+ * position below 1000 so it is tried before any contrib or built-in creator:
+ * {@snippet :
+ * @ServiceProvider(path = "SS/DbSupport/mariadb", service = DbSupportCreator.class,
+ *                  position = 500)
+ * }
+ * Then run DbSupportVerify with {@code --creator} against your server; see
+ * the seesaw-tools README, "Samples".
+ * <p>
+ * <b>Versions.</b> This creator decides which server versions get which
+ * class; {@code position} plays no part in that, it only orders creators.
+ * <ul>
+ * <li>From {@link #OLDEST_MAJOR OLDEST} up, with no upper limit, it
+ *     returns a MariaDbDbSupport. A server newer than {@link #NEWEST_MAJOR NEWEST}
+ *     gets an INFO line.
+ * <li>From {@link #MINIMUM_MAJOR MINIMUM} up to OLDEST it returns a
+ *     MariaDbDbSupport with a WARNING: the vendor's documentation says the
+ *     features it uses are there, but it wasn't checked.
+ * <li>Below MINIMUM it logs an ERROR, prints it to stderr and throws
+ *     IllegalStateException: SeeSaw would knowingly give wrong results, so
+ *     the application must not run.
+ * </ul>
+ * MINIMUM is 10.6, which added {@code ROWNUM()}.
+ * If an older version behaves differently, lower the constants to cover it
+ * and choose another class for it in step 4, for example
+ * {@code if (compare(major, minor, X, Y) < 0) return new OldMariaDbDbSupport(conn);}.
+ * Each message ends with a link to the samples' README, "Versions".
+ */
+public class MariaDbDbSupportCreator implements DbSupportCreator {
+  private static final System.Logger logger
+      = System.getLogger(MariaDbDbSupportCreator.class.getName());
+
+  /** Where the messages point: the samples' README, "Versions". */
+  public static final String README
+      = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions";
+
+  /**
+   * The oldest version that has what {@link MariaDbDbSupport} uses, from the
+   * vendor's documentation, major and minor. Below it the creator throws.
+   */
+  public static final int MINIMUM_MAJOR = 10, MINIMUM_MINOR = 6;
+
+  /**
+   * The oldest version this class was checked on, major and minor; from
+   * MINIMUM up to here it's used with a WARNING. Lower it once
+   * DbSupportVerify {@code --creator} passes on an older server.
+   */
+  public static final int OLDEST_MAJOR = 10, OLDEST_MINOR = 6;
+
+  /**
+   * The newest version this class was checked on. A newer server is
+   * accepted; raise this once DbSupportVerify passes there, which also
+   * stops the INFO line.
+   */
+  public static final int NEWEST_MAJOR = 11, NEWEST_MINOR = 4;
+
+  /** A public no-argument constructor, for the service loader. */
+  public MariaDbDbSupportCreator() {
+  }
+
+  /**
+   * {@inheritDoc}
+   * @throws IllegalStateException if SeeSaw must not run with this server;
+   *         the message says why and what to do
+   */
+  @Override
+  public DbSupport create(Connection sharedConnection, DatabaseMetaData dbMeta) {
+    String server;
+    int major;
+    int minor;
+    try {
+      // 1. Is this my database?
+      if (!"mariadb".equals(DbSupportFactory.databaseId(dbMeta.getDatabaseProductName())))
+        return null;
+      server = dbMeta.getDatabaseProductName() + " " + dbMeta.getDatabaseProductVersion();
+      major = dbMeta.getDatabaseMajorVersion();
+      minor = dbMeta.getDatabaseMinorVersion();
+    } catch (SQLException ex) {
+      logger.log(WARNING, getClass().getSimpleName()
+                 + ": can't read the database metadata; the next creator is tried. See "
+                 + README, ex);
+      return null;
+    }
+    // 2. Which server versions?
+    if (compare(major, minor, MINIMUM_MAJOR, MINIMUM_MINOR) < 0)
+      throw fail(server + " is older than " + getClass().getSimpleName() + ".MINIMUM "
+                 + MINIMUM_MAJOR + "." + MINIMUM_MINOR + "; MariaDbDbSupport needs features it"
+                 + " doesn't have, so SeeSaw won't run. To support it, run DbSupportProbe on"
+                 + " it, finish the draft it writes, check that with DbSupportVerify --draft,"
+                 + " and send the report. See " + README);
+    if (compare(major, minor, OLDEST_MAJOR, OLDEST_MINOR) < 0)
+      logger.log(WARNING, () -> server + " is older than " + getClass().getSimpleName()
+                 + ".OLDEST " + OLDEST_MAJOR + "." + OLDEST_MINOR + ", the oldest version"
+                 + " MariaDbDbSupport was checked on; using it anyway. Run DbSupportVerify"
+                 + " --creator on it, then lower OLDEST. See " + README);
+    else if (compare(major, minor, NEWEST_MAJOR, NEWEST_MINOR) > 0)
+      logger.log(INFO, () -> server + " is newer than " + getClass().getSimpleName()
+                 + " was checked on (" + NEWEST_MAJOR + "." + NEWEST_MINOR
+                 + "); run DbSupportVerify --creator on it. See " + README);
+    // 3. Which driver? MariaDB Connector/J, the only one that says "MariaDB".
+    // 4. Pick the class.
+    return new MariaDbDbSupport(sharedConnection);
+  }
+
+  /**
+   * Log the message as an ERROR, print it to stderr, which a log
+   * configuration can't hide, and return the exception to throw.
+   */
+  private static IllegalStateException fail(String msg) {
+    logger.log(ERROR, msg);
+    System.err.println("ERROR: " + msg);
+    return new IllegalStateException(msg);
+  }
+
+  private static int compare(int major, int minor, int otherMajor, int otherMinor) {
+    return major != otherMajor ? Integer.compare(major, otherMajor)
+                               : Integer.compare(minor, otherMinor);
+  }
+}
+// vi: sw=2 ts=8
