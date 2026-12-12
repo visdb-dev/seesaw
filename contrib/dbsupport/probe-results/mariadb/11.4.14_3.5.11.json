@@ -4,12 +4,14 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-10T01:24:39Z",
+  "date" : "2026-12-12T23:46:16Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
       "rows" : "ID INTEGER NOT NULL PRIMARY KEY, NAME VARCHAR(20)",
       "nokey" : "ID INTEGER, NAME VARCHAR(20)",
+      "idx" : "ID INTEGER NOT NULL PRIMARY KEY, NAME VARCHAR(20), NOTE VARCHAR(20)",
+      "idx.index" : "NAME",
       "gen" : "ID SERIAL PRIMARY KEY, NAME VARCHAR(20)",
       "dec52" : {
         "DECIMAL(5,2)" : "created"
@@ -19,6 +21,9 @@
       },
       "numeric" : {
         "NUMERIC" : "created"
+      },
+      "decfloat10" : {
+        "DECFLOAT(10)" : "SQLException: (conn=5) Unknown data type: 'DECFLOAT' [SQLState HY000]"
       },
       "smallint" : {
         "SMALLINT" : "created"
@@ -69,20 +74,33 @@
         "BOOLEAN" : "created"
       },
       "intarr" : {
-        "INTEGER ARRAY" : "SQLSyntaxErrorException: (conn=6) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near ')' at line 1 [SQLState 42000]",
-        "INTEGER[]" : "SQLSyntaxErrorException: (conn=6) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
+        "INTEGER ARRAY" : "SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near ')' at line 1 [SQLState 42000]",
+        "INTEGER[]" : "SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
       },
       "vcarr" : {
-        "VARCHAR(10) ARRAY" : "SQLSyntaxErrorException: (conn=6) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near ')' at line 1 [SQLState 42000]",
-        "VARCHAR(10)[]" : "SQLSyntaxErrorException: (conn=6) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]",
-        "VARCHAR[]" : "SQLSyntaxErrorException: (conn=6) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
+        "VARCHAR(10) ARRAY" : "SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near ')' at line 1 [SQLState 42000]",
+        "VARCHAR(10)[]" : "SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]",
+        "VARCHAR[]" : "SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
+      },
+      "chararr" : {
+        "CHAR(5) ARRAY" : "SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near ')' at line 1 [SQLState 42000]",
+        "CHAR(5)[]" : "SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
+      },
+      "decarr" : {
+        "DECIMAL(10,2) ARRAY" : "SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near ')' at line 1 [SQLState 42000]",
+        "DECIMAL(10,2)[]" : "SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
+      },
+      "tsarr" : {
+        "TIMESTAMP ARRAY" : "SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near ')' at line 1 [SQLState 42000]",
+        "TIMESTAMP[]" : "SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
       }
     }
   },
   "checks" : [ {
     "id" : "P0",
     "title" : "Environment",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "db.productName" : "MariaDB",
       "db.productVersion" : "11.4.14-MariaDB-ubu2404",
@@ -107,51 +125,88 @@
   }, {
     "id" : "P1",
     "title" : "Row number query",
-    "status" : "ok",
+    "version" : 2,
+    "status" : "ran",
     "facts" : {
       "rownum.unorderedRepeatable" : true,
       "rownum.forms" : {
         "ROWNUM()" : "match",
-        "ROWNUM" : "error: SQLSyntaxErrorException: (conn=6) Unknown column 'ROWNUM' in 'SELECT' [SQLState 42S22]",
+        "ROWNUM" : "error: SQLSyntaxErrorException: (conn=5) Unknown column 'ROWNUM' in 'SELECT' [SQLState 42S22]",
+        "ROW_NUMBER() OVER ()" : "match",
+        "ROW_NUMBER() OVER (ORDER BY (SELECT NULL))" : "wrong",
+        "user variable" : "match"
+      },
+      "rownum.formsIndexed" : {
+        "ROWNUM()" : "match",
+        "ROWNUM" : "error: SQLSyntaxErrorException: (conn=5) Unknown column 'ROWNUM' in 'SELECT' [SQLState 42S22]",
         "ROW_NUMBER() OVER ()" : "match",
         "ROW_NUMBER() OVER (ORDER BY (SELECT NULL))" : "wrong",
         "user variable" : "match"
       },
       "rownum.form" : "ROWNUM()",
-      "rownum.template" : "SELECT {cols}, ROWNUM() AS {rn} FROM {table} {trailing}"
+      "rownum.template" : "SELECT {cols} FROM (SELECT t.*, ROWNUM() AS {rn} FROM {table} t) q {trailing}"
     },
     "attempts" : [ {
       "what" : "unordered positions",
-      "sql" : "SELECT ID FROM SSPROBE_ROWS",
+      "sql" : "SELECT * FROM SSPROBE_ROWS",
+      "result" : [ 1, 2, 3, 4, 5, 6 ]
+    }, {
+      "what" : "unordered positions, indexed NAME",
+      "sql" : "SELECT * FROM SSPROBE_IDX",
       "result" : [ 1, 2, 3, 4, 5, 6 ]
     }, {
       "what" : "ROWNUM()",
-      "sql" : "SELECT ID, NAME, ROWNUM() AS RN FROM SSPROBE_ROWS ORDER BY NAME",
+      "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROWNUM() AS RN FROM SSPROBE_ROWS t) q ORDER BY NAME",
+      "result" : "match: ID->RN [4->4, 2->2, 6->6, 1->1, 5->5, 3->3]"
+    }, {
+      "what" : "ROWNUM(), indexed NAME",
+      "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROWNUM() AS RN FROM SSPROBE_IDX t) q ORDER BY NAME",
       "result" : "match: ID->RN [4->4, 2->2, 6->6, 1->1, 5->5, 3->3]"
     }, {
       "what" : "ROWNUM",
-      "sql" : "SELECT ID, NAME, ROWNUM AS RN FROM SSPROBE_ROWS ORDER BY NAME",
+      "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROWNUM AS RN FROM SSPROBE_ROWS t) q ORDER BY NAME",
       "error" : {
-        "message" : "SQLSyntaxErrorException: (conn=6) Unknown column 'ROWNUM' in 'SELECT'",
+        "message" : "SQLSyntaxErrorException: (conn=5) Unknown column 'ROWNUM' in 'SELECT'",
+        "sqlState" : "42S22",
+        "vendorCode" : 1054
+      }
+    }, {
+      "what" : "ROWNUM, indexed NAME",
+      "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROWNUM AS RN FROM SSPROBE_IDX t) q ORDER BY NAME",
+      "error" : {
+        "message" : "SQLSyntaxErrorException: (conn=5) Unknown column 'ROWNUM' in 'SELECT'",
         "sqlState" : "42S22",
         "vendorCode" : 1054
       }
     }, {
       "what" : "ROW_NUMBER() OVER ()",
-      "sql" : "SELECT * FROM (SELECT ID, NAME, ROW_NUMBER() OVER () AS RN FROM SSPROBE_ROWS) q ORDER BY NAME",
+      "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROW_NUMBER() OVER () AS RN FROM SSPROBE_ROWS t) q ORDER BY NAME",
+      "result" : "match: ID->RN [4->4, 2->2, 6->6, 1->1, 5->5, 3->3]"
+    }, {
+      "what" : "ROW_NUMBER() OVER (), indexed NAME",
+      "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROW_NUMBER() OVER () AS RN FROM SSPROBE_IDX t) q ORDER BY NAME",
       "result" : "match: ID->RN [4->4, 2->2, 6->6, 1->1, 5->5, 3->3]"
     }, {
       "what" : "ROW_NUMBER() OVER (ORDER BY (SELECT NULL))",
-      "sql" : "SELECT * FROM (SELECT ID, NAME, ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS RN FROM SSPROBE_ROWS) q ORDER BY NAME",
-      "result" : "wrong: ID->RN [4->2, 2->3, 6->6, 1->1, 5->4, 3->5]"
+      "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS RN FROM SSPROBE_ROWS t) q ORDER BY NAME",
+      "result" : "wrong: ID->RN [4->4, 2->5, 6->2, 1->3, 5->6, 3->1]"
+    }, {
+      "what" : "ROW_NUMBER() OVER (ORDER BY (SELECT NULL)), indexed NAME",
+      "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS RN FROM SSPROBE_IDX t) q ORDER BY NAME",
+      "result" : "wrong: ID->RN [4->4, 2->1, 6->6, 1->3, 5->2, 3->5]"
     }, {
       "what" : "user variable",
-      "sql" : "SELECT * FROM (SELECT ID, NAME, @ssprobe_rn := @ssprobe_rn + 1 AS RN FROM SSPROBE_ROWS, (SELECT @ssprobe_rn := 0) r0) q ORDER BY NAME",
+      "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, @ssprobe_rn := @ssprobe_rn + 1 AS RN FROM SSPROBE_ROWS t, (SELECT @ssprobe_rn := 0) r0) q ORDER BY NAME",
+      "result" : "match: ID->RN [4->4, 2->2, 6->6, 1->1, 5->5, 3->3]"
+    }, {
+      "what" : "user variable, indexed NAME",
+      "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, @ssprobe_rn := @ssprobe_rn + 1 AS RN FROM SSPROBE_IDX t, (SELECT @ssprobe_rn := 0) r0) q ORDER BY NAME",
       "result" : "match: ID->RN [4->4, 2->2, 6->6, 1->1, 5->5, 3->3]"
     } ]
   }, {
     "id" : "P2",
     "title" : "Array element type",
+    "version" : 2,
     "status" : "n/a",
     "reason" : "no ARRAY column could be created",
     "facts" : {
@@ -161,7 +216,8 @@
   }, {
     "id" : "P3",
     "title" : "rowSet.getStatement().getResultSet()",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "rowset.fromConnection" : {
         "afterExecute" : "non-null",
@@ -203,7 +259,8 @@
   }, {
     "id" : "P4",
     "title" : "Fraction rounding",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "rounding.DECIMAL" : "HALF_UP",
       "rounding.DECIMAL.byMethod" : {
@@ -347,7 +404,8 @@
   }, {
     "id" : "P5",
     "title" : "java.time",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "javatime.DATE" : {
         "setObject" : "ok",
@@ -379,7 +437,8 @@
   }, {
     "id" : "P6",
     "title" : "getString text",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "getString.date" : {
         "text" : "2026-11-23",
@@ -427,7 +486,8 @@
   }, {
     "id" : "P7",
     "title" : "Column metadata and digits",
-    "status" : "ok",
+    "version" : 2,
+    "status" : "ran",
     "facts" : {
       "column.dec52" : {
         "declared" : "DECIMAL(5,2)",
@@ -438,6 +498,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 3,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       },
       "column.num102" : {
@@ -449,6 +510,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 8,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       },
       "column.numeric" : {
@@ -460,6 +522,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 10,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       },
       "column.smallint" : {
@@ -471,6 +534,7 @@
         "columnClassName" : "java.lang.Short",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Short"
       },
       "column.integer" : {
@@ -482,6 +546,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       },
       "column.bigint" : {
@@ -493,6 +558,7 @@
         "columnClassName" : "java.lang.Long",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Long"
       },
       "column.float" : {
@@ -504,6 +570,7 @@
         "columnClassName" : "java.lang.Float",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Float"
       },
       "column.real" : {
@@ -515,6 +582,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       },
       "column.double" : {
@@ -526,6 +594,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       },
       "column.date" : {
@@ -537,6 +606,7 @@
         "columnClassName" : "java.sql.Date",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Date"
       },
       "column.time" : {
@@ -548,6 +618,7 @@
         "columnClassName" : "java.sql.Time",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Time"
       },
       "column.time1" : {
@@ -559,6 +630,7 @@
         "columnClassName" : "java.sql.Time",
         "integerDigits" : -1,
         "fractionDigits" : 1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Time"
       },
       "column.time3" : {
@@ -570,6 +642,7 @@
         "columnClassName" : "java.sql.Time",
         "integerDigits" : -1,
         "fractionDigits" : 3,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Time"
       },
       "column.ts" : {
@@ -581,6 +654,7 @@
         "columnClassName" : "java.sql.Timestamp",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Timestamp"
       },
       "column.ts1" : {
@@ -592,6 +666,7 @@
         "columnClassName" : "java.sql.Timestamp",
         "integerDigits" : -1,
         "fractionDigits" : 1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Timestamp"
       },
       "column.ts6" : {
@@ -603,6 +678,7 @@
         "columnClassName" : "java.sql.Timestamp",
         "integerDigits" : -1,
         "fractionDigits" : 6,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Timestamp"
       },
       "column.vc5" : {
@@ -614,6 +690,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       },
       "column.bool" : {
@@ -625,6 +702,7 @@
         "columnClassName" : "java.lang.Boolean",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Boolean"
       },
       "columnType.candidates" : [ ],
@@ -643,6 +721,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 3,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       }
     }, {
@@ -657,6 +736,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 8,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       }
     }, {
@@ -671,6 +751,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 10,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       }
     }, {
@@ -685,6 +766,7 @@
         "columnClassName" : "java.lang.Short",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Short"
       }
     }, {
@@ -699,6 +781,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       }
     }, {
@@ -713,6 +796,7 @@
         "columnClassName" : "java.lang.Long",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Long"
       }
     }, {
@@ -727,6 +811,7 @@
         "columnClassName" : "java.lang.Float",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Float"
       }
     }, {
@@ -741,6 +826,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       }
     }, {
@@ -755,6 +841,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       }
     }, {
@@ -769,6 +856,7 @@
         "columnClassName" : "java.sql.Date",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Date"
       }
     }, {
@@ -783,6 +871,7 @@
         "columnClassName" : "java.sql.Time",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Time"
       }
     }, {
@@ -797,6 +886,7 @@
         "columnClassName" : "java.sql.Time",
         "integerDigits" : -1,
         "fractionDigits" : 1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Time"
       }
     }, {
@@ -811,6 +901,7 @@
         "columnClassName" : "java.sql.Time",
         "integerDigits" : -1,
         "fractionDigits" : 3,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Time"
       }
     }, {
@@ -825,6 +916,7 @@
         "columnClassName" : "java.sql.Timestamp",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Timestamp"
       }
     }, {
@@ -839,6 +931,7 @@
         "columnClassName" : "java.sql.Timestamp",
         "integerDigits" : -1,
         "fractionDigits" : 1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Timestamp"
       }
     }, {
@@ -853,6 +946,7 @@
         "columnClassName" : "java.sql.Timestamp",
         "integerDigits" : -1,
         "fractionDigits" : 6,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Timestamp"
       }
     }, {
@@ -867,6 +961,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       }
     }, {
@@ -881,13 +976,15 @@
         "columnClassName" : "java.lang.Boolean",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Boolean"
       }
     } ]
   }, {
     "id" : "P8",
     "title" : "Date range",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "dateRange" : {
         "0001-01-01" : {
@@ -929,7 +1026,8 @@
   }, {
     "id" : "P9",
     "title" : "Metadata honesty",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "resultset.scrollInsensitiveUpdatable" : true,
       "metadata.reported" : {
@@ -962,13 +1060,14 @@
   }, {
     "id" : "P10",
     "title" : "Other differences",
-    "status" : "ok",
+    "version" : 1,
+    "status" : "ran",
     "facts" : {
       "text.emptyStringIsNull" : false,
       "text.emptyStringNotNullColumn" : "accepted",
-      "text.tooLong" : "error: MariaDbDataTruncation: (conn=6) Data too long for column 'V' at row 1 [SQLState 22001]",
-      "number.smallintOverflow" : "error: MariaDbDataTruncation: (conn=6) Out of range value for column 'V' at row 1 [SQLState 22003]",
-      "number.decimalOverflow" : "error: MariaDbDataTruncation: (conn=6) Out of range value for column 'V' at row 1 [SQLState 22003]",
+      "text.tooLong" : "error: MariaDbDataTruncation: (conn=5) Data too long for column 'V' at row 1 [SQLState 22001]",
+      "number.smallintOverflow" : "error: MariaDbDataTruncation: (conn=5) Out of range value for column 'V' at row 1 [SQLState 22003]",
+      "number.decimalOverflow" : "error: MariaDbDataTruncation: (conn=5) Out of range value for column 'V' at row 1 [SQLState 22003]",
       "text.lengthUnit" : "characters",
       "boolean.column" : {
         "declared" : "BOOLEAN",
@@ -982,7 +1081,7 @@
       "limit.forms" : {
         "FETCH FIRST" : "works",
         "LIMIT" : "works",
-        "TOP" : "error: SQLSyntaxErrorException: (conn=6) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '2 ID FROM SSPROBE_ROWS ORDER BY ID' at line 1 [SQLState 42000]"
+        "TOP" : "error: SQLSyntaxErrorException: (conn=5) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '2 ID FROM SSPROBE_ROWS ORDER BY ID' at line 1 [SQLState 42000]"
       },
       "resultset.scrollInsensitive" : true
     },
@@ -994,7 +1093,7 @@
       "what" : "text.tooLong",
       "sql" : "INSERT INTO SSPROBE_VC5 (ID, V) VALUES (1, 'abcdefgh')",
       "error" : {
-        "message" : "MariaDbDataTruncation: (conn=6) Data too long for column 'V' at row 1",
+        "message" : "MariaDbDataTruncation: (conn=5) Data too long for column 'V' at row 1",
         "sqlState" : "22001",
         "vendorCode" : 1406
       }
@@ -1002,7 +1101,7 @@
       "what" : "number.smallintOverflow",
       "sql" : "INSERT INTO SSPROBE_SMALLINT (ID, V) VALUES (1, 40000)",
       "error" : {
-        "message" : "MariaDbDataTruncation: (conn=6) Out of range value for column 'V' at row 1",
+        "message" : "MariaDbDataTruncation: (conn=5) Out of range value for column 'V' at row 1",
         "sqlState" : "22003",
         "vendorCode" : 1264
       }
@@ -1010,7 +1109,7 @@
       "what" : "number.decimalOverflow",
       "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (1, 12345.67)",
       "error" : {
-        "message" : "MariaDbDataTruncation: (conn=6) Out of range value for column 'V' at row 1",
+        "message" : "MariaDbDataTruncation: (conn=5) Out of range value for column 'V' at row 1",
         "sqlState" : "22003",
         "vendorCode" : 1264
       }
@@ -1022,7 +1121,7 @@
       "what" : "updatable without a key",
       "sql" : "SELECT ID, NAME FROM SSPROBE_NOKEY",
       "error" : {
-        "message" : "SQLException: (conn=6) ResultSet cannot be updated. Cannot update rows, since no primary field is present in query",
+        "message" : "SQLException: (conn=5) ResultSet cannot be updated. Cannot update rows, since no primary field is present in query",
         "sqlState" : "HY000",
         "vendorCode" : -1
       }

@@ -13,6 +13,7 @@ package dev.visdb.seesaw.tools.dbsupport.probe;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -25,11 +26,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AttentionTest {
   private static final Path RESULTS = Path.of("../contrib/dbsupport/probe-results");
 
+  /** The saved result for the database's newest version, as the README table lists. */
+  private static final Map<String, String> NEWEST = Map.of(
+      "postgresql", "17.12_42.7.15", "h2", "2.5.252_2.5.252",
+      "sqlserver", "16.00.4335_13.6.3.0", "mysql", "8.4.13_26.10.0",
+      "oracle", "23.26.4.0.0_23.26.4.0.0");
+
   private static List<Attention.Item> items(String db) throws Exception {
-    try (Stream<Path> s = Files.list(RESULTS.resolve(db))) {
-      Path json = s.filter(p -> p.toString().endsWith(".json")).findFirst().orElseThrow();
-      return Attention.of(Facts.read(json));
-    }
+    return Attention.of(Facts.read(RESULTS.resolve(db).resolve(NEWEST.get(db) + ".json")));
   }
 
   private static List<String> hints(String db) throws Exception {
@@ -42,9 +46,18 @@ class AttentionTest {
     assertThat(hints("h2")).isEmpty();
     assertThat(hints("sqlserver")).containsExactly("Row numbers", "JdbcRowSet");
     assertThat(hints("mysql")).containsExactly("Column digits");
-    assertThat(hints("oracle"))
+    // Saved with oracle.jdbc.J2EE13Compliant=true, as OracleDbSupport requires.
+    assertThat(hints("oracle")).containsExactly("Date and time text", "Column types");
+  }
+
+  /** Oracle with J2EE13Compliant off: getObject returns oracle.sql classes. */
+  @Test
+  void vendorClasses() throws Exception {
+    Path json = Path.of(AttentionTest.class.getResource("oracle-j2ee13-off.json").toURI());
+    List<Attention.Item> items = Attention.of(Facts.read(json));
+    assertThat(items.stream().map(Attention.Item::hint).toList())
         .containsExactly("Date and time text", "Column types", "Vendor classes");
-    assertThat(items("oracle").get(2).text()).contains("oracle.jdbc.J2EE13Compliant=true");
+    assertThat(items.get(2).text()).contains("oracle.jdbc.J2EE13Compliant=true");
   }
 
   /** An older file says "ok"; it reads "ran", or "attention". */
