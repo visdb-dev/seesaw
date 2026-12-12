@@ -198,7 +198,7 @@ before versions counts as version 1.
 | P1 | Row number query: tries `ROWNUM()`, `ROWNUM`, `ROW_NUMBER() OVER ()`, `ROW_NUMBER() OVER (ORDER BY (SELECT NULL))` and a MySQL user variable; keeps the first whose numbers are the rows' positions in the unordered query | `createRownumQuery` |
 | P2 | Array element type, from the default, for INTEGER, VARCHAR(10), CHAR(5), DECIMAL(10,2) and TIMESTAMP arrays; an answer in the same family (the same Java class: any character type, DECIMAL or NUMERIC) counts as right | `resolveArrayElementType` |
 | P3 | `rowSet.getStatement().getResultSet()` at each stage, from a connection and from the URL; whether JdbcRowSet works at all | `RowSetOps` |
-| P4 | Fraction rounding of DECIMAL(5,2), TIME(1), TIMESTAMP(1); TIME(1) at 23:59:59.96 (clamps, rolls to 24:00:00, or errors); TIMESTAMP(1) carry into the next year | `fractionRounding` |
+| P4 | Fraction rounding of DECIMAL(5,2), TIME(1), TIMESTAMP(1); TIME(1) at 23:59:59.96 (clamps, rolls to 24:00:00, or errors); TIMESTAMP(1) carry into the next year | `fractionRounding`, `endOfDayRounding` |
 | P5 | java.time with setObject and getObject | `supportsJavaTime` |
 | P6 | getString text for DATE, TIME, TIMESTAMP, and whether ISO parsing reads it back | `parseDateTime` |
 | P7 | Column metadata: JDBC type, precision, scale, classes; `ColumnInfo` digits; types outside the declared family; vendor classes from getObject (O2 candidates) | `columnType`, `columnInfo` |
@@ -379,7 +379,7 @@ It prints pass, fail or n/a for each check, and writes `verify.md` and
 `verify.log` (full stack traces) to the output directory. Every check runs;
 the exit status is 1 if any failed, so CI can tell. A method the
 `DbSupport` doesn't answer (`createRownumQuery` returns null,
-`fractionRounding` is empty) is n/a.
+`fractionRounding` or `endOfDayRounding` is empty) is n/a.
 
 It also lists every creator registered for the database, in the order
 `DbSupportFactory` tries them, with its position and what it returned; so
@@ -408,12 +408,13 @@ the probe, plus:
 | V6 | `parseDateTime` | Parses getString's text back to the value written |
 | V7 | `columnInfo` | Type, integer and fraction digits of DECIMAL, NUMERIC, TIME, TIMESTAMP, DATE and BOOLEAN columns |
 | V8 | `getObject` | DECIMAL, INTEGER, BIGINT, DOUBLE, DATE, TIME, TIMESTAMP, VARCHAR and BOOLEAN values read with a plain getObject are `java.*` classes; a vendor class, such as Oracle's `oracle.sql.TIMESTAMP`, fails, and the result says which driver setting fixes it where that's known |
+| V9 | `endOfDayRounding` | TIME(1) and TIMESTAMP(1) at 23:59:59.96 store what the answer says: clamped, 24:00:00, 00:00:00, the next day, or an error. For a truncating database `CLAMPS` passes too; it stores the same value |
 
 ### Seeing a failure
 
 `BrokenDbSupport` is deliberately wrong, so you can see what a failing
 verify looks like. It fails every check that a `DbSupport` can make fail on
-H2 (V1, V2, V3, V5, V6, V7); V4 can't fail there, and V8 checks the
+H2 (V1, V2, V3, V5, V6, V7, V9); V4 can't fail there, and V8 checks the
 driver, not the `DbSupport`. Never use it with an application.
 
 ```bash

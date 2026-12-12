@@ -21,9 +21,11 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import dev.visdb.seesaw.datasources.EndOfDay;
 import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables.ArrayCase;
+import dev.visdb.seesaw.tools.dbsupport.probe.checks.Midnight;
 
 /**
  * Turns facts into DbSupport code: one override per DbSupport method that
@@ -57,7 +59,8 @@ public final class Emitter {
 
   /** The DbSupport methods the emitter knows, in class order. */
   public static final List<String> METHODS = List.of(
-      "createRownumQuery", "columnType", "fractionRounding", "supportsJavaTime",
+      "createRownumQuery", "columnType", "fractionRounding", "endOfDayRounding",
+      "supportsJavaTime",
       "emptyStringIsNull", "parseDateTime", "resolveArrayElementType");
 
   private static final Map<String, String> PREFIX = Map.ofEntries(
@@ -99,6 +102,7 @@ public final class Emitter {
       case "createRownumQuery" -> rownum(facts);
       case "columnType" -> columnType(facts);
       case "fractionRounding" -> rounding(facts);
+      case "endOfDayRounding" -> endOfDay(facts);
       case "supportsJavaTime" -> javaTime(facts);
       case "emptyStringIsNull" -> emptyString(facts);
       case "parseDateTime" -> parseDateTime(facts);
@@ -170,12 +174,6 @@ public final class Emitter {
       if (v != null && isMode(v))
         byMode.computeIfAbsent(v, k -> new ArrayList<>()).add(e.getValue());
     }
-    String midnight = f.str("time.midnight");
-    if (midnight != null)
-      doc.add("TIME(1) 23:59:59.96: " + midnight);
-    String tsMidnight = f.str("timestamp.midnight");
-    if (tsMidnight != null)
-      doc.add("TIMESTAMP(1) 2026-12-31 23:59:59.96: " + tsMidnight);
     if (byMode.isEmpty())
       return dflt(m, "no rounding mode found (" + String.join("; ", doc) + ")");
     StringBuilder cases = new StringBuilder();
@@ -196,6 +194,45 @@ public final class Emitter {
         """.formatted(javadoc, cases);
     return new Snippet(m, Kind.OVERRIDE, code,
                        Set.of("java.math.RoundingMode", "java.sql.JDBCType", "java.util.Optional"),
+                       String.join("; ", doc));
+  }
+
+  private static Snippet endOfDay(Facts f) {
+    String m = "endOfDayRounding";
+    if (!f.has("time.midnight") && !f.has("timestamp.midnight"))
+      return needs(m, "time.midnight or timestamp.midnight");
+    Map<String, String> facts = new LinkedHashMap<>();
+    facts.put("TIME", f.str("time.midnight"));
+    facts.put("TIMESTAMP", f.str("timestamp.midnight"));
+    List<String> doc = new ArrayList<>();
+    StringBuilder cases = new StringBuilder();
+    facts.forEach((type, fact) -> {
+      String value = type.equals("TIME") ? Midnight.TIME : Midnight.TIMESTAMP;
+      doc.add(type + "(1) " + value + ": " + fact);
+      EndOfDay e = Midnight.endOfDay(fact);
+      if (e != null)
+        cases.append("      case ").append(type).append(" -> Optional.of(EndOfDay.")
+            .append(e.name()).append(");\n");
+    });
+    if (cases.isEmpty())
+      return dflt(m, "no end of day answer (" + String.join("; ", doc) + "); a database that"
+                     + " truncates or keeps every digit needs none, otherwise write it by hand");
+    StringBuilder javadoc = new StringBuilder();
+    doc.forEach(d -> javadoc.append("   * ").append(d).append("<br>\n"));
+    String code = """
+          /**
+           * Probed:<br>
+        %s   */
+          @Override
+          public Optional<EndOfDay> endOfDayRounding(JDBCType type) {
+            return switch (type) {
+        %s      default -> Optional.empty();
+            };
+          }
+        """.formatted(javadoc, cases);
+    return new Snippet(m, Kind.OVERRIDE, code,
+                       Set.of("dev.visdb.seesaw.datasources.EndOfDay", "java.sql.JDBCType",
+                              "java.util.Optional"),
                        String.join("; ", doc));
   }
 

@@ -45,7 +45,7 @@ class VerifierH2ContractTest {
       List<Result> results = Verifier.run(conn, sup);
       assertThat(results).extracting(Result::id)
           .contains("V1", "V2.intarr", "V3.DECIMAL", "V3.TIME", "V3.TIMESTAMP", "V4", "V5",
-                    "V6.date", "V7.dec52");
+                    "V6.date", "V7.dec52", "V9.TIME", "V9.TIMESTAMP");
       for (Result r : results) {
         if (KNOWN_FAILURES.contains(r.id()))
           assertThat(r.status()).as("known failure fixed? remove it: " + r).isEqualTo(Status.FAIL);
@@ -53,7 +53,8 @@ class VerifierH2ContractTest {
           assertThat(r.status()).as(r.toString()).isIn(Status.PASS, Status.NA);
       }
       // H2DbSupport answers these, so they're checked, not n/a.
-      assertThat(results).filteredOn(r -> r.id().equals("V1") || r.id().startsWith("V3."))
+      assertThat(results).filteredOn(r -> r.id().equals("V1") || r.id().startsWith("V3.")
+                                          || r.id().startsWith("V9."))
           .allMatch(r -> r.status() == Status.PASS);
     }
   }

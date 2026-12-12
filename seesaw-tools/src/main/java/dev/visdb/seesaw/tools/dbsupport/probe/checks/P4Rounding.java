@@ -161,18 +161,18 @@ public final class P4Rounding implements Check {
     Map<String, String> midnight = new LinkedHashMap<>();
     for (String method : List.of("literal", "setObject")) {
       int id = method.equals("literal") ? 1 : 2;
-      String sql = "setObject(LocalTime 23:59:59.96)";
+      String sql = "setObject(LocalTime " + Midnight.TIME + ")";
       try {
         if (method.equals("literal"))
-          sql = Values.insertLiteral(ctx, table, id, "TIME", "23:59:59.96");
+          sql = Values.insertLiteral(ctx, table, id, "TIME", Midnight.TIME);
         else
           ctx.update("INSERT INTO " + table + " (ID, V) VALUES (?, ?)", ps -> {
             ps.setInt(1, id);
-            ps.setObject(2, LocalTime.of(23, 59, 59, 960_000_000));
+            ps.setObject(2, LocalTime.parse(Midnight.TIME));
           });
         String got = Values.text(ctx, table, id);
         rec.tried("TIME(1) midnight " + method, sql, got);
-        midnight.put(method, midnight(got, byMethod.get("literal")));
+        midnight.put(method, Midnight.time(got, byMethod.get("literal")));
       } catch (SQLException ex) {
         ctx.failed(rec, "TIME(1) midnight " + method, sql, ex);
         midnight.put(method, ProbeContext.errorFact(ex));
@@ -180,25 +180,6 @@ public final class P4Rounding implements Check {
     }
     rec.fact("time.midnight", midnight.get("literal"));
     rec.fact("time.midnight.byMethod", midnight);
-  }
-
-  /** Classify what came back for 23:59:59.96 in a TIME(1). */
-  static String midnight(String got, String mode) {
-    if (got == null)
-      return "null";
-    String t = got.strip();
-    if (t.startsWith("24:00:00"))
-      return "rolls to 24:00:00";
-    if (t.startsWith("00:00:00"))
-      return "wraps to 00:00:00";
-    BigDecimal s = Values.timeSeconds(t);
-    if (s == null)
-      return "other: " + t;
-    if (s.compareTo(new BigDecimal("86399.96")) == 0)
-      return Values.KEEPS_ALL;
-    if (s.compareTo(new BigDecimal("86399.9")) == 0)
-      return "DOWN".equals(mode) ? "truncates" : "clamps to 23:59:59.9";
-    return "other: " + t;
   }
 
   private void timestamp(ProbeContext ctx, CheckRecord rec) throws SQLException {
@@ -238,24 +219,12 @@ public final class P4Rounding implements Check {
     noteDisagreement(rec, "TIMESTAMP", byMethod);
 
     ctx.update("DELETE FROM " + table);
-    String sql = "TIMESTAMP '2026-12-31 23:59:59.96'";
+    String sql = "TIMESTAMP '" + Midnight.TIMESTAMP + "'";
     try {
-      sql = Values.insertLiteral(ctx, table, 1, "TIMESTAMP", "2026-12-31 23:59:59.96");
+      sql = Values.insertLiteral(ctx, table, 1, "TIMESTAMP", Midnight.TIMESTAMP);
       String got = Values.text(ctx, table, 1);
       rec.tried("TIMESTAMP(1) midnight", sql, got);
-      LocalDateTime ldt = Values.parseTimestamp(got);
-      String r;
-      if (ldt == null)
-        r = "other: " + got;
-      else if (ldt.equals(LocalDateTime.of(2027, 1, 1, 0, 0)))
-        r = "carries to 2027-01-01 00:00:00";
-      else if (ldt.equals(LocalDateTime.of(2026, 12, 31, 23, 59, 59, 900_000_000)))
-        r = "DOWN".equals(byMethod.get("literal")) ? "truncates" : "clamps to 23:59:59.9";
-      else if (ldt.equals(LocalDateTime.of(2026, 12, 31, 23, 59, 59, 960_000_000)))
-        r = Values.KEEPS_ALL;
-      else
-        r = "other: " + got;
-      rec.fact("timestamp.midnight", r);
+      rec.fact("timestamp.midnight", Midnight.timestamp(got, byMethod.get("literal")));
     } catch (SQLException ex) {
       ctx.failed(rec, "TIMESTAMP(1) midnight", sql, ex);
       rec.fact("timestamp.midnight", ProbeContext.errorFact(ex));

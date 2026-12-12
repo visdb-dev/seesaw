@@ -32,6 +32,7 @@ import java.util.Set;
 
 import dev.visdb.seesaw.datasources.ColumnInfo;
 import dev.visdb.seesaw.datasources.DbSupport;
+import dev.visdb.seesaw.datasources.EndOfDay;
 import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 import dev.visdb.seesaw.tools.dbsupport.DriverAdvice;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
@@ -39,6 +40,7 @@ import dev.visdb.seesaw.tools.dbsupport.ProbeTables.ArrayCase;
 import dev.visdb.seesaw.tools.dbsupport.SqlErrors;
 import dev.visdb.seesaw.tools.dbsupport.ToolLog;
 import dev.visdb.seesaw.tools.dbsupport.probe.ProbeContext;
+import dev.visdb.seesaw.tools.dbsupport.probe.checks.Midnight;
 
 /**
  * Check a DbSupport's answers against the database. Every check runs; a
@@ -125,6 +127,7 @@ public final class Verifier {
     v.check("V6", "parseDateTime", v::parseDateTime);
     v.check("V7", "columnInfo", v::columnInfo);
     v.check("V8", "getObject", v::standardClasses);
+    v.check("V9", "endOfDayRounding", v::endOfDay);
     return v.results;
   }
 
@@ -521,6 +524,46 @@ public final class Verifier {
     }
     if (!any)
       add(id, method, Status.NA, "no value tables");
+  }
+
+  // ---------------------------------------------------------------- V9
+
+  /**
+   * A TIME(1) and a TIMESTAMP(1) at 23:59:59.96 store what
+   * endOfDayRounding says. If the insert fails, ERROR is right. For a
+   * truncating database CLAMPS passes too; it stores the same value.
+   */
+  private void endOfDay(String id, String method) throws SQLException {
+    endOfDayCase(id + ".TIME", method, "time1", JDBCType.TIME, Midnight.TIME);
+    endOfDayCase(id + ".TIMESTAMP", method, "ts1", JDBCType.TIMESTAMP, Midnight.TIMESTAMP);
+  }
+
+  private void endOfDayCase(String id, String method, String key, JDBCType type,
+                            String value) throws SQLException {
+    String table = ctx.table(key);
+    if (table == null) {
+      add(id, method, Status.NA, "no " + type + "(1) column");
+      return;
+    }
+    Optional<EndOfDay> claim = sup.endOfDayRounding(type);
+    if (claim.isEmpty()) {
+      add(id, method, Status.NA, "unknown (empty)");
+      return;
+    }
+    ctx.update("DELETE FROM " + table);
+    String fact;
+    try {
+      ctx.insertLiteral(table, 1, type.getName(), value);
+      String got = ctx.text(table, 1);
+      // No rounding mode: 23:59:59.9 reads as clamps, which a truncating
+      // database also stores.
+      fact = type == JDBCType.TIME ? Midnight.time(got, null) : Midnight.timestamp(got, null);
+    } catch (SQLException ex) {
+      fact = ProbeContext.errorFact(ex);
+    }
+    EndOfDay stored = Midnight.endOfDay(fact);
+    add(id, method, stored == claim.get() ? Status.PASS : Status.FAIL,
+        "claims " + claim.get() + "; " + value + " " + fact);
   }
 }
 // vi: sw=2 ts=8
