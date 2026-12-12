@@ -40,7 +40,8 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * {@code columnInfo}, {@code emptyStringIsNull}, {@code parseDateTime} and
  * {@code resolveArrayElementType} (types such as "INTEGER ARRAY").
  * <p>
- * Known gaps: none found. Not checked: other HSQLDB versions, file and
+ * Known gaps: none found. DbSupportVerify also passes on 2.4.1 and 2.5.2,
+ * with these facts; 2.3.6 fails java.time. Not checked: file and
  * server modes (the probe used an in-memory database), compatibility modes
  * such as {@code sql.syntax_ora}.
  */

@@ -40,7 +40,8 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * {@code columnType}, {@code columnInfo}, {@code emptyStringIsNull},
  * {@code parseDateTime}; Derby has no ARRAY type.
  * <p>
- * Known gaps: none found. Not checked: other Derby versions (10.17 needs
+ * Known gaps: none found. DbSupportVerify also passes on 10.15.2.0. Not
+ * checked: other Derby versions (10.17 needs
  * JDK 21), the network server and client driver (the probe used the
  * embedded driver and an in-memory database).
  */

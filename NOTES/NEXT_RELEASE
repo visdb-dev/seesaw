@@ -505,3 +505,20 @@ then missed and searched for every row (slow, not wrong). The HSQLDB
 sample had the same problem and is fixed the same way. DbSupportProbe's
 row number forms (P1, version 2) and DbSupportVerify's V1 now check a
 table with an index on NAME too; the setup adds SSPROBE_IDX and its index.
+
+contrib/dbsupport has samples for PostgreSQL, MySQL, MariaDB and Oracle.
+Every sample creator (HSQLDB and Derby too) now has MINIMUM, OLDEST and
+NEWEST versions: from OLDEST up it returns the sample (an INFO line above
+NEWEST); from MINIMUM to OLDEST it returns the sample with a WARNING;
+below MINIMUM it logs an ERROR, prints it to stderr and throws
+IllegalStateException. Before, an older server got a WARNING and null.
+The MySQL creator throws for MySQL Connector/J on a MariaDB server;
+OracleDbSupport's constructor throws if oracle.jdbc.J2EE13Compliant is
+off. Each message links to contrib/dbsupport/README.md.
+
+DbSupportFactory's "No DbSupportCreator" ERROR now says what may be wrong
+and links to contrib/dbsupport/README.md; message text only, the
+behavior is unchanged (note for SwingSet).
+
+DbSupportVerify --creator reports V0 FAIL when the creator throws, and
+stops; V7 is n/a for BOOLEAN on a database without one (Oracle before 23).
