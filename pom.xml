@@ -104,6 +104,9 @@
     <!--        Demo -->
     <log4j.version>2.26.1</log4j.version>
     <h2.version>2.5.252</h2.version>
+    <!--        DbSupport samples and tools tests; seesaw-tools/work uses these too -->
+    <hsqldb.version>2.7.4</hsqldb.version>
+    <derby.version>10.16.1.1</derby.version>
     <java-getopt.version>1.0.13</java-getopt.version>
     <raelity-lib.version>2.0.0</raelity-lib.version>
     <simplevalidation.version>1.14.1</simplevalidation.version>
@@ -214,6 +217,21 @@
         <groupId>com.h2database</groupId>
         <artifactId>h2</artifactId>
         <version>${h2.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.hsqldb</groupId>
+        <artifactId>hsqldb</artifactId>
+        <version>${hsqldb.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.derby</groupId>
+        <artifactId>derby</artifactId>
+        <version>${derby.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.derby</groupId>
+        <artifactId>derbyshared</artifactId>
+        <version>${derby.version}</version>
       </dependency>
       <dependency>
         <groupId>gnu.getopt</groupId>

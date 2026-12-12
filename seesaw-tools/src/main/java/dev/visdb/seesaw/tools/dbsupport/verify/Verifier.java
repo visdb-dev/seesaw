@@ -203,7 +203,9 @@ public final class Verifier {
   }
 
   private Map<Integer, Integer> positions(String table) throws SQLException {
-    List<Integer> ids = ctx.query("SELECT ID FROM " + table, rs -> rs.getInt(1));
+    // SELECT *, as an application's main query: a database may answer
+    // SELECT ID from the key's index, in key order (Derby does).
+    List<Integer> ids = ctx.query("SELECT * FROM " + table, rs -> rs.getInt("ID"));
     Map<Integer, Integer> m = new HashMap<>();
     for (int i = 0; i < ids.size(); i++)
       m.put(ids.get(i), i + 1);

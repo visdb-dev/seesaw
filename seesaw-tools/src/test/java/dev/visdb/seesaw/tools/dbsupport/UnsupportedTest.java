@@ -77,6 +77,8 @@ class UnsupportedTest {
         .isEqualTo("SeeSaw doesn't support Microsoft SQL Server; see"
                    + " https://github.com/visdb-dev/seesaw/issues/105"
                    + " and comment there if you need it");
+    assertThat(Unsupported.message("sqlite", "SQLite")).contains("issues/113");
+    assertThat(Unsupported.message("duckdb", "DuckDB")).contains("issues/114");
     assertThat(Unsupported.message("h2", "H2")).isNull();
     assertThat(Unsupported.message(null, "Something")).isNull();
   }

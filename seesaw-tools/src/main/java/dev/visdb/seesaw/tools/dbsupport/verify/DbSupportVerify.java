@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -23,6 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.visdb.seesaw.datasources.DbSupport;
+import dev.visdb.seesaw.datasources.products.DbSupportBase;
+import dev.visdb.seesaw.datasources.products.DbSupportCreator;
 import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 import dev.visdb.seesaw.tools.dbsupport.CommandLine;
 import dev.visdb.seesaw.tools.dbsupport.CommandLine.Option;
@@ -51,6 +54,9 @@ public final class DbSupportVerify {
   private static final List<Option> OWN_OPTIONS = List.of(
       new Option("dbsupport", 'd', "CLASS",
                  "check this DbSupport class, not the one DbSupportFactory picks"),
+      new Option("creator", (char)0, "CLASS",
+                 "ask this DbSupportCreator, as an application would register it (V0),"
+                 + " then check the class it returns"),
       new Option("draft", (char)0, "DIR",
                  "check the probe's draft DbSupport in DIR: compile it, use its creator"),
       new Option("draft-unfinished", (char)0, null,
@@ -130,8 +136,9 @@ public final class DbSupportVerify {
 
   private static int verify(CommandLine cl, PrintStream out, PrintStream err)
       throws UsageException, IOException {
-    if (cl.has("draft") && cl.has("dbsupport"))
-      throw new UsageException("--draft and --dbsupport: one or the other");
+    if ((cl.has("draft") ? 1 : 0) + (cl.has("dbsupport") ? 1 : 0)
+        + (cl.has("creator") ? 1 : 0) > 1)
+      throw new UsageException("--draft, --dbsupport and --creator: only one of them");
     if (cl.has("draft-unfinished") && !cl.has("draft"))
       throw new UsageException("--draft-unfinished goes with --draft");
     Connect connect = Connect.from(cl);
@@ -180,6 +187,9 @@ public final class DbSupportVerify {
         DbSupport chosen = DbSupportFactory.createDbSupport(conn);
         DbSupport sup = chosen;
         String chosenName = chosen == null ? "none" : chosen.getClass().getName();
+        if (chosen != null && chosen.getClass() == DbSupportBase.class)
+          chosenName += " (no creator registered for " + product + ")";
+        Result creatorResult = null;
         if (cl.has("draft")) {
           Draft draft = Draft.load(Path.of(cl.get("draft")), outDir.resolve("draft"),
                                    cl.has("draft-unfinished"));
@@ -208,6 +218,23 @@ public final class DbSupportVerify {
             warn += ". UNFINISHED: " + draft.notWritten + " not written; they fail";
           log.progress(warn);
           md.append("\n**").append(warn).append("**\n");
+        } else if (cl.has("creator")) {
+          String name = cl.get("creator");
+          DatabaseMetaData dmd = conn.getMetaData();
+          String what = product + " " + dmd.getDatabaseProductVersion();
+          DbSupport made = creator(name).create(conn, dmd);
+          if (made == null) {
+            creatorResult = new Result("V0", "creator", Status.FAIL,
+                name + " returned null for " + what + ": not its database, or a version it"
+                + " doesn't accept (it may log why). The checks below"
+                + " are for " + chosenName + ", which DbSupportFactory chooses");
+          } else {
+            sup = made;
+            creatorResult = new Result("V0", "creator", Status.PASS,
+                name + " accepted " + what + " and returned " + made.getClass().getName());
+          }
+          log.progress((creatorResult.status() == Status.PASS ? "  PASS " : "  FAIL ")
+                       + "V0: " + creatorResult.detail());
         } else if (cl.has("dbsupport")) {
           sup = forced(cl.get("dbsupport"), conn);
           String warn = "WARNING: " + cl.get("dbsupport") + " was forced; DbSupportFactory"
@@ -228,9 +255,11 @@ public final class DbSupportVerify {
           log.progress("Setup done; the tables stay. Run with --no-setup.");
           return 0;
         }
-        List<Result> results;
+        List<Result> results = new ArrayList<>();
+        if (creatorResult != null)
+          results.add(creatorResult);
         try {
-          results = Verifier.run(conn, sup, tables, log);
+          results.addAll(Verifier.run(conn, sup, tables, log));
         } finally {
           if (!cl.has("keep") && !cl.has("no-setup"))
             tables.dropAll(false);
@@ -255,6 +284,14 @@ public final class DbSupportVerify {
     } catch (SQLException ex) {
       err.println(NAME + ": " + SqlErrors.oneLine(ex));
       return 1;
+    }
+  }
+
+  private static DbSupportCreator creator(String className) throws UsageException {
+    try {
+      return (DbSupportCreator)Class.forName(className).getConstructor().newInstance();
+    } catch (ReflectiveOperationException | ClassCastException ex) {
+      throw new UsageException("can't make a DbSupportCreator " + className + ": " + ex);
     }
   }
 
