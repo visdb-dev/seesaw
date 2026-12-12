@@ -82,6 +82,9 @@ class DbSupportVerifyTest {
                             "| V5 | emptyStringIsNull | FAIL |",
                             "| V6.date | parseDateTime | FAIL |",
                             "| V7.dec52 | columnInfo | FAIL |",
+                            "| V9.TIME | endOfDayRounding | FAIL | claims ROLLS_TO_24;"
+                            + " 23:59:59.96 clamps to 23:59:59.9",
+                            "| V9.TIMESTAMP | endOfDayRounding | NA |",
                             "DOWN gives 10:00:00.900");
     assertThat(md).doesNotContain("| V4 | supportsJavaTime | FAIL |",
                                   "No failures.");

@@ -20,6 +20,7 @@ import java.time.temporal.Temporal;
 import java.util.Optional;
 
 import dev.visdb.seesaw.datasources.ColumnInfo;
+import dev.visdb.seesaw.datasources.EndOfDay;
 import dev.visdb.seesaw.datasources.products.DbSupportBase;
 
 /**
@@ -31,7 +32,7 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  *     --dbsupport dev.visdb.seesaw.tools.dbsupport.verify.BrokenDbSupport"
  * </pre>
  * Every check fails that a DbSupport can make fail on H2: V1, V2, V3, V5,
- * V6 and V7. V4 can't fail on H2, since its java.time works whatever a
+ * V6, V7 and V9.TIME. V4 can't fail on H2, since its java.time works whatever a
  * DbSupport says; V8 checks the driver, not the DbSupport.
  */
 public class BrokenDbSupport extends DbSupportBase {
@@ -58,6 +59,13 @@ public class BrokenDbSupport extends DbSupportBase {
   @Override
   public Optional<RoundingMode> fractionRounding(JDBCType type) {
     return Optional.of(RoundingMode.DOWN);
+  }
+
+  /** Wrong: H2 clamps a TIME at the end of the day. */
+  @Override
+  public Optional<EndOfDay> endOfDayRounding(JDBCType type) {
+    return type == JDBCType.TIME ? Optional.of(EndOfDay.ROLLS_TO_24)
+                                 : super.endOfDayRounding(type);
   }
 
   /** Wrong: H2 keeps an empty string. */

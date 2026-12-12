@@ -53,6 +53,7 @@ class EmitterTest {
     p4.fact("rounding.TIME", "DOWN");
     p4.fact("rounding.TIMESTAMP", "HALF_EVEN");
     p4.fact("time.midnight", "truncates");
+    p4.fact("timestamp.midnight", "clamps to 23:59:59.9");
     CheckRecord p5 = new CheckRecord("P5", "java.time");
     p5.fact("javatime.supported", false);
     CheckRecord p6 = new CheckRecord("P6", "getString text");
@@ -81,6 +82,7 @@ class EmitterTest {
     assertThat(sup).contains("class OddDbSupport extends DbSupportBase",
                              "case DECIMAL, NUMERIC, TIMESTAMP -> Optional.of(RoundingMode.HALF_EVEN);",
                              "case TIME -> Optional.of(RoundingMode.DOWN);",
+                             "case TIMESTAMP -> Optional.of(EndOfDay.CLAMPS);",
                              "return JDBCType.BOOLEAN;");
     assertThat(f.resultName()).isEqualTo("3.1_3.1.0");
     assertThat(Facts.clean("Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop"))
@@ -97,6 +99,20 @@ class EmitterTest {
     Facts f = Facts.of(List.of(new CheckRecord("P0", "Environment")), "auto", Map.of());
     for (String m : Emitter.METHODS)
       assertThat(Emitter.emit(f, m).kind()).as(m).isEqualTo(Emitter.Kind.NEEDS_PROBE);
+  }
+
+  /** A midnight fact the emitter doesn't know leaves the default, and says why. */
+  @Test
+  void unknownMidnightFact() throws Exception {
+    CheckRecord p4 = new CheckRecord("P4", "Fraction rounding");
+    p4.fact("time.midnight", "other: 23:59:59");
+    p4.fact("timestamp.midnight", "truncates");
+    Facts f = Facts.of(List.of(new CheckRecord("P0", "Environment"), p4), "auto", Map.of());
+    Emitter.Snippet s = Emitter.emit(f, "endOfDayRounding");
+    assertThat(s.kind()).isEqualTo(Emitter.Kind.DEFAULT);
+    assertThat(s.why()).contains("TIME(1) 23:59:59.96: other: 23:59:59",
+                                 "TIMESTAMP(1) 2026-12-31 23:59:59.96: truncates",
+                                 "write it by hand");
   }
 
   private void compile(Map<String, String> sources) {

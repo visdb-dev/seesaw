@@ -14,6 +14,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
+import dev.visdb.seesaw.datasources.EndOfDay;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,12 +50,33 @@ class ValuesTest {
 
   @Test
   void midnight() {
-    assertThat(P4Rounding.midnight("23:59:59.9", "HALF_UP")).isEqualTo("clamps to 23:59:59.9");
-    assertThat(P4Rounding.midnight("23:59:59.9", "DOWN")).isEqualTo("truncates");
-    assertThat(P4Rounding.midnight("24:00:00", "HALF_UP")).isEqualTo("rolls to 24:00:00");
-    assertThat(P4Rounding.midnight("00:00:00", "HALF_UP")).isEqualTo("wraps to 00:00:00");
-    assertThat(P4Rounding.midnight("23:59:59.96", null)).isEqualTo(Values.KEEPS_ALL);
+    assertThat(Midnight.time("23:59:59.9", "HALF_UP")).isEqualTo("clamps to 23:59:59.9");
+    assertThat(Midnight.time("23:59:59.9", "DOWN")).isEqualTo("truncates");
+    assertThat(Midnight.time("24:00:00", "HALF_UP")).isEqualTo("rolls to 24:00:00");
+    assertThat(Midnight.time("00:00:00", "HALF_UP")).isEqualTo("wraps to 00:00:00");
+    assertThat(Midnight.time("23:59:59.96", null)).isEqualTo(Values.KEEPS_ALL);
     assertThat(Values.timeSeconds("24:00:00")).isEqualByComparingTo("86400");
+    assertThat(Midnight.timestamp("2027-01-01 00:00:00", "HALF_UP"))
+        .isEqualTo("carries to 2027-01-01 00:00:00");
+    assertThat(Midnight.timestamp("2026-12-31 23:59:59.9", "HALF_UP"))
+        .isEqualTo("clamps to 23:59:59.9");
+    assertThat(Midnight.timestamp("2026-12-31 23:59:59.9", "DOWN")).isEqualTo("truncates");
+    assertThat(Midnight.timestamp("2026-12-31 23:59:59.96", "HALF_UP"))
+        .isEqualTo(Values.KEEPS_ALL);
+    assertThat(Midnight.timestamp("junk", "HALF_UP")).isEqualTo("other: junk");
+  }
+
+  @Test
+  void midnightAnswer() {
+    assertThat(Midnight.endOfDay("clamps to 23:59:59.9")).isEqualTo(EndOfDay.CLAMPS);
+    assertThat(Midnight.endOfDay("rolls to 24:00:00")).isEqualTo(EndOfDay.ROLLS_TO_24);
+    assertThat(Midnight.endOfDay("wraps to 00:00:00")).isEqualTo(EndOfDay.WRAPS_TO_ZERO);
+    assertThat(Midnight.endOfDay("carries to 2027-01-01 00:00:00"))
+        .isEqualTo(EndOfDay.NEXT_DAY);
+    assertThat(Midnight.endOfDay("error: 22007 bad time")).isEqualTo(EndOfDay.ERROR);
+    for (String f : new String[] {"truncates", Values.KEEPS_ALL, "n/a: no TIME(1)", "null",
+                                  "other: 23:59:59", null})
+      assertThat(Midnight.endOfDay(f)).as(f).isNull();
   }
 }
 // vi: sw=2 ts=8
