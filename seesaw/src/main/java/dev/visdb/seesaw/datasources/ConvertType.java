@@ -340,6 +340,24 @@ public class ConvertType {
     return type.cast(target); // TODO: Don't really need the cast, but it's cheap.
   }
 
+  /**
+   * Whether values of one class can convert to the other's, as
+   * {@link #convertToType(Object, Class)} does: the same class, both
+   * numbers, or both dates/times. A particular value can still fail, for
+   * example a Long too big for an Integer.
+   * @param a a class
+   * @param b a class
+   * @return true if they're the same kind
+   */
+  public static boolean sameKind(Class<?> a, Class<?> b) {
+    if (a.isAssignableFrom(b) || b.isAssignableFrom(a))
+      return true;
+    Clazz ca = getClazz(a);
+    Clazz cb = getClazz(b);
+    return ca != null && cb != null
+           && (ca.isNumeric() && cb.isNumeric() || ca.isDateTime() && cb.isDateTime());
+  }
+
   private static BigDecimal bdMaxLong = BigDecimal.valueOf(Long.MAX_VALUE);
   private static BigDecimal bdMinLong = BigDecimal.valueOf(Long.MIN_VALUE);
 

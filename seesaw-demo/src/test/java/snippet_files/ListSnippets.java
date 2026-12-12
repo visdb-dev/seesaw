@@ -20,7 +20,7 @@ import dev.visdb.seesaw.navigate.RowsModel;
  * xxx
  */
 public class ListSnippets {
-  SsList1<Object, String> list;
+  SsList1<Double, String> list;
   RowsModel rowsModel;
 
   // @start region=init1
@@ -30,10 +30,10 @@ bind the list selection to a column in the RowsModel.
    */
   @SuppressWarnings("unused")
   void init() {
-    list = new SsList1<>(JDBCType.DOUBLE);
+    list = new SsList1<>(JDBCType.DOUBLE) { }; // <- "{ }" needed
     List<String> options = List.of("VLarge", "large", "medium", "small", "VSmall");
-    List<Object> mappings = List.of(100.0, 10.0, 5.0, 1.0, 0.1);
-    list.setDisplayValues(options, mappings);
+    List<Double> keys = List.of(100.0, 10.0, 5.0, 1.0, 0.1);
+    list.setDisplayValues(options, keys);
     rowsModel.bind(list, "my_column");
   }
   // @end region=init1

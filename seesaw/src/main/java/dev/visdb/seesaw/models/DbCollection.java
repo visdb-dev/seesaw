@@ -105,7 +105,8 @@ public interface DbCollection {
    * <p>
    * A CHAR column pads its values with blanks, and a DECIMAL column keeps
    * its scale, so a value can read back unequal to what was written
-   * ("ab" as "ab   ", 1.5 as 1.50); see issue 101.
+   * ("ab" as "ab   ", 1.5 as 1.50); SsList1 matches such a value to its
+   * key by family, not by equals.
    *
    * @param comp The component
    * @param jdbcType element type of the collection
