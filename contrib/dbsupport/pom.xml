@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>dev.visdb.seesaw.contrib</groupId>
+    <artifactId>seesaw-contrib</artifactId>
+    <version>${revision}</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <!-- DbSupport samples; see README.md. probe-results/ is source only. -->
+  <artifactId>dbsupport</artifactId>
+  <packaging>jar</packaging>
+
+  <name>${group_abbrev}${project.artifactId}</name>
+
+  <properties>
+    <!-- The samples are meant to be copied; publish with the first
+         registered creator. -->
+    <maven.deploy.skip>true</maven.deploy.skip>
+    <rowset.exports>--add-exports java.sql.rowset/com.sun.rowset=ALL-UNNAMED</rowset.exports>
+    <!-- Tests that run the samples against their databases are left out
+         of the normal build; -Pdbsupport-embedded runs them, as does the
+         dbsupport-embedded workflow. -->
+    <dbsupport.excludedGroups>dbsupport-embedded</dbsupport.excludedGroups>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>dev.visdb.seesaw</groupId>
+      <artifactId>seesaw</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>dev.visdb.seesaw</groupId>
+      <artifactId>seesaw-tools</artifactId>
+      <version>${revision}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.hsqldb</groupId>
+      <artifactId>hsqldb</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.derby</groupId>
+      <artifactId>derby</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.derby</groupId>
+      <artifactId>derbyshared</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>${rowset.exports}</argLine>
+          <excludedGroups>${dbsupport.excludedGroups}</excludedGroups>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>dbsupport-embedded</id>
+      <properties>
+        <dbsupport.excludedGroups>none</dbsupport.excludedGroups>
+      </properties>
+    </profile>
+  </profiles>
+</project>
+<!-- vi: set sw=2 ts=8: -->

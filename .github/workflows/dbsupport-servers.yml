@@ -5,8 +5,8 @@ name: DbSupport servers
 # an artifact. Weekly and on manual dispatch only, never on pull requests:
 # the containers take minutes to start.
 #
-# The embedded databases need no container; their checks run in the
-# normal build.
+# The embedded databases need no container; the samples for them are
+# checked by dbsupport-embedded.yml.
 
 on:
   schedule:

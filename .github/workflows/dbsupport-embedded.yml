@@ -1,0 +1,65 @@
+name: DbSupport embedded samples
+
+# Runs DbSupportVerify's checks for the contrib/dbsupport samples against
+# their embedded databases (EmbeddedSamplesVerifyTest, DerbyRownumOrderTest;
+# JUnit tag dbsupport-embedded, left out of the normal build). Weekly, on
+# manual dispatch, and when a change touches the samples, the verifier, or
+# the library's DbSupport and ColumnInfo, any of which can break a sample.
+# Locally: mvn install -DskipTests; mvn -pl contrib/dbsupport verify -Pdbsupport-embedded
+
+on:
+  schedule:
+    - cron: '47 5 * * 1'   # weekly, Monday 05:47 UTC
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'contrib/dbsupport/**'
+      - 'seesaw-tools/src/main/**'
+      - 'seesaw/src/main/java/dev/visdb/seesaw/datasources/**'
+      - '.github/workflows/dbsupport-embedded.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'contrib/dbsupport/**'
+      - 'seesaw-tools/src/main/**'
+      - 'seesaw/src/main/java/dev/visdb/seesaw/datasources/**'
+      - '.github/workflows/dbsupport-embedded.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  samples:
+    name: Verify embedded samples
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build
+        run: mvn install -B -ntp -DskipTests -Dmaven.javadoc.skip=true
+
+      - name: Verify the samples
+        run: mvn verify -B -ntp -pl contrib/dbsupport -Pdbsupport-embedded
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dbsupport-embedded-reports
+          path: contrib/dbsupport/target/surefire-reports/
+          if-no-files-found: ignore

@@ -483,3 +483,14 @@ getKeyType() threw ClassCastException if called. To fix it, add "{ }"
 ("new SsList1<Integer, String>(JDBCType.INTEGER) { }") or give both type
 arguments in the subclass, as SsComboBox2's Builder already requires.
 ConvertType.sameKind(Class, Class) is new.
+
+New module contrib/dbsupport (artifact dev.visdb.seesaw.contrib:dbsupport,
+not published): sample DbSupport classes and creators for HSQLDB and
+Derby, not registered, so nothing changes until an application copies
+and registers one; see contrib/dbsupport/README.md. No library behavior
+change; DbSupport.fractionRounding and ColumnInfo javadoc now say a
+database may use any RoundingMode (HSQLDB rounds DECIMAL half down).
+DbSupportVerify: --creator checks an unregistered creator (V0); V1 now
+takes row positions from SELECT *, so it no longer fails Derby falsely.
+The probe and the verifier stop on SQLite (#113) and DuckDB (#114) with
+exit status 3, as on SQL Server.

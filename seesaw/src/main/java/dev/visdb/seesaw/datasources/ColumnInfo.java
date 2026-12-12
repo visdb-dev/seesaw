@@ -33,9 +33,10 @@ import java.util.Optional;
  *        so it has no integer or fraction digit limits; empty if there is
  *        no limit or it's unknown, and for other types
  * @param rounding how the database handles a value with more fraction
- *        digits than the column holds: {@link RoundingMode#HALF_UP},
- *        {@link RoundingMode#HALF_EVEN}, {@link RoundingMode#DOWN}
- *        (truncates); empty if unknown;
+ *        digits than the column holds: usually {@link RoundingMode#HALF_UP},
+ *        {@link RoundingMode#HALF_EVEN} or {@link RoundingMode#DOWN}
+ *        (truncates), but any mode, such as HSQLDB's
+ *        {@link RoundingMode#HALF_DOWN}; empty if unknown;
  *        see {@link DbSupport#fractionRounding(JDBCType)}
  * @param endOfDay for TIME and TIMESTAMP, what the database stores when a
  *        value rounds up to the end of the day; empty if unknown;
