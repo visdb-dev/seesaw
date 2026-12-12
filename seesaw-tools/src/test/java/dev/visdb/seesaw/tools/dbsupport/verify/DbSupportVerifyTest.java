@@ -104,6 +104,49 @@ class DbSupportVerifyTest {
                    "no.such.Class")).isEqualTo(2);
   }
 
+  /** With no registered creator, the factory's choice says so. */
+  @Test
+  void forcedNoCreator() throws Exception {
+    Path out = tmp.resolve("n");
+    run("--url", "jdbc:derby:memory:nocreator;create=true", "--user", "sa", "--no-password",
+        "--out", out.toString(), "--dbsupport", RejectingCreator.class.getName());
+    assertThat(errBytes.toString(StandardCharsets.UTF_8)).contains("can't make a");
+    run("--url", "jdbc:derby:memory:nocreator;create=true", "--user", "sa", "--no-password",
+        "--out", out.toString(), "--creator", RejectingCreator.class.getName());
+    assertThat(Files.readString(out.resolve("verify.md")))
+        .contains("are for dev.visdb.seesaw.datasources.products.DbSupportBase"
+                  + " (no creator registered for Apache Derby), which DbSupportFactory chooses");
+  }
+
+  /** --creator: V0 says what the creator did, then its class is checked. */
+  @Test
+  void creator() throws Exception {
+    Path out = tmp.resolve("c");
+    assertThat(run("--url", URL, "--user", "sa", "--no-password", "--out", out.toString(),
+                   "--creator", "dev.visdb.seesaw.datasources.products.H2DbSupportCreator"))
+        .as(out()).isZero();
+    assertThat(Files.readString(out.resolve("verify.md")))
+        .contains("| V0 | creator | PASS | dev.visdb.seesaw.datasources.products"
+                  + ".H2DbSupportCreator accepted H2 ",
+                  "Checking **dev.visdb.seesaw.datasources.products.H2DbSupport**",
+                  "No failures.");
+
+    Path rejected = tmp.resolve("r");
+    assertThat(run("--url", URL, "--user", "sa", "--no-password", "--out", rejected.toString(),
+                   "--creator", RejectingCreator.class.getName()))
+        .as(out()).isEqualTo(1);
+    assertThat(out()).contains("FAIL V0: " + RejectingCreator.class.getName()
+                               + " returned null for H2 ");
+    assertThat(Files.readString(rejected.resolve("verify.md")))
+        .contains("| V0 | creator | FAIL |", "which DbSupportFactory chooses",
+                  "Checking **dev.visdb.seesaw.datasources.products.H2DbSupport**", "1 failed.");
+
+    assertThat(run("--url", URL, "--user", "sa", "--no-password", "--creator",
+                   "no.such.Creator")).isEqualTo(2);
+    assertThat(run("--url", URL, "--user", "sa", "--no-password", "--creator",
+                   RejectingCreator.class.getName(), "--dbsupport", "x.Y")).isEqualTo(2);
+  }
+
   /** The probe's draft: refused while unfinished, checked when written. */
   @Test
   void draft() throws Exception {

@@ -24,7 +24,9 @@ public final class Unsupported {
   public static final String FACT = "database.unsupported";
 
   private static final Map<String, String> ISSUES = Map.of(
-      "sqlserver", "https://github.com/visdb-dev/seesaw/issues/105");
+      "sqlserver", "https://github.com/visdb-dev/seesaw/issues/105",
+      "sqlite", "https://github.com/visdb-dev/seesaw/issues/113",
+      "duckdb", "https://github.com/visdb-dev/seesaw/issues/114");
 
   private Unsupported() {
   }

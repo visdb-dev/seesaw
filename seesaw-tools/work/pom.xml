@@ -40,8 +40,7 @@
     <!-- JVM options for the tools, such as the app's driver settings:
          -Djvm.args="-Doracle.jdbc.J2EE13Compliant=true" -->
     <jvm.args></jvm.args>
-    <hsqldb.version>2.7.4</hsqldb.version>
-    <derby.version>10.16.1.1</derby.version>
+    <!-- hsqldb.version and derby.version come from the top pom.xml -->
     <sqlite.version>3.55.0.0</sqlite.version>
     <duckdb.version>2.0.1.0</duckdb.version>
     <postgresql.version>42.7.15</postgresql.version>

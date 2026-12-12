@@ -393,6 +393,7 @@ the probe, plus:
 |---|---|
 | `--draft DIR` | check the probe's draft `DbSupport` in `DIR`: compile it and use its creator; see [Writing the draft](#writing-the-draft) |
 | `--draft-unfinished` | with `--draft`, check a draft whose `NOT_WRITTEN` isn't empty; its unwritten methods fail |
+| `--creator CLASS` | ask this `DbSupportCreator`, which has a no-argument constructor, as an application that registers it would; check V0 reports what it returned, then the class it returned is checked. Use it for a sample's creator or your own, before registering it; see [Samples](#samples) |
 | `-d`, `--dbsupport CLASS` | check this class, which has a `(Connection)` constructor, instead of the one `DbSupportFactory` picks; the report warns that it was forced and names the one the factory would choose |
 | `-o`, `--out DIR` | output directory; default `out/verify-<id>-<date-time>` |
 | `-v`, `--verbose` | print every SQL statement |
@@ -400,7 +401,8 @@ the probe, plus:
 
 | Id | Method | Check |
 |---|---|---|
-| V1 | `createRownumQuery` | With no trailing clause, `ORDER BY NAME`, `ORDER BY NAME, ID` and `ORDER BY NAME DESC`, before and after a delete and insert, the numbers are the rows' positions in the unordered query; and SyncManager's `absolute(rown)` on the main query lands on the row |
+| V0 | creator | Only with `--creator`: the creator accepts this database and version, and which class it returns |
+| V1 | `createRownumQuery` | With no trailing clause, `ORDER BY NAME`, `ORDER BY NAME, ID` and `ORDER BY NAME DESC`, before and after a delete and insert, the numbers are the rows' positions in the unordered `SELECT *`, as an application's main query reads them; and SyncManager's `absolute(rown)` on the main query lands on the row |
 | V2 | `resolveArrayElementType` | The element type of INTEGER, VARCHAR(10), CHAR(5), DECIMAL(10,2) and TIMESTAMP arrays, or one in the same family |
 | V3 | `fractionRounding` | DECIMAL(5,2), TIME(1), TIMESTAMP(1) store values as the mode predicts |
 | V4 | `supportsJavaTime` | If true, setObject and getObject with java.time work |
