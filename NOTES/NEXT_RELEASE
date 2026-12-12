@@ -460,3 +460,26 @@ warns when a value has more significant digits than that, "11
 significant digits, max 10; DB rounds"; H2 rounds DECFLOAT half up and
 never refuses the value. Code that builds a ColumnInfo passes
 Optional.empty() for significantDigits.
+
+SsList1 selects a stored value that differs from its key only by CHAR
+padding ("ab   " for "ab"), DECIMAL scale (1.50 for 1.5) or number type
+(a Long from a BIGINT ARRAY for an Integer key). Before, such a value was
+shown unselected, and saving the row dropped it from the array. A stored
+value that matches no item, for example one written by another program
+or removed from the list, is now a validation error on the list, "ss_list:
+stored 9 not in list; saving drops it", and a logged WARNING; before, it
+was dropped silently. It is still dropped if the row is saved.
+SsList1 now throws IllegalArgumentException when its key type K can't
+hold the collection's type, for example String keys with
+JDBCType.INTEGER (in the constructor, or when the column's element type
+is read), and when a key doesn't fit the collection's type, for example
+a Long key too big for an INTEGER ARRAY (when the keys are set). A list
+whose K is Object isn't checked.
+SsList1's constructor now throws IllegalArgumentException when K or D
+isn't known at run time: a plain "new SsList1<>(JDBCType.INTEGER)", or a
+subclass that leaves a type parameter generic, such as
+"class X<K> extends SsList1<K, String>". Before, the list worked and
+getKeyType() threw ClassCastException if called. To fix it, add "{ }"
+("new SsList1<Integer, String>(JDBCType.INTEGER) { }") or give both type
+arguments in the subclass, as SsComboBox2's Builder already requires.
+ConvertType.sameKind(Class, Class) is new.
