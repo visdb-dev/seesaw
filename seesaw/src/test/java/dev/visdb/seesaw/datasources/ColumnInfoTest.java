@@ -62,6 +62,11 @@ public class ColumnInfoTest {
 
   /** Metadata for one column. */
   static ResultSetMetaData md(JDBCType type, int precision, int scale) {
+    return md(type, precision, scale, null);
+  }
+
+  /** Metadata for one column; typeName null means getColumnTypeName throws. */
+  static ResultSetMetaData md(JDBCType type, int precision, int scale, String typeName) {
     return (ResultSetMetaData) Proxy.newProxyInstance(
         ColumnInfoTest.class.getClassLoader(), new Class<?>[] {ResultSetMetaData.class},
         (proxy, method, args) -> switch (method.getName()) {
@@ -69,6 +74,11 @@ public class ColumnInfoTest {
           case "getPrecision" -> precision;
           case "getScale" -> scale;
           case "getColumnCount" -> 1;
+          case "getColumnTypeName" -> {
+            if (typeName == null)
+              throw new SQLException("no type name");
+            yield typeName;
+          }
           case "hashCode" -> System.identityHashCode(proxy);
           case "equals" -> proxy == args[0];
           default -> throw new UnsupportedOperationException(method.getName());
@@ -109,6 +119,53 @@ public class ColumnInfoTest {
     assertEquals(NONE, ci.integerDigits());
     assertEquals(NONE, ci.fractionDigits());
     assertEquals(NONE, info(JDBCType.INTEGER, 10, 0).integerDigits());
+    assertEquals(NONE, info(JDBCType.DECIMAL, 10, 2).significantDigits());
+  }
+
+  /** DECFLOAT, reported as NUMERIC: significant digits, no other limits. */
+  @Test
+  void testDecfloat() throws SQLException {
+    ColumnInfo ci = ColumnInfo.fromMetaData(md(JDBCType.NUMERIC, 10, 0, "DECFLOAT"), 1,
+                                            JDBCType.NUMERIC, Optional.empty(),
+                                            Optional.empty());
+    assertEquals(NONE, ci.integerDigits());
+    assertEquals(NONE, ci.fractionDigits());
+    assertEquals(Optional.of(10), ci.significantDigits());
+    // Plain DECFLOAT, H2 reports precision 100000: no limit.
+    ci = ColumnInfo.fromMetaData(md(JDBCType.NUMERIC, 100000, 0, "decfloat"), 1,
+                                 JDBCType.NUMERIC, Optional.empty(), Optional.empty());
+    assertEquals(NONE, ci.significantDigits());
+    assertEquals(NONE, ci.integerDigits());
+    // A type name that can't be read: digits from precision and scale, as before.
+    ci = info(JDBCType.NUMERIC, 10, 0);
+    assertEquals(Optional.of(10), ci.integerDigits());
+    assertEquals(NONE, ci.significantDigits());
+    ci = ColumnInfo.fromMetaData(md(JDBCType.NUMERIC, 10, 2, "NUMERIC"), 1,
+                                 JDBCType.NUMERIC, Optional.empty(), Optional.empty());
+    assertEquals(Optional.of(8), ci.integerDigits());
+  }
+
+  /** H2's DECFLOAT columns, through the real metadata. */
+  @Test
+  void testDecfloatH2() throws Exception {
+    RowSet rs = H2.getRowSetCleanDB("""
+        CREATE TABLE tdf (pk INTEGER PRIMARY KEY, d10 DECFLOAT(10), d DECFLOAT,
+                          n DECIMAL(10,2));
+        INSERT INTO tdf VALUES (1, 2.25, 2.25, 2.25);
+        """);
+    rs.setCommand("SELECT * FROM tdf");
+    rs.execute();
+    ColumnInfo ci = RowSetOps.columnInfo(rs, 2).orElseThrow();
+    assertEquals(NONE, ci.integerDigits());
+    assertEquals(NONE, ci.fractionDigits());
+    assertEquals(Optional.of(10), ci.significantDigits());
+    ci = RowSetOps.columnInfo(rs, 3).orElseThrow();
+    assertEquals(NONE, ci.significantDigits());
+    assertEquals(NONE, ci.integerDigits());
+    ci = RowSetOps.columnInfo(rs, 4).orElseThrow();
+    assertEquals(Optional.of(8), ci.integerDigits());
+    assertEquals(Optional.of(2), ci.fractionDigits());
+    assertEquals(NONE, ci.significantDigits());
   }
 
   @Test
@@ -119,7 +176,7 @@ public class ColumnInfoTest {
     assertEquals(Optional.empty(), sup.fractionRounding(JDBCType.DECIMAL));
     ColumnInfo ci = sup.columnInfo(md(JDBCType.DECIMAL, 5, 1), 1);
     assertEquals(new ColumnInfo(JDBCType.DECIMAL, Optional.of(4), Optional.of(1),
-                                Optional.empty(), Optional.empty()), ci);
+                                Optional.empty(), Optional.empty(), Optional.empty()), ci);
     assertEquals(Optional.empty(), sup.endOfDayRounding(JDBCType.TIME));
     assertEquals(Optional.empty(), sup.endOfDayRounding(JDBCType.TIMESTAMP));
   }
@@ -246,7 +303,7 @@ public class ColumnInfoTest {
       model.bind(f, "c_dec");
       ColumnInfo ci = RowSetOps.columnInfo(rs, f.getColumnIndex()).orElseThrow();
       assertEquals(new ColumnInfo(JDBCType.DECIMAL, Optional.of(4), Optional.of(1),
-                                  Optional.of(RoundingMode.HALF_UP), Optional.empty()), ci);
+                                  Optional.empty(), Optional.of(RoundingMode.HALF_UP), Optional.empty()), ci);
       assertSame(ci, RowSetOps.columnInfo(rs, f.getColumnIndex()).orElseThrow());
       // Execute fires rowSetChanged; RowsModel clears the cache.
       model.rsOp(this, () -> {

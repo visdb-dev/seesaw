@@ -201,7 +201,7 @@ before versions counts as version 1.
 | P4 | Fraction rounding of DECIMAL(5,2), TIME(1), TIMESTAMP(1); TIME(1) at 23:59:59.96 (clamps, rolls to 24:00:00, or errors); TIMESTAMP(1) carry into the next year | `fractionRounding`, `endOfDayRounding` |
 | P5 | java.time with setObject and getObject | `supportsJavaTime` |
 | P6 | getString text for DATE, TIME, TIMESTAMP, and whether ISO parsing reads it back | `parseDateTime` |
-| P7 | Column metadata: JDBC type, precision, scale, classes; `ColumnInfo` digits; types outside the declared family; vendor classes from getObject (O2 candidates) | `columnType`, `columnInfo` |
+| P7 | Column metadata: JDBC type, precision, scale, classes; `ColumnInfo` digits, including a DECFLOAT(10) where the database has one (10 significant digits, no integer or fraction limits); types outside the declared family; vendor classes from getObject (O2 candidates) | `columnType`, `columnInfo` |
 | P8 | DATE range: year 1, 1500, 1582-10-10, 9999-12-31, 0000-00-00 | |
 | P9 | Metadata honesty: `ownUpdatesAreVisible` and friends against what a result set shows | |
 | P10 | Empty string as NULL, too long text, overflow, length in characters or bytes, BOOLEAN, updatable without a key, generated keys, case-insensitive `=`, row limit syntax | `emptyStringIsNull` |

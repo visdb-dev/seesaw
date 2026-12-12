@@ -4,7 +4,7 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-11T18:53:07Z",
+  "date" : "2026-12-12T02:23:02Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
@@ -19,6 +19,9 @@
       },
       "numeric" : {
         "NUMERIC" : "created"
+      },
+      "decfloat10" : {
+        "DECFLOAT(10)" : "created"
       },
       "smallint" : {
         "SMALLINT" : "created"
@@ -456,7 +459,7 @@
   }, {
     "id" : "P7",
     "title" : "Column metadata and digits",
-    "version" : 1,
+    "version" : 2,
     "status" : "attention",
     "facts" : {
       "column.dec52" : {
@@ -468,6 +471,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : 3,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       },
       "column.num102" : {
@@ -479,6 +483,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : 8,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       },
       "column.numeric" : {
@@ -490,6 +495,19 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
+        "getObjectClass" : "java.lang.Double"
+      },
+      "column.decfloat10" : {
+        "declared" : "DECFLOAT(10)",
+        "jdbcType" : "FLOAT",
+        "typeName" : "DECFLOAT",
+        "precision" : 10,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       },
       "column.smallint" : {
@@ -501,6 +519,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       },
       "column.integer" : {
@@ -512,6 +531,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       },
       "column.bigint" : {
@@ -523,6 +543,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       },
       "column.float" : {
@@ -534,6 +555,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       },
       "column.real" : {
@@ -545,6 +567,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       },
       "column.double" : {
@@ -556,6 +579,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       },
       "column.date" : {
@@ -567,6 +591,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       },
       "column.time" : {
@@ -578,6 +603,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       },
       "column.time1" : {
@@ -589,6 +615,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       },
       "column.time3" : {
@@ -600,6 +627,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       },
       "column.ts" : {
@@ -611,6 +639,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       },
       "column.ts1" : {
@@ -622,6 +651,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       },
       "column.ts6" : {
@@ -633,6 +663,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       },
       "column.vc5" : {
@@ -644,6 +675,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       },
       "column.bool" : {
@@ -655,10 +687,11 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       },
-      "columnType.candidates" : [ "time: declared TIME, reported VARCHAR TIME", "time1: declared TIME(1), reported VARCHAR TIME", "time3: declared TIME(3), reported VARCHAR TIME" ],
-      "columnInfo.digitMismatches" : [ "time1: declared TIME(1), ColumnInfo digits -1/-1 from precision 1, scale 0", "time3: declared TIME(3), ColumnInfo digits -1/-1 from precision 3, scale 0", "ts1: declared TIMESTAMP(1), ColumnInfo digits -1/0 from precision 1, scale 0", "ts6: declared TIMESTAMP(6), ColumnInfo digits -1/0 from precision 6, scale 0" ],
+      "columnType.candidates" : [ "decfloat10: declared DECFLOAT(10), reported FLOAT DECFLOAT", "time: declared TIME, reported VARCHAR TIME", "time1: declared TIME(1), reported VARCHAR TIME", "time3: declared TIME(3), reported VARCHAR TIME" ],
+      "columnInfo.digitMismatches" : [ "decfloat10: declared DECFLOAT(10), ColumnInfo digits (integer/fraction/significant) -1/-1/-1 from precision 10, scale 0", "time1: declared TIME(1), ColumnInfo digits (integer/fraction/significant) -1/-1/-1 from precision 1, scale 0", "time3: declared TIME(3), ColumnInfo digits (integer/fraction/significant) -1/-1/-1 from precision 3, scale 0", "ts1: declared TIMESTAMP(1), ColumnInfo digits (integer/fraction/significant) -1/0/-1 from precision 1, scale 0", "ts6: declared TIMESTAMP(6), ColumnInfo digits (integer/fraction/significant) -1/0/-1 from precision 6, scale 0" ],
       "o2.candidates" : [ ]
     },
     "notes" : [ "Reported types outside the declared family; review columnType.", "ColumnInfo's digits don't match the declaration; review columnInfo." ],
@@ -674,6 +707,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : 3,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       }
     }, {
@@ -688,6 +722,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : 8,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       }
     }, {
@@ -702,6 +737,22 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
+        "getObjectClass" : "java.lang.Double"
+      }
+    }, {
+      "what" : "decfloat10",
+      "sql" : "SELECT V FROM SSPROBE_DECFLOAT10",
+      "result" : {
+        "declared" : "DECFLOAT(10)",
+        "jdbcType" : "FLOAT",
+        "typeName" : "DECFLOAT",
+        "precision" : 10,
+        "scale" : 0,
+        "columnClassName" : "java.lang.Double",
+        "integerDigits" : -1,
+        "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       }
     }, {
@@ -716,6 +767,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       }
     }, {
@@ -730,6 +782,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       }
     }, {
@@ -744,6 +797,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       }
     }, {
@@ -758,6 +812,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       }
     }, {
@@ -772,6 +827,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       }
     }, {
@@ -786,6 +842,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       }
     }, {
@@ -800,6 +857,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       }
     }, {
@@ -814,6 +872,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       }
     }, {
@@ -828,6 +887,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       }
     }, {
@@ -842,6 +902,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       }
     }, {
@@ -856,6 +917,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       }
     }, {
@@ -870,6 +932,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       }
     }, {
@@ -884,6 +947,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       }
     }, {
@@ -898,6 +962,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       }
     }, {
@@ -912,6 +977,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       }
     } ]

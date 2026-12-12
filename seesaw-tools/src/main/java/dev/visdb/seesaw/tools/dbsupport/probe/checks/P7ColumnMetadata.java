@@ -44,11 +44,14 @@ import dev.visdb.seesaw.tools.dbsupport.probe.ProbeContext;
 public final class P7ColumnMetadata implements Check {
   /**
    * Per key: the accepted JDBC types, the literal to insert (a temporal is
-   * "TYPE text"), the integer and fraction digits ColumnInfo should give
-   * (-1 for no limit, null for don't check).
+   * "TYPE text"), the integer, fraction and significant digits ColumnInfo
+   * should give (-1 for no limit, null for don't check).
    */
   private record Expect(Set<JDBCType> family, String literal, Integer intDigits,
-                        Integer fracDigits) {
+                        Integer fracDigits, Integer sigDigits) {
+    Expect(Set<JDBCType> family, String literal, Integer intDigits, Integer fracDigits) {
+      this(family, literal, intDigits, fracDigits, -1);
+    }
   }
 
   private static final Set<JDBCType> DECIMALS = Set.of(JDBCType.DECIMAL, JDBCType.NUMERIC);
@@ -61,6 +64,8 @@ public final class P7ColumnMetadata implements Check {
     EXPECT.put("dec52", new Expect(DECIMALS, "1.25", 3, 2));
     EXPECT.put("num102", new Expect(DECIMALS, "12345678.25", 8, 2));
     EXPECT.put("numeric", new Expect(DECIMALS, "123.456", null, null));
+    // DECFLOAT(10): 10 significant digits, the decimal point anywhere.
+    EXPECT.put("decfloat10", new Expect(DECIMALS, "2.25", -1, -1, 10));
     EXPECT.put("smallint", new Expect(Set.of(JDBCType.SMALLINT), "12", null, null));
     EXPECT.put("integer", new Expect(Set.of(JDBCType.INTEGER), "12", null, null));
     EXPECT.put("bigint", new Expect(Set.of(JDBCType.BIGINT), "12", null, null));
@@ -89,7 +94,7 @@ public final class P7ColumnMetadata implements Check {
 
   @Override
   public int version() {
-    return 1;
+    return 2;
   }
 
   @Override
@@ -142,12 +147,17 @@ public final class P7ColumnMetadata implements Check {
           ColumnInfo ci = base.columnInfo(md, 1);
           f.put("integerDigits", ci.integerDigits().orElse(-1));
           f.put("fractionDigits", ci.fractionDigits().orElse(-1));
+          f.put("significantDigits", ci.significantDigits().orElse(-1));
           if (x.intDigits() != null && !x.intDigits().equals(ci.integerDigits().orElse(-1))
               || x.fracDigits() != null
-                 && !x.fracDigits().equals(ci.fractionDigits().orElse(-1))) {
-            digitMismatches.add(key + ": declared " + ready.ddlType() + ", ColumnInfo digits "
+                 && !x.fracDigits().equals(ci.fractionDigits().orElse(-1))
+              || x.sigDigits() != null
+                 && !x.sigDigits().equals(ci.significantDigits().orElse(-1))) {
+            digitMismatches.add(key + ": declared " + ready.ddlType()
+                                + ", ColumnInfo digits (integer/fraction/significant) "
                                 + ci.integerDigits().orElse(-1) + "/"
-                                + ci.fractionDigits().orElse(-1) + " from precision "
+                                + ci.fractionDigits().orElse(-1) + "/"
+                                + ci.significantDigits().orElse(-1) + " from precision "
                                 + md.getPrecision(1) + ", scale " + md.getScale(1));
           }
         } catch (SQLException | RuntimeException ex) {

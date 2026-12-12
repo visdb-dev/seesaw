@@ -89,7 +89,8 @@ public class BrokenDbSupport extends DbSupportBase {
   public ColumnInfo columnInfo(ResultSetMetaData md, int column) throws SQLException {
     ColumnInfo ci = super.columnInfo(md, column);
     return new ColumnInfo(ci.type(), ci.integerDigits(),
-                          Optional.of(ci.fractionDigits().orElse(0) + 1), ci.rounding(),
+                          Optional.of(ci.fractionDigits().orElse(0) + 1),
+                          ci.significantDigits(), ci.rounding(),
                           ci.endOfDay());
   }
 }

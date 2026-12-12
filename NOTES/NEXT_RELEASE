@@ -449,3 +449,14 @@ the next day, as probed on H2 2.5.252. ColumnInfo has a new component,
 endOfDay, after rounding, and ColumnInfo.fromMetaData a new parameter
 for it; code that builds a ColumnInfo passes Optional.empty() for the
 old behavior.
+
+A DECFLOAT column, a decimal floating point type that H2 and Db2 report
+as DECIMAL or NUMERIC, is recognized by its type name. It has no integer
+or fraction digit limits; before, DECFLOAT(10) was taken as 10 integer
+digits and no fraction digits, so formatting or validating by those
+limits would round 2.25 to 2. Its precision is now the new ColumnInfo
+component significantDigits, after fractionDigits, and a NumberField
+warns when a value has more significant digits than that, "11
+significant digits, max 10; DB rounds"; H2 rounds DECFLOAT half up and
+never refuses the value. Code that builds a ColumnInfo passes
+Optional.empty() for significantDigits.

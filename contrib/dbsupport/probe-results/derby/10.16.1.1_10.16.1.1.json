@@ -4,7 +4,7 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-11T18:53:05Z",
+  "date" : "2026-12-12T02:23:00Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
@@ -19,6 +19,9 @@
       },
       "numeric" : {
         "NUMERIC" : "created"
+      },
+      "decfloat10" : {
+        "DECFLOAT(10)" : "SQLSyntaxErrorException: Syntax error: Encountered \"(\" at line 1, column 77. [SQLState 42X01]"
       },
       "smallint" : {
         "SMALLINT" : "created"
@@ -390,7 +393,7 @@
   }, {
     "id" : "P7",
     "title" : "Column metadata and digits",
-    "version" : 1,
+    "version" : 2,
     "status" : "ran",
     "facts" : {
       "column.dec52" : {
@@ -402,6 +405,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 3,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       },
       "column.num102" : {
@@ -413,6 +417,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 8,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       },
       "column.numeric" : {
@@ -424,6 +429,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 5,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       },
       "column.smallint" : {
@@ -435,6 +441,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       },
       "column.integer" : {
@@ -446,6 +453,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       },
       "column.bigint" : {
@@ -457,6 +465,7 @@
         "columnClassName" : "java.lang.Long",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Long"
       },
       "column.float" : {
@@ -468,6 +477,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       },
       "column.real" : {
@@ -479,6 +489,7 @@
         "columnClassName" : "java.lang.Float",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Float"
       },
       "column.double" : {
@@ -490,6 +501,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       },
       "column.date" : {
@@ -501,6 +513,7 @@
         "columnClassName" : "java.sql.Date",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Date"
       },
       "column.time" : {
@@ -512,6 +525,7 @@
         "columnClassName" : "java.sql.Time",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Time"
       },
       "column.ts" : {
@@ -523,6 +537,7 @@
         "columnClassName" : "java.sql.Timestamp",
         "integerDigits" : -1,
         "fractionDigits" : 9,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Timestamp"
       },
       "column.vc5" : {
@@ -534,6 +549,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       },
       "column.bool" : {
@@ -545,6 +561,7 @@
         "columnClassName" : "java.lang.Boolean",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Boolean"
       },
       "columnType.candidates" : [ ],
@@ -563,6 +580,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 3,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       }
     }, {
@@ -577,6 +595,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 8,
         "fractionDigits" : 2,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       }
     }, {
@@ -591,6 +610,7 @@
         "columnClassName" : "java.math.BigDecimal",
         "integerDigits" : 5,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.math.BigDecimal"
       }
     }, {
@@ -605,6 +625,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       }
     }, {
@@ -619,6 +640,7 @@
         "columnClassName" : "java.lang.Integer",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Integer"
       }
     }, {
@@ -633,6 +655,7 @@
         "columnClassName" : "java.lang.Long",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Long"
       }
     }, {
@@ -647,6 +670,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       }
     }, {
@@ -661,6 +685,7 @@
         "columnClassName" : "java.lang.Float",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Float"
       }
     }, {
@@ -675,6 +700,7 @@
         "columnClassName" : "java.lang.Double",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Double"
       }
     }, {
@@ -689,6 +715,7 @@
         "columnClassName" : "java.sql.Date",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Date"
       }
     }, {
@@ -703,6 +730,7 @@
         "columnClassName" : "java.sql.Time",
         "integerDigits" : -1,
         "fractionDigits" : 0,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Time"
       }
     }, {
@@ -717,6 +745,7 @@
         "columnClassName" : "java.sql.Timestamp",
         "integerDigits" : -1,
         "fractionDigits" : 9,
+        "significantDigits" : -1,
         "getObjectClass" : "java.sql.Timestamp"
       }
     }, {
@@ -731,6 +760,7 @@
         "columnClassName" : "java.lang.String",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.String"
       }
     }, {
@@ -745,6 +775,7 @@
         "columnClassName" : "java.lang.Boolean",
         "integerDigits" : -1,
         "fractionDigits" : -1,
+        "significantDigits" : -1,
         "getObjectClass" : "java.lang.Boolean"
       }
     } ]
