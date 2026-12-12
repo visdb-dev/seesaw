@@ -131,10 +131,10 @@ class DbSupportProbeTest {
     String[] conn = {"--url", url, "--user", "sa", "--no-password"};
     assertThat(run(cat(conn, "--setup-only", "--out", tmp.resolve("a").toString())))
         .as(err()).isZero();
-    assertThat(tableCount(url)).isEqualTo(ProbeTables.SPECS.size() + 3);
+    assertThat(tableCount(url)).isEqualTo(ProbeTables.SPECS.size() + 4);
     assertThat(run(cat(conn, "--no-setup", "--checks", "p1,P4", "--out",
                        tmp.resolve("b").toString()))).as(err()).isZero();
-    assertThat(tableCount(url)).isEqualTo(ProbeTables.SPECS.size() + 3);
+    assertThat(tableCount(url)).isEqualTo(ProbeTables.SPECS.size() + 4);
     Facts facts = Facts.read(tmp.resolve("b").resolve("facts.json"));
     assertThat(facts.checks()).extracting(c -> c.get("id")).containsExactly("P0", "P1", "P4");
     assertThat(facts.str("rownum.form")).isEqualTo("ROWNUM()");

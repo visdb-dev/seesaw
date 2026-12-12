@@ -195,7 +195,7 @@ before versions counts as version 1.
 | Id | Check | Feeds |
 |---|---|---|
 | P0 | Product, versions, driver, JDBC, identifier case, type names, which `DbSupport` the factory picks | report header, creator |
-| P1 | Row number query: tries `ROWNUM()`, `ROWNUM`, `ROW_NUMBER() OVER ()`, `ROW_NUMBER() OVER (ORDER BY (SELECT NULL))` and a MySQL user variable; keeps the first whose numbers are the rows' positions in the unordered query | `createRownumQuery` |
+| P1 | Row number query: tries `ROWNUM()`, `ROWNUM`, `ROW_NUMBER() OVER ()`, `ROW_NUMBER() OVER (ORDER BY (SELECT NULL))` and a MySQL user variable, each numbering the rows in a subquery that selects `t.*`; keeps the first whose numbers are the rows' positions in the unordered `SELECT *`, on a plain table and on one with an index on NAME | `createRownumQuery` |
 | P2 | Array element type, from the default, for INTEGER, VARCHAR(10), CHAR(5), DECIMAL(10,2) and TIMESTAMP arrays; an answer in the same family (the same Java class: any character type, DECIMAL or NUMERIC) counts as right | `resolveArrayElementType` |
 | P3 | `rowSet.getStatement().getResultSet()` at each stage, from a connection and from the URL; whether JdbcRowSet works at all | `RowSetOps` |
 | P4 | Fraction rounding of DECIMAL(5,2), TIME(1), TIMESTAMP(1); TIME(1) at 23:59:59.96 (clamps, rolls to 24:00:00, or errors); TIMESTAMP(1) carry into the next year | `fractionRounding`, `endOfDayRounding` |
@@ -226,7 +226,12 @@ it looks like a probe bug, send the report.
 
 `createRownumQuery` numbers each row by its position in the *unordered*
 main query, whatever the trailing ORDER BY; SyncManager uses that number
-to find a row again. P1 tried several forms; "SQL tried" shows, for each,
+to find a row again. Number the rows in a subquery that selects every
+column, `SELECT cols, rn FROM (SELECT t.*, <number> AS rn FROM table t) q
+ORDER BY ...`: a query that selects only indexed columns, such as a combo
+box's key and name, may be read from the index, in the index's order,
+while the main query reads the table. The probe's forms and the samples
+do this. P1 tried several forms; "SQL tried" shows, for each,
 which number each ID got. If the database has another way to number rows
 in their unordered order, use it. If it has none, the method returns null;
 see its javadoc for what that means.
@@ -402,13 +407,13 @@ the probe, plus:
 | Id | Method | Check |
 |---|---|---|
 | V0 | creator | Only with `--creator`: the creator accepts this database and version, and which class it returns |
-| V1 | `createRownumQuery` | With no trailing clause, `ORDER BY NAME`, `ORDER BY NAME, ID` and `ORDER BY NAME DESC`, before and after a delete and insert, the numbers are the rows' positions in the unordered `SELECT *`, as an application's main query reads them; and SyncManager's `absolute(rown)` on the main query lands on the row |
+| V1 | `createRownumQuery` | With no trailing clause, `ORDER BY NAME`, `ORDER BY NAME, ID` and `ORDER BY NAME DESC`, before and after a delete and insert, the numbers are the rows' positions in the unordered `SELECT *`, as an application's main query reads them; the same on a table with an index on NAME, selecting `ID, NAME` and `ID` alone, as a combo box does; and SyncManager's `absolute(rown)` on the main query lands on the row |
 | V2 | `resolveArrayElementType` | The element type of INTEGER, VARCHAR(10), CHAR(5), DECIMAL(10,2) and TIMESTAMP arrays, or one in the same family |
 | V3 | `fractionRounding` | DECIMAL(5,2), TIME(1), TIMESTAMP(1) store values as the mode predicts |
 | V4 | `supportsJavaTime` | If true, setObject and getObject with java.time work |
 | V5 | `emptyStringIsNull` | An empty string reads back as predicted |
 | V6 | `parseDateTime` | Parses getString's text back to the value written |
-| V7 | `columnInfo` | Type, integer and fraction digits of DECIMAL, NUMERIC, TIME, TIMESTAMP, DATE and BOOLEAN columns |
+| V7 | `columnInfo` | Type, integer and fraction digits of DECIMAL, NUMERIC, TIME, TIMESTAMP, DATE and BOOLEAN columns; n/a for BOOLEAN where the database has none, such as Oracle before 23 |
 | V8 | `getObject` | DECIMAL, INTEGER, BIGINT, DOUBLE, DATE, TIME, TIMESTAMP, VARCHAR and BOOLEAN values read with a plain getObject are `java.*` classes; a vendor class, such as Oracle's `oracle.sql.TIMESTAMP`, fails, and the result says which driver setting fixes it where that's known |
 | V9 | `endOfDayRounding` | TIME(1) and TIMESTAMP(1) at 23:59:59.96 store what the answer says: clamped, 24:00:00, 00:00:00, the next day, or an error. For a truncating database `CLAMPS` passes too; it stores the same value |
 

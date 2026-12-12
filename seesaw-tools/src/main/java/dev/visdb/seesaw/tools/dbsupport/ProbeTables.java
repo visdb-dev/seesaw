@@ -51,6 +51,17 @@ public final class ProbeTables {
   public static final String NOKEY = PREFIX + "NOKEY";
   /** A table with a generated key. */
   public static final String GEN = PREFIX + "GEN";
+  /**
+   * The rows of ROWS with a third column and an index on NAME, so a query
+   * selecting only ID and NAME can be answered from the index, in name
+   * order, while SELECT * reads the table.
+   */
+  public static final String IDX = PREFIX + "IDX";
+  /** The index on IDX's NAME. */
+  public static final String IDX_NAME = PREFIX + "IDX_NAME";
+  private static final String IDX_COLUMNS
+      = "ID INTEGER NOT NULL PRIMARY KEY, NAME VARCHAR(20), NOTE VARCHAR(20)";
+  private static final String IDX_INDEX = "CREATE INDEX " + IDX_NAME + " ON " + IDX + " (NAME)";
 
   /**
    * The names in ROWS, by ID 1 to 6. Sorted by name, the IDs are
@@ -208,7 +219,7 @@ public final class ProbeTables {
     return ready.get(key);
   }
 
-  /** @return the ready tables by key, including "rows", "nokey", "gen" */
+  /** @return the ready tables by key, including "rows", "nokey", "gen", "idx" */
   public Map<String, Ready> ready() {
     return Collections.unmodifiableMap(ready);
   }
@@ -228,6 +239,8 @@ public final class ProbeTables {
     dropAll(false);
     createFixed(ROWS, "ID INTEGER NOT NULL PRIMARY KEY, NAME VARCHAR(20)", "rows");
     createFixed(NOKEY, "ID INTEGER, NAME VARCHAR(20)", "nokey");
+    if (createFixed(IDX, IDX_COLUMNS, "idx"))
+      createIndex();
     for (String ddl : GENERATED_KEY_DDL) {
       if (createFixed(GEN, ddl + ", NAME VARCHAR(20)", "gen"))
         break;
@@ -262,8 +275,22 @@ public final class ProbeTables {
     find(ROWS, "rows");
     find(NOKEY, "nokey");
     find(GEN, "gen");
+    find(IDX, "idx");
     for (Spec spec : SPECS)
       find(spec.table(), spec.key());
+  }
+
+  private void createIndex() {
+    try (Statement st = conn.createStatement()) {
+      log.detail(IDX_INDEX);
+      st.executeUpdate(IDX_INDEX);
+      setupFacts.put("idx.index", "NAME");
+    } catch (SQLException ex) {
+      // Without the index the table still works; the checks just can't
+      // see an index's order.
+      log.error("create index " + IDX_NAME, ex);
+      setupFacts.put("idx.index", "failed: " + SqlErrors.oneLine(ex));
+    }
   }
 
   private void find(String table, String key) {
@@ -292,17 +319,16 @@ public final class ProbeTables {
     }
   }
 
-  /** Put ROWS and NOKEY back to their six rows. */
+  /** Put ROWS, NOKEY and IDX back to their six rows. */
   public void fillRows() {
-    for (String table : List.of(ROWS, NOKEY)) {
-      if (!ready.containsKey(table.equals(ROWS) ? "rows" : "nokey"))
+    for (String table : List.of(ROWS, NOKEY, IDX)) {
+      String key = table.equals(ROWS) ? "rows" : table.equals(NOKEY) ? "nokey" : "idx";
+      if (!ready.containsKey(key))
         continue;
       try (Statement st = conn.createStatement()) {
         st.executeUpdate("DELETE FROM " + table);
-        for (int i = 0; i < ROW_NAMES.size(); i++) {
-          st.executeUpdate("INSERT INTO " + table + " (ID, NAME) VALUES (" + (i + 1) + ", '"
-                           + ROW_NAMES.get(i) + "')");
-        }
+        for (int i = 0; i < ROW_NAMES.size(); i++)
+          st.executeUpdate(insertRow(table, i));
         if (!conn.getAutoCommit())
           conn.commit();
       } catch (SQLException ex) {
@@ -317,7 +343,7 @@ public final class ProbeTables {
    */
   public void dropAll(boolean report) {
     boolean ac = autoCommitOn();
-    List<String> all = new ArrayList<>(List.of(ROWS, NOKEY, GEN));
+    List<String> all = new ArrayList<>(List.of(ROWS, NOKEY, GEN, IDX));
     for (Spec spec : SPECS)
       all.add(spec.table());
     for (String table : all) {
@@ -350,6 +376,8 @@ public final class ProbeTables {
     out.println("-- alternatives: " + String.join(" | ", GENERATED_KEY_DDL.subList(1,
         GENERATED_KEY_DDL.size())));
     out.println("CREATE TABLE " + GEN + " (" + GENERATED_KEY_DDL.get(0) + ", NAME VARCHAR(20));");
+    out.println("CREATE TABLE " + IDX + " (" + IDX_COLUMNS + ");");
+    out.println(IDX_INDEX + ";");
     for (Spec spec : SPECS) {
       List<String> c = candidates(dbId, spec);
       if (c.size() > 1)
@@ -358,13 +386,19 @@ public final class ProbeTables {
                   + c.get(0) + ");");
     }
     out.println();
-    for (String table : List.of(ROWS, NOKEY)) {
-      for (int i = 0; i < ROW_NAMES.size(); i++) {
-        out.println("INSERT INTO " + table + " (ID, NAME) VALUES (" + (i + 1) + ", '"
-                    + ROW_NAMES.get(i) + "');");
-      }
+    for (String table : List.of(ROWS, NOKEY, IDX)) {
+      for (int i = 0; i < ROW_NAMES.size(); i++)
+        out.println(insertRow(table, i) + ";");
     }
     out.println("COMMIT;");
+  }
+
+  private static String insertRow(String table, int i) {
+    return table.equals(IDX)
+           ? "INSERT INTO " + table + " (ID, NAME, NOTE) VALUES (" + (i + 1) + ", '"
+             + ROW_NAMES.get(i) + "', 'x')"
+           : "INSERT INTO " + table + " (ID, NAME) VALUES (" + (i + 1) + ", '"
+             + ROW_NAMES.get(i) + "')";
   }
 
   private boolean autoCommitOn() {
