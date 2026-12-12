@@ -714,7 +714,7 @@ public class RowSetOps {
         DbSupport dbSupport = dbSupportOrNull();
         info = dbSupport != null ? dbSupport.columnInfo(md, column)
                : ColumnInfo.fromMetaData(md, column, JDBCType.valueOf(md.getColumnType(column)),
-                                         Optional.empty());
+                                         Optional.empty(), Optional.empty());
         map.put(column, info);
       } catch (SQLException | RuntimeException ex) {
         logger.log(WARNING, () -> sf("%s column %d: no column info: %s",

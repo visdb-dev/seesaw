@@ -227,9 +227,32 @@ public interface DbSupport {
   }
 
   /**
+   * What the database stores when a TIME or TIMESTAMP rounds up to the
+   * end of the day; for example 23:59:59.96 in a TIME(1). This matters
+   * only when {@link #fractionRounding(JDBCType)} rounds up; a truncating
+   * database never reaches the end of the day. DbSupportProbe check P4
+   * reports it, facts {@code time.midnight} and {@code timestamp.midnight}.
+   * <p>
+   * Called by {@link #columnInfo(ResultSetMetaData, int)}. Applications and
+   * components should call
+   * {@link RowSetOps#columnInfo(java.sql.ResultSet, int)} instead, which
+   * caches the result.
+   *
+   * @param type the column's type, TIME or TIMESTAMP
+   * @return for TIME {@link EndOfDay#CLAMPS}, {@link EndOfDay#ROLLS_TO_24},
+   *         {@link EndOfDay#WRAPS_TO_ZERO} or {@link EndOfDay#ERROR};
+   *         for TIMESTAMP {@link EndOfDay#NEXT_DAY}, {@link EndOfDay#CLAMPS}
+   *         or {@link EndOfDay#ERROR}; this default is empty, unknown
+   */
+  default Optional<EndOfDay> endOfDayRounding(JDBCType type) {
+    return Optional.empty();
+  }
+
+  /**
    * Facts about a column, from the metadata and this DbSupport's per type
    * methods, {@link #columnType(ResultSetMetaData, int)} and
-   * {@link #fractionRounding(JDBCType)}; see
+   * {@link #fractionRounding(JDBCType)} and
+   * {@link #endOfDayRounding(JDBCType)}; see
    * {@link ColumnInfo#fromMetaData ColumnInfo.fromMetaData}.
    * Override only for a column quirk the type can't express, such as a
    * TIMESTAMP(3) whose scale the driver reports as 0.
@@ -245,7 +268,8 @@ public interface DbSupport {
    */
   default ColumnInfo columnInfo(ResultSetMetaData md, int column) throws SQLException {
     JDBCType type = columnType(md, column);
-    return ColumnInfo.fromMetaData(md, column, type, fractionRounding(type));
+    return ColumnInfo.fromMetaData(md, column, type, fractionRounding(type),
+                                   endOfDayRounding(type));
   }
 
   /**

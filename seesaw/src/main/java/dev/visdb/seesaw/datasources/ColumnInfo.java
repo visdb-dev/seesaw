@@ -33,11 +33,15 @@ import java.util.Optional;
  *        {@link RoundingMode#HALF_EVEN}, {@link RoundingMode#DOWN}
  *        (truncates); empty if unknown;
  *        see {@link DbSupport#fractionRounding(JDBCType)}
+ * @param endOfDay for TIME and TIMESTAMP, what the database stores when a
+ *        value rounds up to the end of the day; empty if unknown;
+ *        see {@link DbSupport#endOfDayRounding(JDBCType)}
  */
 public record ColumnInfo(JDBCType type,
                          Optional<Integer> integerDigits,
                          Optional<Integer> fractionDigits,
-                         Optional<RoundingMode> rounding) {
+                         Optional<RoundingMode> rounding,
+                         Optional<EndOfDay> endOfDay) {
   /**
    * A precision above this is taken as "no limit". PostgreSQL reports
    * 131089 for a NUMERIC declared without a precision.
@@ -48,8 +52,8 @@ public record ColumnInfo(JDBCType type,
   public static final int MAX_FRACTION_OF_SECOND_DIGITS = 9;
 
   /**
-   * Build the column's info from its metadata, with the specified type and
-   * rounding. This is the default {@link DbSupport#columnInfo}.
+   * Build the column's info from its metadata, with the specified type,
+   * rounding and end of day. This is the default {@link DbSupport#columnInfo}.
    * <ul>
    * <li>DECIMAL, NUMERIC: precision and scale. A precision of 0 or more than
    *     {@link #MAX_SENSIBLE_PRECISION} means no limit, for both. A negative
@@ -62,11 +66,13 @@ public record ColumnInfo(JDBCType type,
    * @param column column, starting at 1
    * @param type the column's type, possibly corrected by DbSupport
    * @param rounding the rounding for the type
+   * @param endOfDay the end of day rounding for the type
    * @return the info
    * @throws SQLException
    */
   public static ColumnInfo fromMetaData(ResultSetMetaData md, int column, JDBCType type,
-                                        Optional<RoundingMode> rounding)
+                                        Optional<RoundingMode> rounding,
+                                        Optional<EndOfDay> endOfDay)
       throws SQLException {
     Optional<Integer> integerDigits = Optional.empty();
     Optional<Integer> fractionDigits = Optional.empty();
@@ -91,7 +97,7 @@ public record ColumnInfo(JDBCType type,
       }
       default -> { }
     }
-    return new ColumnInfo(type, integerDigits, fractionDigits, rounding);
+    return new ColumnInfo(type, integerDigits, fractionDigits, rounding, endOfDay);
   }
 }
 // vi: sw=2 ts=8

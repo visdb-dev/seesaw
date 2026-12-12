@@ -432,3 +432,20 @@ without asking the driver for java.time. DbSupport.emptyStringIsNull(),
 default false: when true, writing "" to a text column that doesn't
 allow null is an SqlNullException at once, rather than an error from
 the database when the row is saved. With the defaults nothing changes.
+
+A TIME or TIMESTAMP value that rounds up to 24:00:00 in its column, for
+example 23:59:59.96 in a TIME(1), gets a warning that says what the
+database stores: "DB stores 23:59:59.9" (clamps), "DB stores 24:00:00",
+"DB stores 00:00:00", or for a TIMESTAMP "DB stores 2027-01-01
+00:00:00" (the next day). If the database refuses it, the field shows
+an error, "DB rejects a time that rounds to midnight". When the
+DbSupport doesn't say, the warning ends "DB may round to midnight".
+Before, the warning ended "DB rounds" for these values too. Other values
+are unchanged. The answer comes from the new DbSupport method
+endOfDayRounding(JDBCType), which returns an Optional<EndOfDay>: CLAMPS,
+ROLLS_TO_24, WRAPS_TO_ZERO, NEXT_DAY or ERROR; the default is empty,
+unknown. H2DbSupport says a TIME clamps and a TIMESTAMP carries into
+the next day, as probed on H2 2.5.252. ColumnInfo has a new component,
+endOfDay, after rounding, and ColumnInfo.fromMetaData a new parameter
+for it; code that builds a ColumnInfo passes Optional.empty() for the
+old behavior.
