@@ -12,6 +12,7 @@ package dev.visdb.seesaw.formatting;
 
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.JDBCType;
 import java.sql.SQLException;
@@ -25,6 +26,7 @@ import java.util.Optional;
 
 import dev.visdb.seesaw.datasources.ColumnInfo;
 import dev.visdb.seesaw.datasources.ConvertType;
+import dev.visdb.seesaw.datasources.EndOfDay;
 import dev.visdb.seesaw.datasources.RSC;
 import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.formatting.DateTimeConverter.Kind;
@@ -45,6 +47,7 @@ abstract public class DateTimeField extends Field {
   /** The column's fraction of second digits, scale; null if not known. */
   private Integer columnFractionDigits;
   private Optional<RoundingMode> columnRounding = Optional.empty();
+  private Optional<EndOfDay> columnEndOfDay = Optional.empty();
   /** The format; null if made with a formatter factory. */
   private final SsDateTimeFormat dateTimeFormat;
 
@@ -161,6 +164,7 @@ abstract public class DateTimeField extends Field {
     super.metadataChange();
     columnFractionDigits = null;
     columnRounding = Optional.empty();
+    columnEndOfDay = Optional.empty();
     if (getRowSet() != null && getColumnName() != null && getColumnIndex() > 0) {
       JDBCType type = getColumnJDBCType();
       if (type == JDBCType.TIME || type == JDBCType.TIMESTAMP) {
@@ -168,6 +172,7 @@ abstract public class DateTimeField extends Field {
         if (info.isPresent()) {
           columnFractionDigits = info.get().fractionDigits().orElse(null);
           columnRounding = info.get().rounding();
+          columnEndOfDay = info.get().endOfDay();
         }
       }
     }
@@ -238,7 +243,10 @@ abstract public class DateTimeField extends Field {
    * value would be lost: the time of day for a DATE column, the date for
    * a TIME column, or a time with no date for a DATE or TIMESTAMP column.
    * A warning if the value has more fraction of second digits than the
-   * column's scale; the database rounds or truncates it.
+   * column's scale; the database rounds or truncates it. If it rounds up
+   * to 24:00:00, the message says what the database stores, see
+   * {@link dev.visdb.seesaw.datasources.DbSupport#endOfDayRounding
+   * endOfDayRounding}; an error if the database refuses it.
    * <p>
    * A warning if the format has a fraction of second and the value has
    * more digits than it shows; an edit would drop them.
@@ -295,20 +303,79 @@ abstract public class DateTimeField extends Field {
       }
       default -> { return ValidationCheck.OK; }
     }
-    if (columnFractionDigits != null) {
-      int nanos = switch (value) {
-        case LocalDateTime ldt -> ldt.getNano();
-        case LocalTime lt -> lt.getNano();
-        case LocalDate _ -> 0;
-        default -> 0;
-      };
-      int digits = fractionDigits(nanos);
-      if (digits > columnFractionDigits)
-        return ValidationCheck.warning(sf("%s: %d second decimals, max %d; %s",
-                                          col, digits, columnFractionDigits,
-                                          NumberField.roundingText(columnRounding)));
-    }
+    if (columnFractionDigits != null)
+      return checkExcessDigits(col, value, columnFractionDigits, columnRounding,
+                               columnEndOfDay);
     return ValidationCheck.OK;
+  }
+
+  /**
+   * A warning if the value has more fraction of second digits than the
+   * column holds, saying how the database rounds; if it rounds up to
+   * 24:00:00, what the database stores, or an error if it refuses it.
+   * @param col column name for the message
+   * @param value LocalTime or LocalDateTime
+   * @param columnDigits the column's fraction of second digits
+   * @param rounding the column's rounding
+   * @param endOfDay the column's end of day rounding
+   * @return the check
+   */
+  static ValidationCheck checkExcessDigits(String col, Temporal value, int columnDigits,
+                                           Optional<RoundingMode> rounding,
+                                           Optional<EndOfDay> endOfDay) {
+    int nanos = switch (value) {
+      case LocalDateTime ldt -> ldt.getNano();
+      case LocalTime lt -> lt.getNano();
+      default -> 0;
+    };
+    int digits = fractionDigits(nanos);
+    if (digits <= columnDigits)
+      return ValidationCheck.OK;
+    String excess = sf("%s: %d second decimals, max %d; ", col, digits, columnDigits);
+    if (!roundsToEndOfDay(value, columnDigits, rounding))
+      return ValidationCheck.warning(excess + NumberField.roundingText(rounding));
+    if (endOfDay.isEmpty())
+      return ValidationCheck.warning(excess + "DB may round to midnight");
+    if (endOfDay.get() == EndOfDay.ERROR)
+      return ValidationCheck.error(excess + "DB rejects a time that rounds to midnight");
+    return ValidationCheck.warning(excess + "DB stores "
+                                   + endOfDayText(value, columnDigits, endOfDay.get()));
+  }
+
+  /**
+   * Whether the value rounds up to 24:00:00 with the column's digits:
+   * 23:59:59 and a fraction that rounds to a whole second. Unknown
+   * rounding is taken as half up.
+   */
+  private static boolean roundsToEndOfDay(Temporal value, int columnDigits,
+                                  Optional<RoundingMode> rounding) {
+    LocalTime t = switch (value) {
+      case LocalDateTime ldt -> ldt.toLocalTime();
+      case LocalTime lt -> lt;
+      default -> null;
+    };
+    if (rounding.orElse(null) == RoundingMode.DOWN)
+      return false;
+    if (t == null || t.getHour() != 23 || t.getMinute() != 59 || t.getSecond() != 59)
+      return false;
+    BigDecimal fraction = BigDecimal.valueOf(t.getNano()).movePointLeft(9);
+    return fraction.setScale(columnDigits, rounding.orElse(RoundingMode.HALF_UP))
+        .compareTo(BigDecimal.ONE) >= 0;
+  }
+
+  /** What the database stores for a value that rounds to 24:00:00. */
+  private static String endOfDayText(Temporal value, int columnDigits, EndOfDay endOfDay) {
+    LocalDate date = value instanceof LocalDateTime ldt ? ldt.toLocalDate() : null;
+    String time = switch (endOfDay) {
+      case CLAMPS -> "23:59:59" + (columnDigits == 0 ? "" : "." + "9".repeat(columnDigits));
+      case ROLLS_TO_24 -> "24:00:00";
+      case WRAPS_TO_ZERO, NEXT_DAY, ERROR -> "00:00:00";
+    };
+    if (date == null)
+      return time;
+    if (endOfDay == EndOfDay.NEXT_DAY)
+      date = date.plusDays(1);
+    return date + " " + time;
   }
 
   /** Fraction of second digits, without trailing zeros. */

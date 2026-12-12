@@ -12,12 +12,15 @@
 package dev.visdb.seesaw.formatting;
 
 import java.awt.EventQueue;
+import java.math.RoundingMode;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.text.ParseException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.Temporal;
+import java.util.Optional;
 import java.util.TimeZone;
 
 import javax.sql.RowSet;
@@ -27,6 +30,7 @@ import javax.swing.text.DefaultFormatterFactory;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import dev.visdb.seesaw.datasources.EndOfDay;
 import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 import dev.visdb.seesaw.mock.H2;
 import dev.visdb.seesaw.mock.Util;
@@ -209,10 +213,11 @@ public class DateTimeFieldTest {
             tbl_pk INTEGER PRIMARY KEY,
             c_d DATE,
             c_t TIME,
-            c_ts3 TIMESTAMP(3)
+            c_ts3 TIMESTAMP(3),
+            c_t1 TIME(1)
         );
         INSERT INTO tbl VALUES (1, DATE '2026-11-23', TIME '10:15:30',
-                                TIMESTAMP '2026-11-23 10:15:30.123');
+                                TIMESTAMP '2026-11-23 10:15:30.123', TIME '10:15:30.5');
         """);
     rs.setCommand("SELECT * FROM tbl ORDER BY tbl_pk");
     return rs;
@@ -259,6 +264,88 @@ public class DateTimeFieldTest {
                                                       LocalTime.of(1, 2, 3))));
       assertEquals(OK, ts3.componentValidate().severity());
     });
+  }
+
+  /** On H2: a TIME clamps, a TIMESTAMP carries into the next day. */
+  @Test
+  void testEndOfDayH2() throws Exception {
+    DateTimeField[] f = new DateTimeField[2];
+    onEdt(() -> {
+      f[0] = new SsTimeField(SsDateTimeFormat.time().fraction(2).build());
+      f[1] = new SsTimestampField(SsDateTimeFormat.timestamp().fraction(4).build());
+      RowsModel rowsModel = RowsModel.create(rowSet());
+      rowsModel.bind(f[0], "c_t1");
+      rowsModel.bind(f[1], "c_ts3");
+    });
+    onEdt(() -> {
+      f[0].setValue(Time.valueOf("10:15:30"));
+      f[0].setValue(LocalTime.of(23, 59, 59, 960_000_000));
+      ValidationCheck check = f[0].componentValidate();
+      assertEquals(WARNING, check.severity());
+      assertEquals("c_t1: 2 second decimals, max 1; DB stores 23:59:59.9", check.msg());
+      f[0].setValue(LocalTime.of(23, 59, 59, 940_000_000));
+      assertEquals("c_t1: 2 second decimals, max 1; DB rounds",
+                   f[0].componentValidate().msg());
+
+      f[1].setValue(LocalDateTime.of(2026, 12, 31, 23, 59, 59, 999_600_000));
+      check = f[1].componentValidate();
+      assertEquals(WARNING, check.severity());
+      assertEquals("c_ts3: 4 second decimals, max 3; DB stores 2027-01-01 00:00:00",
+                   check.msg());
+    });
+  }
+
+  /**
+   * Each end of day answer's message. Prints them, so they can be seen:
+   * mvn -pl seesaw test -Dtest=DateTimeFieldTest#testEndOfDayMessages
+   */
+  @Test
+  void testEndOfDayMessages() {
+    LocalTime t = LocalTime.of(23, 59, 59, 960_000_000);
+    LocalDateTime ts = LocalDateTime.of(2026, 12, 31, 23, 59, 59, 960_000_000);
+    Optional<RoundingMode> up = Optional.of(RoundingMode.HALF_UP);
+    String[][] expect = {
+      // answer, TIME message, TIMESTAMP message
+      {"CLAMPS", "W DB stores 23:59:59.9", "W DB stores 2026-12-31 23:59:59.9"},
+      {"ROLLS_TO_24", "W DB stores 24:00:00", "W DB stores 2026-12-31 24:00:00"},
+      {"WRAPS_TO_ZERO", "W DB stores 00:00:00", "W DB stores 2026-12-31 00:00:00"},
+      {"NEXT_DAY", "W DB stores 00:00:00", "W DB stores 2027-01-01 00:00:00"},
+      {"ERROR", "E DB rejects a time that rounds to midnight",
+       "E DB rejects a time that rounds to midnight"},
+      {null, "W DB may round to midnight", "W DB may round to midnight"},
+    };
+    for (String[] e : expect) {
+      Optional<EndOfDay> eod = Optional.ofNullable(e[0]).map(EndOfDay::valueOf);
+      for (int i = 0; i < 2; i++) {
+        Temporal v = i == 0 ? t : ts;
+        ValidationCheck check = DateTimeField.checkExcessDigits("col", v, 1, up, eod);
+        System.out.printf("%-14s %-9s %-7s %s%n", e[0], i == 0 ? "TIME" : "TIMESTAMP",
+                          check.severity(), check.msg());
+        String want = e[i + 1];
+        assertEquals(want.startsWith("E") ? ERROR : WARNING, check.severity());
+        assertEquals("col: 2 second decimals, max 1; " + want.substring(2), check.msg());
+      }
+    }
+    // Not at midnight, truncating, unknown rounding, scale 0, no excess.
+    assertEquals("col: 2 second decimals, max 1; DB rounds",
+                 DateTimeField.checkExcessDigits("col", LocalTime.of(23, 59, 59, 940_000_000),
+                                                 1, up, Optional.of(EndOfDay.CLAMPS)).msg());
+    assertEquals("col: 2 second decimals, max 1; DB truncates",
+                 DateTimeField.checkExcessDigits("col", t, 1, Optional.of(RoundingMode.DOWN),
+                                                 Optional.of(EndOfDay.ERROR)).msg());
+    assertEquals("col: 2 second decimals, max 1; DB may round to midnight",
+                 DateTimeField.checkExcessDigits("col", t, 1, Optional.empty(),
+                                                 Optional.empty()).msg());
+    assertEquals("col: 2 second decimals, max 0; DB stores 23:59:59",
+                 DateTimeField.checkExcessDigits("col", t, 0, up,
+                                                 Optional.of(EndOfDay.CLAMPS)).msg());
+    assertEquals(OK, DateTimeField.checkExcessDigits("col", LocalTime.of(23, 59, 59, 900_000_000),
+                                                     1, up, Optional.empty()).severity());
+    // HALF_EVEN: .95 rounds to the even 10ths, up to 24:00:00.
+    assertEquals("col: 2 second decimals, max 1; DB stores 24:00:00",
+                 DateTimeField.checkExcessDigits("col", LocalTime.of(23, 59, 59, 950_000_000),
+                                                 1, Optional.of(RoundingMode.HALF_EVEN),
+                                                 Optional.of(EndOfDay.ROLLS_TO_24)).msg());
   }
 }
 // vi: sw=2 ts=8

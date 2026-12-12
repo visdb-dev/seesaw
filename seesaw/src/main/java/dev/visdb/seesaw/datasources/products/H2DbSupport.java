@@ -15,6 +15,8 @@ import java.sql.Connection;
 import java.sql.JDBCType;
 import java.util.Optional;
 
+import dev.visdb.seesaw.datasources.EndOfDay;
+
 /**
  * For H2 metadata DatabaseProductName.
  */
@@ -60,14 +62,27 @@ public class H2DbSupport extends DbSupportBase {
 
   /**
    * H2 rounds half up: DECIMAL, NUMERIC, TIME and TIMESTAMP; probed on
-   * H2 2.5.252. Except that a TIME that would round up to the next day
-   * is clamped; for example 23:59:59.96 in a TIME(1) is 23:59:59.9.
-   * A TIMESTAMP carries into the next day.
+   * H2 2.5.252. At the end of the day, see
+   * {@link #endOfDayRounding(JDBCType)}.
    */
   @Override
   public Optional<RoundingMode> fractionRounding(JDBCType type) {
     return switch (type) {
       case DECIMAL, NUMERIC, TIME, TIMESTAMP -> Optional.of(RoundingMode.HALF_UP);
+      default -> Optional.empty();
+    };
+  }
+
+  /**
+   * A TIME that would round up to the next day is clamped, 23:59:59.96 in
+   * a TIME(1) is 23:59:59.9; a TIMESTAMP carries into the next day.
+   * Probed on H2 2.5.252.
+   */
+  @Override
+  public Optional<EndOfDay> endOfDayRounding(JDBCType type) {
+    return switch (type) {
+      case TIME -> Optional.of(EndOfDay.CLAMPS);
+      case TIMESTAMP -> Optional.of(EndOfDay.NEXT_DAY);
       default -> Optional.empty();
     };
   }

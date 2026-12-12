@@ -76,7 +76,8 @@ public class ColumnInfoTest {
   }
 
   static ColumnInfo info(JDBCType type, int precision, int scale) throws SQLException {
-    return ColumnInfo.fromMetaData(md(type, precision, scale), 1, type, Optional.empty());
+    return ColumnInfo.fromMetaData(md(type, precision, scale), 1, type, Optional.empty(),
+                                   Optional.empty());
   }
 
   static final Optional<Integer> NONE = Optional.empty();
@@ -118,7 +119,9 @@ public class ColumnInfoTest {
     assertEquals(Optional.empty(), sup.fractionRounding(JDBCType.DECIMAL));
     ColumnInfo ci = sup.columnInfo(md(JDBCType.DECIMAL, 5, 1), 1);
     assertEquals(new ColumnInfo(JDBCType.DECIMAL, Optional.of(4), Optional.of(1),
-                                Optional.empty()), ci);
+                                Optional.empty(), Optional.empty()), ci);
+    assertEquals(Optional.empty(), sup.endOfDayRounding(JDBCType.TIME));
+    assertEquals(Optional.empty(), sup.endOfDayRounding(JDBCType.TIMESTAMP));
   }
 
   @Test
@@ -127,6 +130,9 @@ public class ColumnInfoTest {
     for (JDBCType t : new JDBCType[] {JDBCType.DECIMAL, JDBCType.NUMERIC,
                                       JDBCType.TIME, JDBCType.TIMESTAMP})
       assertEquals(Optional.of(RoundingMode.HALF_UP), sup.fractionRounding(t));
+    assertEquals(Optional.of(EndOfDay.CLAMPS), sup.endOfDayRounding(JDBCType.TIME));
+    assertEquals(Optional.of(EndOfDay.NEXT_DAY), sup.endOfDayRounding(JDBCType.TIMESTAMP));
+    assertEquals(Optional.empty(), sup.endOfDayRounding(JDBCType.DECIMAL));
     assertEquals(Optional.empty(), sup.fractionRounding(JDBCType.DOUBLE));
     assertEquals(Optional.of(RoundingMode.HALF_UP),
                  sup.columnInfo(md(JDBCType.DECIMAL, 5, 1), 1).rounding());
@@ -240,7 +246,7 @@ public class ColumnInfoTest {
       model.bind(f, "c_dec");
       ColumnInfo ci = RowSetOps.columnInfo(rs, f.getColumnIndex()).orElseThrow();
       assertEquals(new ColumnInfo(JDBCType.DECIMAL, Optional.of(4), Optional.of(1),
-                                  Optional.of(RoundingMode.HALF_UP)), ci);
+                                  Optional.of(RoundingMode.HALF_UP), Optional.empty()), ci);
       assertSame(ci, RowSetOps.columnInfo(rs, f.getColumnIndex()).orElseThrow());
       // Execute fires rowSetChanged; RowsModel clears the cache.
       model.rsOp(this, () -> {
