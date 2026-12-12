@@ -5,6 +5,9 @@
 
 For developing in Eclipse, NetBeans, IntelliJ IDEA, or VS Code, see [IDE_SETUP.md](IDE_SETUP.md).
 
+Databases other than H2: see the DbSupport samples in
+[contrib/dbsupport](contrib/dbsupport/README.md).
+
 ## Running the Demo (Standalone)
 
 You can run the full interactive demo without cloning this repository. 

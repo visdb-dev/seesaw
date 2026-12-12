@@ -218,9 +218,10 @@ public interface DbSupport {
    * caches the result.
    *
    * @param type the column's type
-   * @return {@link RoundingMode#HALF_UP}, {@link RoundingMode#HALF_EVEN},
-   *         {@link RoundingMode#DOWN} (truncates); this default is empty,
-   *         unknown
+   * @return usually {@link RoundingMode#HALF_UP}, {@link RoundingMode#HALF_EVEN}
+   *         or {@link RoundingMode#DOWN} (truncates), but any mode the
+   *         database uses, such as HSQLDB's {@link RoundingMode#HALF_DOWN};
+   *         this default is empty, unknown
    */
   default Optional<RoundingMode> fractionRounding(JDBCType type) {
     return Optional.empty();

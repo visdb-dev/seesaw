@@ -22,6 +22,7 @@
     <module>lgooddatepicker</module>
     <module>simplevalidation</module>
     <module>contrib-docs</module>
+    <module>dbsupport</module>
   </modules>
 
   <properties>
