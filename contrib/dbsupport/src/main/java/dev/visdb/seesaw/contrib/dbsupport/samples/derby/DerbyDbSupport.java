@@ -44,8 +44,14 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * checked: other Derby versions (10.17 needs
  * JDK 21), the network server and client driver (the probe used the
  * embedded driver and an in-memory database).
+ * <p>
+ * {@code final} because it is a sample: it may be moved to a registered
+ * package, and this copy removed; see
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
+ * From sample to registered creator</a>.
+ * In your own copy, remove {@code final} if you want to extend it.
  */
-public class DerbyDbSupport extends DbSupportBase {
+public final class DerbyDbSupport extends DbSupportBase {
   /**
    * @param sharedConnection the application's shared connection
    */

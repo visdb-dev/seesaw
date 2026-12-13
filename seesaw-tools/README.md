@@ -2,11 +2,11 @@
 
 Command line tools for SeeSaw's database support.
 
-- **DbSupportProbe** connects to a database, runs a fixed list of checks,
-  and reports how the database differs from `DbSupport`'s defaults. It
+- **[DbSupportProbe](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/tools/dbsupport/probe/DbSupportProbe.html)** connects to a database, runs a fixed list of checks,
+  and reports how the database differs from [`DbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/DbSupport.html)'s defaults. It
   writes a Markdown report, a `facts.json` with every result, and a draft
   `DbSupport` class with only the overrides this database needs.
-- **DbSupportVerify** checks a `DbSupport`'s answers against a live
+- **[DbSupportVerify](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/tools/dbsupport/verify/DbSupportVerify.html)** checks a `DbSupport`'s answers against a live
   database, and exits non-zero if any is wrong.
 
 The tools run from a checkout; they aren't published to Maven Central.
@@ -201,7 +201,7 @@ before versions counts as version 1.
 | P4 | Fraction rounding of DECIMAL(5,2), TIME(1), TIMESTAMP(1); TIME(1) at 23:59:59.96 (clamps, rolls to 24:00:00, or errors); TIMESTAMP(1) carry into the next year | `fractionRounding`, `endOfDayRounding` |
 | P5 | java.time with setObject and getObject | `supportsJavaTime` |
 | P6 | getString text for DATE, TIME, TIMESTAMP, and whether ISO parsing reads it back | `parseDateTime` |
-| P7 | Column metadata: JDBC type, precision, scale, classes; `ColumnInfo` digits, including a DECFLOAT(10) where the database has one (10 significant digits, no integer or fraction limits); types outside the declared family; vendor classes from getObject (O2 candidates) | `columnType`, `columnInfo` |
+| P7 | Column metadata: JDBC type, precision, scale, classes; [`ColumnInfo`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/ColumnInfo.html) digits, including a DECFLOAT(10) where the database has one (10 significant digits, no integer or fraction limits); types outside the declared family; vendor classes from getObject (O2 candidates) | `columnType`, `columnInfo` |
 | P8 | DATE range: year 1, 1500, 1582-10-10, 9999-12-31, 0000-00-00 | |
 | P9 | Metadata honesty: `ownUpdatesAreVisible` and friends against what a result set shows | |
 | P10 | Empty string as NULL, too long text, overflow, length in characters or bytes, BOOLEAN, updatable without a key, generated keys, case-insensitive `=`, row limit syntax | `emptyStringIsNull` |
@@ -285,7 +285,7 @@ driver. Send the report.
 `getObject` can't give one. P6 records the text for each date and time
 type (`getString.<key>` in `facts.json`) and whether ISO parsing reads it
 back. Parse the shapes you see there, and keep
-`DbSupport.parseIsoDateTime` for text that is ISO.
+[`DbSupport.parseIsoDateTime`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/DbSupport.html#parseIsoDateTime%28java.lang.String,java.sql.JDBCType%29) for text that is ISO.
 
 ```java
 // Illustration only. Do not copy; build the pattern from your own texts.
@@ -371,7 +371,7 @@ A database whose result doesn't have the fact gets "needs a probe run".
 ## DbSupportVerify
 
 The verifier loads a `DbSupport` the way an application does, through
-`DbSupportFactory`, creates the same `SSPROBE_` tables as the probe, and
+[`DbSupportFactory`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/DbSupportFactory.html), creates the same `SSPROBE_` tables as the probe, and
 checks each answer against the database:
 
 ```bash
@@ -398,7 +398,7 @@ the probe, plus:
 |---|---|
 | `--draft DIR` | check the probe's draft `DbSupport` in `DIR`: compile it and use its creator; see [Writing the draft](#writing-the-draft) |
 | `--draft-unfinished` | with `--draft`, check a draft whose `NOT_WRITTEN` isn't empty; its unwritten methods fail |
-| `--creator CLASS` | ask this `DbSupportCreator`, which has a no-argument constructor, as an application that registers it would; check V0 reports what it returned, then the class it returned is checked. Use it for a sample's creator or your own, before registering it; see [Samples](#samples) |
+| `--creator CLASS` | ask this [`DbSupportCreator`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/DbSupportCreator.html), which has a no-argument constructor, as an application that registers it would; check V0 reports what it returned, then the class it returned is checked. Use it for a sample's creator or your own, before registering it; see [Samples](#samples) |
 | `-d`, `--dbsupport CLASS` | check this class, which has a `(Connection)` constructor, instead of the one `DbSupportFactory` picks; the report warns that it was forced and names the one the factory would choose |
 | `-o`, `--out DIR` | output directory; default `out/verify-<id>-<date-time>` |
 | `-v`, `--verbose` | print every SQL statement |
@@ -458,7 +458,7 @@ run: an application stops there too. To see one, leave out the Oracle
 
 ### Seeing a failure
 
-`BrokenDbSupport` is deliberately wrong, so you can see what a failing
+[`BrokenDbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/tools/dbsupport/verify/BrokenDbSupport.html) is deliberately wrong, so you can see what a failing
 verify looks like. It fails every check that a `DbSupport` can make fail on
 H2 (V1, V2, V3, V5, V6, V7, V9); V4 can't fail there, and V8 checks the
 driver, not the `DbSupport`. Never use it with an application.
@@ -488,7 +488,7 @@ The verifier needs to create its `SSPROBE_` tables. If the account can't,
 a DBA runs the `--print-setup` SQL, and the verifier runs with
 `--no-setup`; `--cleanup` (or the DBA) drops the tables afterward.
 
-From a test, `Verifier.run(connection, dbSupport)` runs the same checks
+From a test, [`Verifier.run(connection, dbSupport)`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/tools/dbsupport/verify/Verifier.html#run%28java.sql.Connection,dev.visdb.seesaw.datasources.DbSupport%29) runs the same checks
 and returns the results; the H2 contract test, `VerifierH2ContractTest`,
 uses it.
 
@@ -510,6 +510,8 @@ requests that change the samples, these tools, or the library's
 
 ## Sending a report
 
-The probe's last lines link to a "DbSupport report" issue form. Paste
+The probe's last lines link to the
+[DbSupport report](https://github.com/visdb-dev/seesaw/issues/new?template=dbsupport-report.yml)
+issue form. Paste
 `report.md` there and attach `facts.json`; no Java is needed. A maintainer
 turns reports into sample updates.

@@ -52,8 +52,14 @@ import static java.lang.System.Logger.Level.WARNING;
  * Known gaps: none found. Not checked: the {@code TIME_TRUNCATE_FRACTIONAL}
  * SQL mode, which truncates instead of rounding; MariaDB Connector/J on a
  * MySQL server.
+ * <p>
+ * {@code final} because it is a sample: it may be moved to a registered
+ * package, and this copy removed; see
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
+ * From sample to registered creator</a>.
+ * In your own copy, remove {@code final} if you want to extend it.
  */
-public class MySqlDbSupport extends DbSupportBase {
+public final class MySqlDbSupport extends DbSupportBase {
   private static final System.Logger logger
       = System.getLogger(MySqlDbSupport.class.getName());
 

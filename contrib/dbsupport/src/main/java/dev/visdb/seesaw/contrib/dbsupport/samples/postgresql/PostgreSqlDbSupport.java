@@ -45,8 +45,14 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * Known gaps: reading a TIME of 24:00:00 gives 23:59:59.999999999
  * (issue #110). Not checked: TIME and TIMESTAMP WITH TIME ZONE,
  * PostgreSQL look-alikes (the creator refuses them).
+ * <p>
+ * {@code final} because it is a sample: it may be moved to a registered
+ * package, and this copy removed; see
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
+ * From sample to registered creator</a>.
+ * In your own copy, remove {@code final} if you want to extend it.
  */
-public class PostgreSqlDbSupport extends DbSupportBase {
+public final class PostgreSqlDbSupport extends DbSupportBase {
   /**
    * @param sharedConnection the application's shared connection
    */

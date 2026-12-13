@@ -69,8 +69,14 @@ import static java.lang.System.Logger.Level.WARNING;
  * <p>
  * Known gaps: none found. Not checked: TIMESTAMP WITH (LOCAL) TIME ZONE,
  * Oracle versions before 18.
+ * <p>
+ * {@code final} because it is a sample: it may be moved to a registered
+ * package, and this copy removed; see
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
+ * From sample to registered creator</a>.
+ * In your own copy, remove {@code final} if you want to extend it.
  */
-public class OracleDbSupport extends DbSupportBase {
+public final class OracleDbSupport extends DbSupportBase {
   private static final System.Logger logger
       = System.getLogger(OracleDbSupport.class.getName());
 

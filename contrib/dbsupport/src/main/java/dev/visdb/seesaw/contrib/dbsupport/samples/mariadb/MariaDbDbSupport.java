@@ -43,8 +43,14 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * Known gaps: none found. Not checked: the {@code TIME_ROUND_FRACTIONAL}
  * SQL mode, which rounds instead of truncating; MySQL Connector/J, which
  * {@link MariaDbDbSupportCreator} never sees (it reports "MySQL").
+ * <p>
+ * {@code final} because it is a sample: it may be moved to a registered
+ * package, and this copy removed; see
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
+ * From sample to registered creator</a>.
+ * In your own copy, remove {@code final} if you want to extend it.
  */
-public class MariaDbDbSupport extends DbSupportBase {
+public final class MariaDbDbSupport extends DbSupportBase {
   /**
    * @param sharedConnection the application's shared connection
    */
