@@ -66,6 +66,13 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
  * Database specific operations and access mechanisms.
  * An implementation manages and uses a {@code sharedConnection},
  * See {@link dev.visdb.seesaw.utils.SsUtils#dbSupport()} for best access method.
+ * <p>
+ * {@link dev.visdb.seesaw.datasources.products.DbSupportFactory} picks one by the
+ * database's product name; see {@link dev.visdb.seesaw.datasources.products}.
+ * H2's is built in. For other databases see the
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md">DbSupport
+ * samples</a>, and check an installation with
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>.
  */
 // This needs work, clean up. It evolved as someplace to put stuff that
 // shouldn't be in mainline code; and it provides a way to find out where those
@@ -231,7 +238,9 @@ public interface DbSupport {
    * What the database stores when a TIME or TIMESTAMP rounds up to the
    * end of the day; for example 23:59:59.96 in a TIME(1). This matters
    * only when {@link #fractionRounding(JDBCType)} rounds up; a truncating
-   * database never reaches the end of the day. DbSupportProbe check P4
+   * database never reaches the end of the day.
+   * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#the-checks">DbSupportProbe</a>
+   * check P4
    * reports it, facts {@code time.midnight} and {@code timestamp.midnight}.
    * <p>
    * Called by {@link #columnInfo(ResultSetMetaData, int)}. Applications and

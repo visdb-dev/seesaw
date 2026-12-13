@@ -33,7 +33,8 @@ import static java.lang.System.Logger.Level.WARNING;
  *                  position = 500)
  * }
  * Then run DbSupportVerify with {@code --creator} against your server; see
- * the seesaw-tools README, "Samples".
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#samples">seesaw-tools
+ * README, Samples</a>.
  * <p>
  * <b>Versions.</b> This creator decides which server versions get which
  * class; {@code position} plays no part in that, it only orders creators.
@@ -52,9 +53,16 @@ import static java.lang.System.Logger.Level.WARNING;
  * If an older version behaves differently, lower the constants to cover it
  * and choose another class for it in step 4, for example
  * {@code if (compare(major, minor, X, Y) < 0) return new OldDerbyDbSupport(conn);}.
- * Each message ends with a link to the samples' README, "Versions".
+ * Each message ends with a link to the samples' README,
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions">Versions</a>.
+ * <p>
+ * {@code final} because it is a sample: it may be moved to a registered
+ * package, and this copy removed; see
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
+ * From sample to registered creator</a>.
+ * In your own copy, remove {@code final} if you want to extend it.
  */
-public class DerbyDbSupportCreator implements DbSupportCreator {
+public final class DerbyDbSupportCreator implements DbSupportCreator {
   private static final System.Logger logger
       = System.getLogger(DerbyDbSupportCreator.class.getName());
 

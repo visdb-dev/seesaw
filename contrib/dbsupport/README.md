@@ -1,16 +1,16 @@
 # DbSupport samples
 
-SeeSaw asks a `DbSupport` how the database differs from what JDBC
+SeeSaw asks a [`DbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/DbSupport.html) how the database differs from what JDBC
 promises: how to number rows, how it rounds, whether its driver reads
-`java.time`. `DbSupportFactory` finds one by the database's product name.
-H2's is built in; for other databases it uses `DbSupportBase` defaults and
+`java.time`. [`DbSupportFactory`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/DbSupportFactory.html) finds one by the database's product name.
+H2's is built in; for other databases it uses [`DbSupportBase`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/DbSupportBase.html) defaults and
 logs an ERROR.
 
 This directory has **samples**: a `DbSupport` and its creator for a
-database, written from what `DbSupportProbe` found and checked with
-`DbSupportVerify`. They are not registered, so SeeSaw never picks one by
+database, written from what [`DbSupportProbe`](../../seesaw-tools/README.md) found and checked with
+[`DbSupportVerify`](../../seesaw-tools/README.md#dbsupportverify). They are not registered, so SeeSaw never picks one by
 itself. They are provided as is; see the
-[samples package](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/package-info.java).
+[samples package](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/contrib/dbsupport/samples/package-summary.html).
 
 | Database | Id | Status | Checked on | Source | Probe results |
 |---|---|---|---|---|---|
@@ -32,6 +32,8 @@ of each has a saved probe result, and so do the older server versions.
 ## Using a sample
 
 1. Copy the `DbSupport` class and its creator into your application.
+   They are `final` because a sample may later move to a registered
+   package; in your copy, remove `final` if you want to extend them.
 2. Add the `@ServiceProvider` line from the creator's javadoc, with a
    position below 1000, so your creator is tried first.
 3. Once at each site, run `DbSupportVerify --creator <your creator>`
@@ -88,7 +90,7 @@ With `oracle.jdbc.J2EE13Compliant` off, its default, the Oracle driver's
 columns instead of `java.sql.Timestamp`. SeeSaw's combo box keys and
 display, SyncManager keys and conflict values then go wrong. SeeSaw
 doesn't work around it, and doesn't change your driver's settings;
-`OracleDbSupport`'s constructor checks it, and if it's off logs an
+[`OracleDbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/contrib/dbsupport/samples/oracle/OracleDbSupport.html)'s constructor checks it, and if it's off logs an
 ERROR, prints it to stderr and throws `IllegalStateException`. Turn it
 on, either way:
 
@@ -116,3 +118,5 @@ yourself, see [seesaw-tools, Samples](../../seesaw-tools/README.md#samples).
 
 Run `DbSupportProbe` against it and send the report; see
 [seesaw-tools, Sending a report](../../seesaw-tools/README.md#sending-a-report).
+To send a new sample or a fix to one, see
+[CONTRIBUTING.md, DbSupport](../../CONTRIBUTING.md#dbsupport).

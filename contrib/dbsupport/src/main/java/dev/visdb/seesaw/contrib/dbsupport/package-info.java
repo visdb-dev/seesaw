@@ -87,7 +87,9 @@
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions">README,
  * Versions</a>.
  * <p>
- * <b>Evidence.</b> Each sample implements what DbSupportProbe found;
+ * <b>Evidence.</b> Each sample implements what
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md">DbSupportProbe</a>
+ * found;
  * the saved results are in
  * <a href="https://github.com/visdb-dev/seesaw/tree/main/contrib/dbsupport/probe-results">contrib/dbsupport/probe-results</a>,
  * one directory per database id.

@@ -1,0 +1,60 @@
+# Wiki candidates
+
+Material for the [wiki](https://github.com/visdb-dev/seesaw/wiki), collected
+until its pages are written. One line each, with where the details are now.
+Move an item to the wiki, then delete its line.
+
+## SsComponents
+
+- The existing components, and how to build a new one.
+
+## Databases (one page per database)
+
+Each page: status (built in, sample, unsupported), versions checked and
+reported by users, quirks seen, driver settings. Today's status table is in
+[contrib/dbsupport/README.md](../contrib/dbsupport/README.md).
+
+- **H2**: built in; `ROWNUM()` numbers in index order when only indexed
+  columns are selected, fixed with a `t.*` subquery (`H2DbSupport`).
+- **HSQLDB**: DECIMAL rounds HALF_DOWN; 2.3.6 fails java.time, so the
+  sample's minimum is 2.4 (`probe-results/hsqldb/`).
+- **Derby**: no java.time from the driver; numbers rows in primary key
+  index order when only key columns are selected (`probe-results/derby/`).
+- **PostgreSQL**: TIME 24:00:00 reads back as 23:59:59.999999999
+  ([#110](https://github.com/visdb-dev/seesaw/issues/110)); look-alikes
+  (CockroachDB, Redshift, YugabyteDB, Greenplum) report "PostgreSQL" and
+  are rejected by the sample's creator.
+- **MySQL**: Connector/J reports scale 0 for TIME(n) and DATETIME(n); the
+  sample takes fraction digits from the precision. Numbers rows in index
+  order without the `t.*` subquery.
+- **MariaDB**: use MariaDB Connector/J; MySQL's driver on a MariaDB server
+  reports "MySQL" and the MySQL sample throws.
+- **Oracle**: needs `oracle.jdbc.J2EE13Compliant=true`
+  ([contrib/dbsupport, Oracle driver setting](../contrib/dbsupport/README.md#oracle-driver-setting));
+  before 23 there is no BOOLEAN type.
+- **SQL Server, SQLite, DuckDB**: unsupported, no scroll-insensitive
+  updatable result sets ([#105](https://github.com/visdb-dev/seesaw/issues/105),
+  [#113](https://github.com/visdb-dev/seesaw/issues/113),
+  [#114](https://github.com/visdb-dev/seesaw/issues/114)).
+- **Db2**: not probed yet ([#117](https://github.com/visdb-dev/seesaw/issues/117)).
+
+## Tutorial: supporting a new database
+
+Outline, from [seesaw-tools/README.md](../seesaw-tools/README.md) and
+[CONTRIBUTING.md](../CONTRIBUTING.md#dbsupport):
+
+1. Run DbSupportProbe; read "Needs attention" in the report.
+2. Fix what it found, using the README's "Fix:" sections; finish the draft.
+3. Check the draft with DbSupportVerify `--draft`, then `--creator`.
+4. Register it in the application (position below 1000).
+5. Send the report, or a sample pull request.
+
+## FAQ candidates
+
+- Why does SeeSaw stop at startup instead of running with a warning?
+  (A misconfigured driver or a too-old server gives wrong results; see
+  [NOTES/dbsupport-design.md](dbsupport-design.md#what-a-creator-does).)
+- My database isn't listed; can I use SeeSaw? (`DbSupportBase` defaults,
+  an ERROR in the log; run the probe.)
+- Why aren't the samples registered? (They're checked only on the
+  versions named; an application adopts one deliberately.)

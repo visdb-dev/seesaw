@@ -21,8 +21,21 @@
  * It looks in {@code SS/DbSupport/<exact product name>}, then
  * {@code SS/DbSupport/<id>}, a short lowercase id such as {@code sqlserver},
  * then {@code SS/DbSupport/any}. If no creator matches, a plain
- * {@code DbSupportBase} with default behavior is used.
- * H2 is supported out of the box ({@code H2DbSupport}).
+ * {@code DbSupportBase} with default behavior is used and an ERROR is logged
+ * (issue <a href="https://github.com/visdb-dev/seesaw/issues/116">116</a> asks
+ * whether that should throw instead).
+ * H2 is supported out of the box ({@code H2DbSupport}). For PostgreSQL, MySQL,
+ * MariaDB, Oracle, HSQLDB and Derby there are samples to copy; see the
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md">contrib/dbsupport
+ * README</a>.
+ * <h2>Checking an installation</h2>
+ * Run DbSupportVerify once at each site, against the production database
+ * and with the application's JDBC driver and driver settings, and again
+ * after upgrading the database, the driver or SeeSaw. It checks that the
+ * {@code DbSupport} the factory picks is the one you expect and that its
+ * answers match the database; see
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">seesaw-tools
+ * README, Checking an installation</a>.
  *
  * <h2>Adding a database</h2>
  * Extend {@code DbSupportBase}, write a {@code DbSupportCreator} that returns it,
@@ -30,7 +43,10 @@
  * {@code @ServiceProvider(path = "SS/DbSupport/<id>",
  * service = DbSupportCreator.class, position = 500)}; an application's creator
  * always takes a position below 1000. {@code H2DbSupportCreator} is the model to
- * copy. See {@code DbSupportCreator} for the lookup order, what a creator checks
+ * copy, along with the samples. To write one for a new database, start with
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md">DbSupportProbe</a>,
+ * which drafts it.
+ * See {@code DbSupportCreator} for the lookup order, what a creator checks
  * (product, server version, driver), and the position ranges.
  *
  * <h2>DbOps base classes</h2>

@@ -16,7 +16,8 @@ import java.sql.JDBCType;
  * What the database stores when a TIME or TIMESTAMP rounds up to the end
  * of the day; for example 23:59:59.96 in a TIME(1), which rounds to
  * 24:00:00. See {@link DbSupport#endOfDayRounding(JDBCType)}.
- * DbSupportProbe check P4 measures it, facts {@code time.midnight} and
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#the-checks">DbSupportProbe</a>
+ * check P4 measures it, facts {@code time.midnight} and
  * {@code timestamp.midnight}.
  * <p>
  * Truncating databases have no answer: a value that is rounded down never

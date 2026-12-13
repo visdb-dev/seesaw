@@ -44,8 +44,14 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * with these facts; 2.3.6 fails java.time. Not checked: file and
  * server modes (the probe used an in-memory database), compatibility modes
  * such as {@code sql.syntax_ora}.
+ * <p>
+ * {@code final} because it is a sample: it may be moved to a registered
+ * package, and this copy removed; see
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
+ * From sample to registered creator</a>.
+ * In your own copy, remove {@code final} if you want to extend it.
  */
-public class HsqldbDbSupport extends DbSupportBase {
+public final class HsqldbDbSupport extends DbSupportBase {
   /**
    * @param sharedConnection the application's shared connection
    */
