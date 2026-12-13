@@ -1,0 +1,67 @@
+name: DbSupport report
+description: Send what DbSupportProbe found about a database. No Java needed.
+title: "DbSupport report: <database> <version>"
+labels: ["dbsupport"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for running DbSupportProbe. Paste its `report.md` below and attach
+        `facts.json` (drag it into the last box). How to run the probe:
+        [seesaw-tools README](https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md).
+        A maintainer adds the `db:<id>` label and turns reports into sample updates.
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      description: The "Database id" line in the report's Environment table.
+      options:
+        - h2
+        - hsqldb
+        - derby
+        - postgresql
+        - mysql
+        - mariadb
+        - oracle
+        - sqlserver
+        - db2
+        - sqlite
+        - duckdb
+        - other (name it below)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Server version
+      description: As the report's Environment table shows it.
+      placeholder: "17.12"
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: JDBC driver and version
+      placeholder: "PostgreSQL JDBC Driver 42.7.15"
+    validations:
+      required: true
+  - type: input
+    id: variant
+    attributes:
+      label: Fork, cloud service or other variant
+      description: For example Amazon Aurora, Azure SQL, CockroachDB, or a database not in the list above. Leave empty for the plain product.
+  - type: textarea
+    id: report
+    attributes:
+      label: report.md
+      description: |
+        Paste the whole file. GitHub limits an issue to 65,536 characters;
+        if submitting is refused as too long, attach report.md in the box
+        below instead and write "attached" here.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: facts.json and notes
+      description: Attach facts.json here (drag and drop). Add anything else that matters, such as driver settings you use.

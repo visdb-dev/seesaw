@@ -1,0 +1,138 @@
+# Contributing to SeeSaw
+
+Thanks for helping. This page says where things go and what a pull
+request needs. The DbSupport section covers database support, which
+has its own tools and process.
+
+## Questions, bugs and ideas
+
+- **Questions** about using SeeSaw: ask in
+  [Discussions](https://github.com/visdb-dev/seesaw/discussions).
+- **Bugs**: open a [Bug report](https://github.com/visdb-dev/seesaw/issues/new?template=bug-report.yml).
+  Give the SeeSaw version, the JDK, and the database and driver if one is
+  involved, and include the exception and its stack trace.
+- **Ideas**: open a [Feature request](https://github.com/visdb-dev/seesaw/issues/new?template=feature-request.yml).
+  Describe the problem first; the solution can come later.
+- **Database reports** from DbSupportProbe: see [DbSupport](#dbsupport) below.
+
+## Building
+
+[IDE_SETUP.md](IDE_SETUP.md) has the JDK and Maven versions, the build
+commands and IDE setup. From the top of a checkout:
+
+```sh
+mvn -DskipTests install
+mvn verify
+```
+
+## Pull requests
+
+- Keep a pull request to one subject, in a few logical commits.
+- Add or update tests for what you change. CI runs `mvn verify`.
+- **Behavior changes.** Anything an application would notice (a new
+  default, a new exception, a changed message, a component that renders
+  differently) goes in [NOTES/NEXT_RELEASE](NOTES/NEXT_RELEASE), in the
+  same pull request. Applications built on SeeSaw read it before
+  upgrading.
+- Public API gets javadoc. How-to material that changes with the tools
+  goes in the module's README, and the javadoc links to it.
+
+## DbSupport
+
+SeeSaw asks a [`DbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/DbSupport.html)
+how a database differs from what JDBC promises. H2's is built in. For
+other databases there are samples in
+[contrib/dbsupport](contrib/dbsupport/README.md), written from what
+[DbSupportProbe](seesaw-tools/README.md) found and checked with
+[DbSupportVerify](seesaw-tools/README.md#dbsupportverify). The design and
+its reasons are in [NOTES/dbsupport-design.md](NOTES/dbsupport-design.md).
+
+There are two ways to help, depending on what you have.
+
+### Send a probe report (no Java needed)
+
+If you can reach a database, run DbSupportProbe against it (see
+[seesaw-tools, Build and run](seesaw-tools/README.md#build-and-run)). Its
+last lines link to the
+[DbSupport report](https://github.com/visdb-dev/seesaw/issues/new?template=dbsupport-report.yml)
+form: paste `report.md` there and attach `facts.json`. Reports are most
+useful for a database or version that the
+[samples table](contrib/dbsupport/README.md) doesn't list, a fork or
+cloud variant, or a sample that fails DbSupportVerify on your version.
+
+A maintainer adds the `db:<id>` label and turns reports into sample
+updates.
+
+### Send a sample, or a change to one (pull request)
+
+A pull request that adds or changes a sample in
+`contrib/dbsupport/src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/<id>/`
+includes, in its description:
+
+- the probe report (`report.md`) for each version claimed, and its
+  `facts.json` committed under
+  [contrib/dbsupport/probe-results/&lt;id&gt;/](contrib/dbsupport/probe-results/)
+  (DbSupportProbe `--save-to` writes it there);
+- the output of `DbSupportVerify --creator <your creator>` for each
+  version claimed: every check passes, or is not applicable;
+- the database and driver versions, and any driver settings needed.
+
+Reviewers check the creator against this list. The existing samples
+follow it; [PostgreSqlDbSupportCreator](contrib/dbsupport/src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/postgresql/PostgreSqlDbSupportCreator.java)
+is a good one to copy.
+
+1. **Identity.** It checks the product name, and anything else needed
+   to tell look-alikes apart (PostgreSQL forks, MySQL's driver on a
+   MariaDB server). Not its database: return null, with a WARNING if
+   the product name claimed it.
+2. **Versions.** `MINIMUM`, `OLDEST` and `NEWEST` constants, used as
+   described in
+   [contrib/dbsupport, Versions](contrib/dbsupport/README.md#versions).
+   Below `MINIMUM` it throws.
+3. **Driver.** If the driver is misconfigured so that SeeSaw would give
+   wrong results (Oracle's `J2EE13Compliant`), it logs an ERROR, prints it
+   to stderr and throws `IllegalStateException`. It never changes the
+   application's driver settings and never works around them.
+4. **Messages.** Every ERROR, WARNING or exception it produces says what
+   is wrong and how to fix it, and ends with a link to the README section
+   that explains it.
+5. **No registration.** Samples have no `@ServiceProvider`; the javadoc
+   shows the line an application adds, with a position below 1000.
+6. **Final.** The `DbSupport` and creator classes are `final`; see
+   [From sample to registered creator](#from-sample-to-registered-creator).
+
+The database's row in the table in
+[contrib/dbsupport/README.md](contrib/dbsupport/README.md) and in the
+[contrib.dbsupport package](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/contrib/dbsupport/package-summary.html)
+javadoc is updated in the same pull request.
+
+### From sample to registered creator
+
+No creator is registered yet
+([#123](https://github.com/visdb-dev/seesaw/issues/123)). A registered
+creator lives in `dev.visdb.seesaw.contrib.dbsupport.<id>`, has a
+`@ServiceProvider` position from 5000 to 6999, and is picked by
+DbSupportFactory without the application doing anything. Promoting a
+sample needs:
+
+- DbSupportVerify passes on at least one named database and driver
+  version, recorded in the class javadoc;
+- CI runs the verifier for that database, embedded or in a container.
+  Where CI can't (Db2, licensed servers), two independent probe reports
+  that agree;
+- the creator rejects versions and forks it wasn't verified against;
+- a [NOTES/NEXT_RELEASE](NOTES/NEXT_RELEASE) entry, since a registered
+  creator changes behavior for every application on that database.
+
+Promotion moves the classes: the `samples.<id>` package is removed in the
+same pull request, and the samples table lists the database as
+registered. Applications that copied the sample keep working; their copy,
+registered below 1000, is still tried first.
+
+The sample classes are `final`, because they may be moved or removed.
+The registered classes, and an application's own copy, can drop the
+`final` if they are meant to be extended.
+
+After promotion, a report that a new database version fails becomes an
+issue labeled `db:<id>`. The fix widens the creator's version check or
+adds a class for that version.
