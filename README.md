@@ -5,8 +5,20 @@
 
 For developing in Eclipse, NetBeans, IntelliJ IDEA, or VS Code, see [IDE_SETUP.md](IDE_SETUP.md).
 
-Databases other than H2: see the DbSupport samples in
-[contrib/dbsupport](contrib/dbsupport/README.md).
+## Databases
+
+SeeSaw supports H2 out of the box. For other databases, a
+[`DbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/DbSupport.html)
+describes how the database differs from what JDBC promises; see the samples for
+PostgreSQL, MySQL, MariaDB, Oracle, HSQLDB and Derby in
+[contrib/dbsupport](contrib/dbsupport/README.md). Run
+[DbSupportVerify](seesaw-tools/README.md#checking-an-installation) once at each
+site, against the production database and driver. For a database that isn't
+listed, run [DbSupportProbe](seesaw-tools/README.md) and send its report; see
+[CONTRIBUTING.md](CONTRIBUTING.md#dbsupport).
+
+Questions go to [Discussions](https://github.com/visdb-dev/seesaw/discussions);
+bugs and ideas to [issues](https://github.com/visdb-dev/seesaw/issues/new/choose).
 
 ## Running the Demo (Standalone)
 

@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in SeeSaw doesn't work as documented.
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: SeeSaw version
+      description: A release, or the commit if you build from source.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: JDK, OS, database and driver
+      placeholder: "JDK 25, Linux, H2 2.5.252"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Include any exception and stack trace, and the log lines around it.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce
+      description: Steps, or a small program. The demo's examples are a good starting point.
