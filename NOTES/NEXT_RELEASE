@@ -522,3 +522,12 @@ behavior is unchanged (note for SwingSet).
 
 DbSupportVerify --creator reports V0 FAIL when the creator throws, and
 stops; V7 is n/a for BOOLEAN on a database without one (Oracle before 23).
+
+A DATE, TIME or TIMESTAMP value the database holds that java.time can't,
+such as MySQL's zero date 0000-00-00 or a TIME of 24:00:00 (#110), reads
+as null and is logged at WARNING; RowSetOps.unheldText gives the
+database's text, and a date/time field shows a warning such as
+"ship_date: DB holds 0000-00-00". Before, a zero date failed the read,
+and a 24:00:00 TIME read as 23:59:59.999999999 or 00:00 depending on the
+driver. A bound date/time field with a year before 0001 or after 9999 is
+an error.

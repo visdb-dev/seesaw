@@ -114,6 +114,7 @@
  * <tr><td>Error</td><td>{@code ship_date: 02/30/2020 is not a valid date}</td></tr>
  * <tr><td>Error</td><td>{@code ship_date: DATE drops the time}</td></tr>
  * <tr><td>Error</td><td>{@code ship_date: year 0000, min 0001}</td></tr>
+ * <tr><td>Warning</td><td>{@code ship_date: DB holds 0000-00-00}</td></tr>
  * <tr><td>Warning</td><td>{@code updated: 6 second decimals, max 3; DB rounds}</td></tr>
  * <tr><td>Warning</td><td>{@code updated: 4 second decimals, max 3; DB truncates}</td></tr>
  * <tr><td>Warning</td><td>{@code ship_time: 2 second decimals, max 1; DB stores 24:00:00}</td></tr>
@@ -128,7 +129,9 @@
  * converter can throw it to get the same messages.
  * <p>
  * A date before 0001 or after 9999 is an error when bound; databases
- * reject or change it.
+ * reject or change it. A value the database holds that java.time can't,
+ * such as MySQL's zero date or a TIME of 24:00:00, shows as an empty field
+ * with a warning; nothing is written unless the user enters a value.
  *
  * <h2>Formatter factories</h2>
  * Each field gets its formatters from a formatter factory. {@code FormatterFactory}

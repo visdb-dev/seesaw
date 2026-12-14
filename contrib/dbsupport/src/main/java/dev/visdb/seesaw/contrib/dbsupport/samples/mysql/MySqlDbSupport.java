@@ -53,6 +53,14 @@ import static java.lang.System.Logger.Level.WARNING;
  * SQL mode, which truncates instead of rounding; MariaDB Connector/J on a
  * MySQL server.
  * <p>
+ * Zero dates: MySQL 8 rejects {@code 0000-00-00} by default, but older data
+ * or a loose {@code sql_mode} can hold them. Connector/J then throws on
+ * read ({@code zeroDateTimeBehavior=EXCEPTION}, the default); SeeSaw reads
+ * such a value as null and a date/time field warns "DB holds 0000-00-00",
+ * see {@code RowSetOps.unheldText}. To read zero dates as plain nulls
+ * instead, add {@code zeroDateTimeBehavior=CONVERT_TO_NULL} to the JDBC URL;
+ * then SeeSaw can't tell them from NULL.
+ * <p>
  * {@code final} because it is a sample: it may be moved to a registered
  * package, and this copy removed; see
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,

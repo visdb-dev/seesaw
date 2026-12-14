@@ -44,6 +44,12 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * SQL mode, which rounds instead of truncating; MySQL Connector/J, which
  * {@link MariaDbDbSupportCreator} never sees (it reports "MySQL").
  * <p>
+ * Zero dates: MariaDB's default {@code sql_mode} accepts {@code 0000-00-00}
+ * (probe P8). SeeSaw reads it as null and a date/time field warns
+ * "DB holds 0000-00-00", see {@code RowSetOps.unheldText}; nothing is written
+ * unless the user enters a date. To keep them out, add
+ * {@code NO_ZERO_DATE} and a strict mode to the server's {@code sql_mode}.
+ * <p>
  * {@code final} because it is a sample: it may be moved to a registered
  * package, and this copy removed; see
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
