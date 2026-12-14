@@ -266,6 +266,19 @@ public class DateTimeFieldTest {
     });
   }
 
+  /** Years 0001 to 9999 fit any database. */
+  @Test
+  void testYearRange() {
+    assertEquals(OK, DateTimeField.checkYear("col", LocalDate.of(1, 1, 1)).severity());
+    assertEquals(OK, DateTimeField.checkYear("col", LocalDate.of(9999, 12, 31)).severity());
+    assertEquals(OK, DateTimeField.checkYear("col", LocalTime.MIDNIGHT).severity());
+    ValidationCheck check = DateTimeField.checkYear("col", LocalDate.of(0, 1, 1));
+    assertEquals(ERROR, check.severity());
+    assertEquals("col: year 0000, min 0001", check.msg());
+    check = DateTimeField.checkYear("col", LocalDateTime.of(10000, 1, 1, 0, 0));
+    assertEquals("col: year 10000, max 9999", check.msg());
+  }
+
   /** On H2: a TIME clamps, a TIMESTAMP carries into the next day. */
   @Test
   void testEndOfDayH2() throws Exception {
