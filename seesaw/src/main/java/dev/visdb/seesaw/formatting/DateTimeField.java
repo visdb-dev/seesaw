@@ -250,9 +250,21 @@ abstract public class DateTimeField extends Field {
    * <p>
    * A warning if the format has a fraction of second and the value has
    * more digits than it shows; an edit would drop them.
+   * <p>
+   * A warning, not an error, if the field is empty because the database
+   * holds a value java.time can't, such as {@code 0000-00-00} or
+   * {@code 24:00:00}, see {@link RowSetOps#unheldText(javax.sql.RowSet, int)};
+   * nothing is written unless the user enters a value. An error would keep
+   * focus in the field until a value is entered.
    */
   @Override
   public ValidationCheck componentValidate() {
+    if (getValue() == null && getRowSet() != null && getColumnIndex() > 0) {
+      Optional<String> unheld = RowSetOps.unheldText(getRowSet(), getColumnIndex());
+      if (unheld.isPresent())
+        return ValidationCheck.warning(sf("%s: DB holds %s", getDisplayColumnName(),
+                                          unheld.get()));
+    }
     ValidationCheck check = super.componentValidate();
     if (check.isError())
       return check;

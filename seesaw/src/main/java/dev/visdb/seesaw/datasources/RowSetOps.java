@@ -562,6 +562,12 @@ public class RowSetOps {
    * Steps 1 and 2 are skipped if {@link DbSupport#supportsJavaTime()} is false.
    * The step that works is logged, INFO, for each row set and column;
    * again only if the step changes, for example on the insert row.
+   * <p>
+   * A value the database holds but java.time can't, such as MySQL's zero
+   * date {@code 0000-00-00} or a TIME of {@code 24:00:00}, reads as null;
+   * {@link #unheldText(RowSet, int)} then gives the database's text, and a
+   * WARNING is logged. A driver may read 24:00:00 as 23:59:59.999999999
+   * or as 00:00, so a TIME's text that starts with "24:" is checked first.
    * @param rowSet row set
    * @param columnIndex column, starting at 1
    * @return the value
@@ -578,6 +584,11 @@ public class RowSetOps {
       default -> LocalDateTime.class;
     };
     ReadSteps steps = readSteps(rowSet);
+    if (jdbcType == JDBCType.TIME) {
+      String text = rowSet.getString(columnIndex);
+      if (text != null && text.strip().startsWith("24:"))
+        return steps.unheld(rowSet, columnIndex, text);
+    }
     Temporal t = null;
     int step = 0;
     boolean javaTimeOK = supportsJavaTime();
@@ -614,9 +625,23 @@ public class RowSetOps {
       }
     }
     if (step == 0) {
-      t = DateTime.toJavaTime(rowSet.getObject(columnIndex), jdbcType);
-      step = 4;
+      try {
+        t = DateTime.toJavaTime(rowSet.getObject(columnIndex), jdbcType);
+        step = 4;
+      } catch (SQLException | RuntimeException ex) {
+        String text = rowSet.getString(columnIndex);
+        if (text == null)
+          throw ex;
+        return steps.unheld(rowSet, columnIndex, text);
+      }
     }
+    if (t == null && step != 3) {
+      // A driver may read a zero date as null.
+      String text = rowSet.getString(columnIndex);
+      if (text != null)
+        return steps.unheld(rowSet, columnIndex, text);
+    }
+    steps.unheld.remove(columnIndex);
     steps.logStep(rowSet, columnIndex, step);
     return t == null ? null : convertToType(t, type);
   }
@@ -743,10 +768,46 @@ public class RowSetOps {
                              : DbSupport.parseIsoDateTime(text, jdbcType);
   }
 
-  /** For each row set: whether typed getObject is supported, the logged steps. */
+  /**
+   * The database's text for the current row's value of a DATE, TIME or
+   * TIMESTAMP column that java.time can't hold, such as {@code 0000-00-00}
+   * or {@code 24:00:00}; {@link #readColumn(RowSet, int)} reads it as null.
+   * @param rowSet row set
+   * @param columnIndex column, starting at 1
+   * @return the text, or empty if the last read of the column on this row
+   *         was not such a value
+   */
+  public static Optional<String> unheldText(RowSet rowSet, int columnIndex) {
+    ReadSteps steps = rowSet == null ? null : readSteps.get(rowSet);
+    Unheld u = steps == null ? null : steps.unheld.get(columnIndex);
+    if (u == null)
+      return Optional.empty();
+    try {
+      return rowSet.getRow() == u.row() ? Optional.of(u.text()) : Optional.empty();
+    } catch (SQLException ex) {
+      return Optional.empty();
+    }
+  }
+
+  private record Unheld(int row, String text) {}
+
+  /**
+   * For each row set: whether typed getObject is supported, the logged
+   * steps, and the values java.time can't hold.
+   */
   private static class ReadSteps {
     volatile boolean typedGetObjectUnsupported;
     private final Map<Integer, Integer> logged = new ConcurrentHashMap<>();
+    private final Map<Integer, Unheld> unheld = new ConcurrentHashMap<>();
+
+    /** Remember the text of a value java.time can't hold; return null. */
+    Object unheld(RowSet rowSet, int columnIndex, String text) throws SQLException {
+      Unheld u = new Unheld(rowSet.getRow(), text);
+      if (!u.equals(unheld.put(columnIndex, u)))
+        logger.log(WARNING, () -> sf("%s column %d row %d: DB holds %s, read as null",
+                                     SsUtils.objectID(rowSet), columnIndex, u.row(), text));
+      return null;
+    }
 
     void logStep(RowSet rowSet, int columnIndex, int step) {
       Integer prev = logged.put(columnIndex, step);
