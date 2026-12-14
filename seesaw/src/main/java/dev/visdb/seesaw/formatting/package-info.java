@@ -81,7 +81,10 @@
  * truncates or rounds a value. A value that does not fit the application's
  * limits is an error. For the column's limits, too many integer digits is an
  * error, but too many fraction digits is not: the value is sent to the
- * database, which typically rounds it. The display rounds half up.
+ * database, which rounds or truncates it as the column's
+ * {@link dev.visdb.seesaw.datasources.ColumnInfo#rounding() rounding} says.
+ * The display format shows what the database will store: it rounds the
+ * same way, or half up if the rounding is not known.
  *
  * <h2>Validation messages</h2>
  * A field's checks return a
@@ -91,8 +94,15 @@
  * {@link dev.visdb.seesaw.utils.SsComponent#getDisplayColumnName()}, then
  * says what is wrong, with the limit after "max". A limit set by the
  * application, or a value that would lose a whole part, is an error. Losing
- * only low order digits to the column is a warning, with "DB rounds"; the
- * value is still sent to the database. For example:
+ * only low order digits to the column is a warning that says what the
+ * database does with them, from the column's
+ * {@link dev.visdb.seesaw.datasources.ColumnInfo ColumnInfo}: "DB rounds",
+ * "DB truncates", or "DB may round" if not known; the value is still sent
+ * to the database. A time that would round up to midnight says what the
+ * database stores, see
+ * {@link dev.visdb.seesaw.datasources.DbSupport#endOfDayRounding
+ * endOfDayRounding}, or is an error if the database rejects it.
+ * For example:
  * <table class="striped">
  * <caption>Messages</caption>
  * <thead><tr><th>Severity</th><th>Message</th></tr></thead>
@@ -103,7 +113,11 @@
  * <tr><td>Warning</td><td>{@code price: 3 decimals, max 2; DB rounds}</td></tr>
  * <tr><td>Error</td><td>{@code ship_date: 02/30/2020 is not a valid date}</td></tr>
  * <tr><td>Error</td><td>{@code ship_date: DATE drops the time}</td></tr>
+ * <tr><td>Error</td><td>{@code ship_date: year 0000, min 0001}</td></tr>
  * <tr><td>Warning</td><td>{@code updated: 6 second decimals, max 3; DB rounds}</td></tr>
+ * <tr><td>Warning</td><td>{@code updated: 4 second decimals, max 3; DB truncates}</td></tr>
+ * <tr><td>Warning</td><td>{@code ship_time: 2 second decimals, max 1; DB stores 24:00:00}</td></tr>
+ * <tr><td>Error</td><td>{@code ship_time: 2 second decimals, max 1; DB rejects a time that rounds to midnight}</td></tr>
  * </tbody>
  * </table>
  * "format mismatch" is for text that does not have the field's form, such as
@@ -112,6 +126,9 @@
  * {@link DateTimeConverter.InvalidDateTimeException}, whose
  * {@code reason()} follows the text in the message. A custom date/time
  * converter can throw it to get the same messages.
+ * <p>
+ * A date before 0001 or after 9999 is an error when bound; databases
+ * reject or change it.
  *
  * <h2>Formatter factories</h2>
  * Each field gets its formatters from a formatter factory. {@code FormatterFactory}

@@ -303,9 +303,36 @@ abstract public class DateTimeField extends Field {
       }
       default -> { return ValidationCheck.OK; }
     }
+    ValidationCheck year = checkYear(col, value);
+    if (year.isError())
+      return year;
     if (columnFractionDigits != null)
       return checkExcessDigits(col, value, columnFractionDigits, columnRounding,
                                columnEndOfDay);
+    return ValidationCheck.OK;
+  }
+
+  /** Every database tested stores years 0001 to 9999. */
+  static final int MIN_YEAR = 1;
+  static final int MAX_YEAR = 9999;
+
+  /**
+   * An error if the value's year is outside {@value #MIN_YEAR} to
+   * {@value #MAX_YEAR}; databases reject it or change it.
+   * @param col column name for the message
+   * @param value LocalDate, LocalTime or LocalDateTime
+   * @return the check
+   */
+  static ValidationCheck checkYear(String col, Temporal value) {
+    int year = switch (value) {
+      case LocalDateTime ldt -> ldt.getYear();
+      case LocalDate ld -> ld.getYear();
+      default -> MIN_YEAR;
+    };
+    if (year < MIN_YEAR)
+      return ValidationCheck.error(sf("%s: year %04d, min %04d", col, year, MIN_YEAR));
+    if (year > MAX_YEAR)
+      return ValidationCheck.error(sf("%s: year %d, max %d", col, year, MAX_YEAR));
     return ValidationCheck.OK;
   }
 
