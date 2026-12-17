@@ -19,9 +19,9 @@ package dev.visdb.seesaw.demo;
 enum DemoScript {
   //                  H2                         MySQL
   SUPPLIERS_AND_PARTS("suppliers_and_parts.sql", "mysql.demo-app.sql"),
-  COMPONENTS(         "tests.sql",               "mysql.demo-components.sql"),
+  COMPONENTS(         "components.sql",          "mysql.demo-components.sql"),
   /** Loads the images with H2's FILE_READ; only in the H2 dump. */
-  COMPONENTS_BLOBS(   "tests_load_blobs.sql",    null),
+  COMPONENTS_BLOBS(   "components_load_blobs.sql", null),
   DEBUG(              "debug.sql",               null),
   /** The images and the keys they go with in base_test_data. */
   DEMO_IMAGES(        "demo-images.txt",         "demo-images.txt");
