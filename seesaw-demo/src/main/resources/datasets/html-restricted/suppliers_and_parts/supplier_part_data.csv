@@ -1,0 +1,25 @@
+# Table supplier_part_data, suppliers_and_parts group, dataset html-restricted.
+# One row per line after the header. An empty field is NULL; "" is the
+# empty string; an array is "{1,2,3}"; dates and times are ISO.
+#
+# column                   type            null  note
+# supplier_part_id         INTEGER         no    primary key; new rows use supplier_part_data_seq
+# supplier_id              INTEGER         yes   references supplier_data
+# part_id                  INTEGER         yes   references part_data
+# quantity                 SMALLINT        yes
+# ship_date                DATE            yes
+# ship_time                TIME(3)         no
+# ordered                  TIMESTAMP       no
+supplier_part_id,supplier_id,part_id,quantity,ship_date,ship_time,ordered
+1,1,4,100,2003-10-20,10:27:07.392,2003-10-14 21:41:36.888082
+2,2,2,200,2003-01-01,13:12:27.337,2002-12-29 02:06:54.750897
+3,3,3,400,2003-01-05,08:24:30.178,2003-01-01 06:17:50.492522
+4,4,6,700,2004-03-15,16:09:09.076,2004-03-09 02:43:21.325557
+5,5,5,100,2004-03-25,16:43:23.51,2004-03-20 07:28:43.557558
+6,1,1,700,2003-12-12,10:17:27.363,2003-12-07 19:51:29.29141
+7,2,1,400,2004-09-15,14:15:00.308,2004-09-10 17:02:54.349485
+8,3,2,700,2003-10-15,08:39:19.011,2003-10-08 04:57:32.248154
+9,4,3,700,2003-12-12,10:29:09.28,2003-12-07 00:25:12.488743
+10,5,2,200,2003-12-12,07:46:59.923,2003-12-05 14:36:51.260089
+11,1,4,300,2003-12-12,07:07:55.068,2003-12-06 10:10:34.581206
+12,2,5,400,2003-12-12,10:11:43.386,2003-12-06 22:56:50.767333

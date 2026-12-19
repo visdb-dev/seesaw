@@ -1,0 +1,17 @@
+# Table part_data, suppliers_and_parts group, dataset html-multiline.
+# One row per line after the header. An empty field is NULL; "" is the
+# empty string; an array is "{1,2,3}"; dates and times are ISO.
+#
+# column                   type            null  note
+# part_id                  INTEGER         no    primary key; new rows use part_data_seq
+# part_name                VARCHAR(2000)   yes
+# color_code               SMALLINT        yes
+# weight                   SMALLINT        yes
+# city                     VARCHAR(2000)   yes
+part_id,part_name,color_code,weight,city
+1,Nut,0,12,London
+2,<html><big>B</big>olt<sub>2</sub>,1,17,Paris
+3,<html>Screw <tt>M6</tt> <strike>old</strike>,2,17,"<html><span color=""blue"">Rome</span>"
+4,<html>Screw <small>M4</small>,0,14,London
+5,"<html><font color=""green"">Cam</font>",2,12,<html><i>Paris</i>
+6,<html>Cog<br><small>sprocket</small>,0,19,London

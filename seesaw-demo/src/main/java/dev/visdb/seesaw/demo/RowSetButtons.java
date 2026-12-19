@@ -89,7 +89,22 @@ public abstract class RowSetButtons extends JPanel {
    */
   RowSetButtons() {
     init();
-    create();
+    if (MainClass.mainServerIsH2())
+      create();
+  }
+
+  /**
+   * The table-loop buttons use a private H2 database, see {@link H2Demo},
+   * with the global DbSupport, which is for the main server: they work only
+   * when the main server is H2 too.
+   */
+  private static void needsH2(JButton button) {
+    if (MainClass.mainServerIsH2())
+      return;
+    button.setEnabled(false);
+    button.setToolTipText("<html>Needs H2 as the main database: this button uses a private"
+                          + "<br>H2 database, and the DbSupport in use is for "
+                          + MainClass.mainServerName() + ".</html>");
   }
 
   private void outStuff() {
@@ -113,6 +128,7 @@ public abstract class RowSetButtons extends JPanel {
     text = "<html><center>next<br>RS</center></html>";
     button = new JButton(text);
     add(button);
+    needsH2(button);
     button.addActionListener((e) -> {
       tableLoopIncr();
       nextRowSetButtonPush();
@@ -131,6 +147,7 @@ public abstract class RowSetButtons extends JPanel {
     text = "<html><center>dref<br>RS</center></html>";
     button = new JButton(text);
     add(button);
+    needsH2(button);
     button.addActionListener((e) -> {
       DemoExtraDB.derefSupplierData(null);
       outStuff();
@@ -139,6 +156,7 @@ public abstract class RowSetButtons extends JPanel {
     text = "<html><center>clean<br>DB</center></html>";
     button = new JButton(text);
     add(button);
+    needsH2(button);
     button.addActionListener((e) -> {
       create();
       outStuff();

@@ -94,7 +94,7 @@ public class Example7 extends JFrame {
   @SuppressWarnings("LeakingThisInConstructor")
   public Example7(Connection _dbConn) {
     // Set screen title
-    super("SeeSaw Example7");
+    super(MainClass.title("SeeSaw Example7"));
     DemoUtil.initExampleFrame(this, null);
 
     // Set connection
@@ -114,7 +114,7 @@ public class Example7 extends JFrame {
       RowSet rowset = DemoUtil.getNewRowSet(connection);
       rowset.setCommand("SELECT supplier_part_id, supplier_id, part_id, quantity, ordered,"
                         + " ship_date, ship_time FROM supplier_part_data"
-                        + " ORDER BY supplier_id, part_id;");
+                        + " ORDER BY supplier_id, part_id");
       rowset.execute();
       rowsModel = RowsModel.create(rowset, null);
 
@@ -148,7 +148,7 @@ public class Example7 extends JFrame {
         Integer[] underlyingNumbers;
 
         try (ResultSet rs = stmt.executeQuery(
-                 "SELECT supplier_name, supplier_id FROM supplier_data ORDER BY supplier_name;")) {
+                 "SELECT supplier_name, supplier_id FROM supplier_data ORDER BY supplier_name")) {
           rs.last();
           displayItems = new String[rs.getRow()];
           underlyingNumbers = new Integer[rs.getRow()];
@@ -165,7 +165,7 @@ public class Example7 extends JFrame {
         }
 
         try (ResultSet rs
-             = stmt.executeQuery("SELECT part_name, part_id FROM part_data ORDER BY part_name;")) {
+             = stmt.executeQuery("SELECT part_name, part_id FROM part_data ORDER BY part_name")) {
           rs.last();
           displayItems = new String[rs.getRow()];
           underlyingNumbers = new Integer[rs.getRow()];
@@ -215,10 +215,8 @@ public class Example7 extends JFrame {
   }
 
   private Object getNewPrimaryKey() {
-    try (final ResultSet rs = connection.createStatement()
-               .executeQuery("SELECT nextval('supplier_part_data_seq') as nextVal;")) {
-      rs.next();
-      return rs.getInt("nextVal");
+    try {
+      return DemoDatabase.nextKey(connection, "supplier_part_data_seq");
     } catch (final SQLException se) {
       logger.log(Level.ERROR, "SQL Exception occured initializing new record.", se);
     }

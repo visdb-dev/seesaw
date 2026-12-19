@@ -50,7 +50,6 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.Connection;
 import java.sql.JDBCType;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collection;
@@ -365,7 +364,7 @@ public class TestBaseComponents extends JFrame {
   @SuppressWarnings({"LeakingThisInConstructor", "CallToPrintStackTrace"})
   public TestBaseComponents(Connection _dbConn, Map<String, Object> _hints) {
     // set screen title
-    super("SeeSaw Base Component Test");
+    super(MainClass.title("SeeSaw Base Component Test"));
     DemoUtil.initExampleFrame(this, null);
 
     // These styles are used for TextDecorator play.
@@ -442,7 +441,7 @@ public class TestBaseComponents extends JFrame {
       syncManager = null;
     } else {
       // setup navigator query
-      final String query = "SELECT * FROM base_test_data;";
+      final String query = "SELECT * FROM base_test_data";
       //= (connection, query, "base_test_pk", "base_test_pk");
       cmbSSDBComboNav = new SsDbComboBox2.Builder<Long, Object, Object>() {}
                             .connection(connection)
@@ -504,7 +503,7 @@ public class TestBaseComponents extends JFrame {
     }
 
     if (activeComps.contains(DB_COMBO)) {
-      final String dbComboQuery = "SELECT * FROM part_data;";
+      final String dbComboQuery = "SELECT * FROM part_data";
       // (connection, dbComboQuery, "part_id", "part_name");
       cmbSSDBComboBox = new SsDbComboBox2.Builder<Long, Object, Object>() {}
                             .connection(connection)
@@ -877,11 +876,8 @@ public class TestBaseComponents extends JFrame {
    */
   public void setDefaultValues() {
     // Get the new record id.
-    try (ResultSet rs
-         = connection.createStatement(ResultSet.TYPE_SCROLL_SENSITIVE, ResultSet.CONCUR_UPDATABLE)
-               .executeQuery("SELECT nextval('base_test_seq') as nextVal;")) {
-      rs.next();
-      final int recordPK = rs.getInt("nextVal");
+    try {
+      final int recordPK = DemoDatabase.nextKey(connection, "base_test_seq");
       txtTestPK.setText(String.valueOf(recordPK));
     } catch (final SQLException se) {
       logger.log(Level.ERROR, "SQL Exception occured during setting default values.", se);

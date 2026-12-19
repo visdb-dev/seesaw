@@ -72,6 +72,7 @@ import dev.visdb.seesaw.SsTable;
 import dev.visdb.seesaw.utils.Globals;
 
 import static dev.visdb.seesaw.utils.JStuff.sf;
+import static dev.visdb.seesaw.utils.SsUtils.objectID;
 import static java.lang.System.Logger.Level.*;
 
 /**
@@ -280,7 +281,8 @@ public class DemoUtil {
         dsName = "ds-" + t + "-" + id;
       }
       String finalDsName = dsName;
-      logger.log(INFO, () -> "Creating new DataSourceShareConnection: " + finalDsName);
+      logger.log(INFO, () -> sf("Creating new DataSourceShareConnection: %s for %s",
+                                finalDsName, objectID(k)));
       try {
         initialContext.bind(dsName, DataSourceShareConnection.getDataSource(conn));
       } catch (NamingException ex) {
@@ -912,11 +914,13 @@ public class DemoUtil {
     try (InputStream stream = MainClass.class.getResourceAsStream(resourceName)) {
       if (stream == null) {
         System.err.println("Images list '" + resourceName + "' not found. Exiting.");
+        return false;
       }
       BufferedReader br = new BufferedReader(new InputStreamReader(stream));
       List<String> lines = DemoUtil.extractStatements(br);
 
       try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        pstmt.setQueryTimeout(DemoLoader.SETUP_TIMEOUT);
         for (String l : lines) {
           String[] w = l.split("\\s+");
           if (verbose) {
@@ -924,7 +928,7 @@ public class DemoUtil {
           }
           try (InputStream img = MainClass.class.getResourceAsStream(w[0])) {
             pstmt.setBinaryStream(1, img);
-            pstmt.setObject(2, w[1]);
+            pstmt.setInt(2, Integer.parseInt(w[1]));
             pstmt.executeUpdate();
           }
         }

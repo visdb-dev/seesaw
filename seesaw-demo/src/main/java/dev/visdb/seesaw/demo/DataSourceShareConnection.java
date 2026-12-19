@@ -51,11 +51,6 @@ import java.sql.ShardingKeyBuilder;
 
 import javax.sql.DataSource;
 
-import org.h2.jdbcx.JdbcDataSource;
-
-import dev.visdb.seesaw.demo.MainClass.H2Trace;
-import dev.visdb.seesaw.utils.Globals;
-
 
 /**
  * Provides a data source that returns a pre-specified connection; typically
@@ -74,10 +69,7 @@ public class DataSourceShareConnection {
    * @return DataSource
    */
   public static DataSource getDataSource(Connection conn) {
-    JdbcDataSource ds01 = new JdbcDataSource();
-    ds01.setURL("jdbc:h2:mem:" + MainClass.DATABASE_NAME
-                + Globals.getOption(H2Trace.class).getTraceUrlFlags());
-    return new MyDataSource(ds01, conn);
+    return new MyDataSource(new DemoDataSource(), conn);
   }
 
   private static class MyDataSource implements DataSource {

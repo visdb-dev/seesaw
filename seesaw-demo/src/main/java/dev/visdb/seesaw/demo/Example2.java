@@ -43,7 +43,6 @@ import java.awt.GridBagLayout;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
@@ -110,7 +109,7 @@ public class Example2 extends JFrame {
   @SuppressWarnings("LeakingThisInConstructor")
   public Example2(Connection _dbConn) {
     // Set screen title
-    super("SeeSaw Example2");
+    super(MainClass.title("SeeSaw Example2"));
     DemoUtil.initExampleFrame(this, null);
 
     JFrame frame = this;
@@ -233,13 +232,9 @@ public class Example2 extends JFrame {
         // SSDBNavImpl will clear the component values
         super.performPreInsertOps();
 
-        try (final ResultSet rs
-             = connection
-                   .createStatement(ResultSet.TYPE_SCROLL_SENSITIVE, ResultSet.CONCUR_UPDATABLE)
-                   .executeQuery("SELECT nextval('supplier_data_seq') as nextVal;");) {
+        try {
           // Get the new record id.
-          rs.next();
-          final int supplierID = rs.getInt("nextVal");
+          final int supplierID = DemoDatabase.nextKey(connection, "supplier_data_seq");
           txtSupplierID.setText(String.valueOf(supplierID));
 
           // // Set other defaults

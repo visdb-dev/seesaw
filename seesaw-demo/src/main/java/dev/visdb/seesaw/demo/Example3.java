@@ -131,7 +131,7 @@ public class Example3 extends JFrame {
   @SuppressWarnings("LeakingThisInConstructor")
   public Example3(Connection _dbConn) {
     // Set screen title
-    super("SeeSaw Example3");
+    super(MainClass.title("SeeSaw Example3"));
     DemoUtil.initExampleFrame(this, null);
 
     // Set connection
@@ -149,7 +149,7 @@ public class Example3 extends JFrame {
     }
 
     // Setup DB combo queries
-    String query = "SELECT * FROM supplier_data;";
+    String query = "SELECT * FROM supplier_data";
     // (connection, query, "supplier_id", "supplier_name");
     cmbSupplierName = new SsDbComboBox2.Builder<Long, Object, Object>() {}
                           .connection(connection)
@@ -158,7 +158,7 @@ public class Example3 extends JFrame {
                           .displayColumnName("supplier_name")
                           .build();
 
-    query = "SELECT * FROM part_data;";
+    query = "SELECT * FROM part_data";
     //(connection, query, "part_id", "part_name");
     cmbPartName = new SsDbComboBox2.Builder<Long, Object, Object>() {}
                       .connection(connection)
@@ -283,10 +283,8 @@ public class Example3 extends JFrame {
 
         // Get the new record ID.
         // .createStatement(ResultSet.TYPE_SCROLL_SENSITIVE, ResultSet.CONCUR_UPDATABLE)
-        try (ResultSet rs = connection.createStatement().executeQuery(
-                 "SELECT nextval('supplier_part_data_seq') as nextVal;")) {
-          rs.next();
-          int supplierPartID = rs.getInt("nextVal");
+        try {
+          int supplierPartID = DemoDatabase.nextKey(connection, "supplier_part_data_seq");
           txtSupplierPartID.setText(String.valueOf(supplierPartID));
         } catch (final SQLException se) {
           logger.log(Level.ERROR, "SQL Exception occured initializing new record.", se);

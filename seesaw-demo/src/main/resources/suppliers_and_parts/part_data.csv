@@ -1,0 +1,17 @@
+# Table part_data, suppliers_and_parts group.
+# One row per line after the header. An empty field is NULL; "" is the
+# empty string; an array is "{1,2,3}"; dates and times are ISO.
+#
+# column                   type            null  note
+# part_id                  INTEGER         no    primary key; new rows use part_data_seq
+# part_name                VARCHAR(2000)   yes
+# color_code               SMALLINT        yes
+# weight                   SMALLINT        yes
+# city                     VARCHAR(2000)   yes
+part_id,part_name,color_code,weight,city
+1,Nut,0,12,London
+2,Bolt,1,17,Paris
+3,Screw,2,17,Rome
+4,Screw,0,14,London
+5,Cam,2,12,Paris
+6,Cog,0,19,London

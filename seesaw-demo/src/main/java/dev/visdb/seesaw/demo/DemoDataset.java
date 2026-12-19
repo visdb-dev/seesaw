@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.System.Logger;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -82,33 +83,45 @@ final class DemoDataset {
     return available;
   }
 
+  /**
+   * The datasets of every {@code datasets/datasets.txt} on the classpath:
+   * the demo's, and with the test classpath the test-only ones.
+   */
   private static List<DemoDataset> readList() {
     List<DemoDataset> list = new ArrayList<>();
     list.add(new DemoDataset(UNNAMED, "The files at the top of the resources"));
-    try (InputStream stream = MainClass.class.getResourceAsStream(LIST)) {
-      if (stream == null) {
-        logger.log(WARNING, () -> sf("Dataset list '%s' not found", LIST));
-        return list;
-      }
-      BufferedReader br = new BufferedReader(
-          new InputStreamReader(stream, StandardCharsets.UTF_8));
-      String line;
-      while ((line = br.readLine()) != null) {
-        line = line.strip();
-        if (line.isEmpty() || line.startsWith("#"))
-          continue;
-        int colon = line.indexOf(':');
-        String name = (colon < 0 ? line : line.substring(0, colon)).strip();
-        String description = colon < 0 ? "" : line.substring(colon + 1).strip();
-        if (!NAME.matcher(name).matches()) {
-          String bad = line;
-          logger.log(WARNING, () -> sf("%s: bad dataset name in '%s'", LIST, bad));
-          continue;
-        }
-        list.add(new DemoDataset(name, description));
-      }
+    List<URL> urls;
+    try {
+      urls = Collections.list(MainClass.class.getClassLoader().getResources(LIST.substring(1)));
     } catch (IOException ex) {
-      logger.log(ERROR, () -> sf("Reading '%s'", LIST), ex);
+      logger.log(ERROR, () -> sf("Finding '%s'", LIST), ex);
+      return list;
+    }
+    if (urls.isEmpty())
+      logger.log(WARNING, () -> sf("Dataset list '%s' not found", LIST));
+    for (URL url : urls) {
+      try (InputStream stream = url.openStream()) {
+        BufferedReader br = new BufferedReader(
+            new InputStreamReader(stream, StandardCharsets.UTF_8));
+        String line;
+        while ((line = br.readLine()) != null) {
+          line = line.strip();
+          if (line.isEmpty() || line.startsWith("#"))
+            continue;
+          int colon = line.indexOf(':');
+          String name = (colon < 0 ? line : line.substring(0, colon)).strip();
+          String description = colon < 0 ? "" : line.substring(colon + 1).strip();
+          if (!NAME.matcher(name).matches()) {
+            String bad = line;
+            logger.log(WARNING, () -> sf("%s: bad dataset name in '%s'", url, bad));
+            continue;
+          }
+          if (list.stream().noneMatch(d -> d.name.equals(name)))
+            list.add(new DemoDataset(name, description));
+        }
+      } catch (IOException ex) {
+        logger.log(ERROR, () -> sf("Reading '%s'", url), ex);
+      }
     }
     return list;
   }
@@ -135,42 +148,33 @@ final class DemoDataset {
 
   /**
    * @param script the script
-   * @param server the database server
-   * @return the resource path in this dataset, whether it exists or not;
-   *         null if the script has no file for the server
+   * @return the resource path in this dataset, whether it exists or not
    */
-  String ownPath(DemoScript script, DbServer server) {
-    String fileName = script.fileName(server);
-    if (fileName == null)
-      return null;
+  String ownPath(DemoScript script) {
+    String fileName = script.fileName();
     return isUnnamed() ? "/" + fileName : DIR + name + "/" + fileName;
   }
 
   /**
    * @param script the script
-   * @param server the database server
    * @return true if this dataset has its own file for the script;
    *         always true for the unnamed dataset
    */
-  boolean hasOwn(DemoScript script, DbServer server) {
-    String path = ownPath(script, server);
-    return isUnnamed() || path != null && MainClass.class.getResource(path) != null;
+  boolean hasOwn(DemoScript script) {
+    String path = ownPath(script);
+    return isUnnamed() || MainClass.class.getResource(path) != null;
   }
 
   /**
    * The resource to use for a script: this dataset's own file, or else
    * the unnamed dataset's file. Which one is used is logged.
    * @param script the script
-   * @param server the database server
    * @return the resource path
-   * @throws IllegalArgumentException if the script has no file for the server
    */
-  String resolve(DemoScript script, DbServer server) {
-    String fileName = script.fileName(server);
-    if (fileName == null)
-      throw new IllegalArgumentException(sf("%s has no file for %s", script, server));
-    if (hasOwn(script, server)) {
-      String path = ownPath(script, server);
+  String resolve(DemoScript script) {
+    String fileName = script.fileName();
+    if (hasOwn(script)) {
+      String path = ownPath(script);
       logger.log(DEBUG, () -> sf("Dataset %s: %s uses '%s'", displayName(), script, path));
       return path;
     }
@@ -182,15 +186,14 @@ final class DemoDataset {
 
   /**
    * @param scripts the scripts that will be used
-   * @param server the database server
    * @return the file names of the scripts that this dataset does not have;
    *         empty for the unnamed dataset
    */
-  List<String> fallbacks(Collection<DemoScript> scripts, DbServer server) {
+  List<String> fallbacks(Collection<DemoScript> scripts) {
     List<String> list = new ArrayList<>();
     for (DemoScript script : scripts) {
-      if (script.fileName(server) != null && !hasOwn(script, server))
-        list.add(script.fileName(server));
+      if (!hasOwn(script))
+        list.add(script.fileName());
     }
     return list;
   }

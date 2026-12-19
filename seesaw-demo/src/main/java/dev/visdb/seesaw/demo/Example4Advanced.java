@@ -97,7 +97,7 @@ public class Example4Advanced extends Example4 {
   public Example4Advanced(Connection _dbConn) {
     super(_dbConn);
 
-    setTitle("SeeSaw Example4 Advanced");
+    setTitle(MainClass.title("SeeSaw Example4 Advanced"));
 
     // NOTE: cmbPartColorChangeOptions has already been called.
 

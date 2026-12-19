@@ -43,7 +43,6 @@ import java.awt.GridBagLayout;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -249,7 +248,7 @@ public class Example4 extends JFrame {
   @SuppressWarnings({"LeakingThisInConstructor", "OverridableMethodCallInConstructor"})
   public Example4(Connection _dbConn) {
     // Set screen title
-    super("SeeSaw Example4");
+    super(MainClass.title("SeeSaw Example4"));
     DemoUtil.initExampleFrame(this, null);
 
     comboPlay();
@@ -260,7 +259,7 @@ public class Example4 extends JFrame {
     // Initialize database connection and components
     try {
       RowSet rowset = DemoUtil.getNewRowSet(connection);
-      rowset.setCommand("SELECT * FROM part_data;");
+      rowset.setCommand("SELECT * FROM part_data");
       rowset.execute();
       rowsModel = RowsModel.create(rowset, createDbNav());
       navigator = new SsDataNavigator(rowsModel);
@@ -274,8 +273,8 @@ public class Example4 extends JFrame {
     // Setup navigator query.
     // Use the "order by" to exercise SyncManager's "perform a manual loop"
     @
-    SuppressWarnings("unused") String simpleQuery = "SELECT * FROM part_data;";
-    String orderedQuery = "SELECT * FROM part_data order by part_name;";
+    SuppressWarnings("unused") String simpleQuery = "SELECT * FROM part_data";
+    String orderedQuery = "SELECT * FROM part_data order by part_name";
     String query
         = SsUtils.dbSupport().createRownumQuery("*", "rown", "part_data", "ORDER BY part_name");
 
@@ -454,11 +453,9 @@ public class Example4 extends JFrame {
         // SSDBNavImpl will clear the component values
         super.performPreInsertOps();
 
-        try (ResultSet rs = connection.createStatement().executeQuery(
-                 "SELECT nextval('part_data_seq') as nextVal;");) {
+        try {
           // Get the new record ID.
-          rs.next();
-          final int partID = rs.getInt("nextVal");
+          final int partID = DemoDatabase.nextKey(connection, "part_data_seq");
           txtPartID.setText(String.valueOf(partID));
         } catch (final SQLException se) {
           logger.log(Level.ERROR, "SQL Exception occured initializing new record.", se);
