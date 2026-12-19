@@ -1,0 +1,18 @@
+# Table supplier_data, suppliers_and_parts group, dataset html-multiline.
+# One row per line after the header. An empty field is NULL; "" is the
+# empty string; an array is "{1,2,3}"; dates and times are ISO.
+#
+# column                   type            null  note
+# supplier_id              INTEGER         no    primary key; new rows use supplier_data_seq
+# supplier_name            VARCHAR(2000)   yes
+# status                   SMALLINT        no    check: <= 999 and <> 321
+# city                     VARCHAR(2000)   yes
+supplier_id,supplier_name,status,city
+1,<HTML><u>Smith</u>,20,London
+2,<html><b>Jones</b>,10,Paris
+3,"<html><div align=""right"">Blake</div>",30,Paris
+4,Clark,20,London
+5,<html><i>Adams</i> &amp; Sons,30,<html><i>Athens</i>
+6,<html>Anurak<sup>TM</sup>,73,Bankok
+7,<html lang=uk><b>Kozar</b>,79,Kyiv
+8," <html><b>Gupta</b>",71,Mumbai

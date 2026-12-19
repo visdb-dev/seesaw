@@ -42,6 +42,8 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.demo;
 
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
@@ -66,10 +68,13 @@ import java.util.Map;
 import javax.sql.rowset.spi.SyncFactory;
 import javax.sql.rowset.spi.SyncFactoryException;
 import javax.sql.rowset.spi.SyncProvider;
+import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.Popup;
 import javax.swing.PopupFactory;
@@ -80,10 +85,7 @@ import com.raelity.lib.ui.Screens;
 import dev.visdb.seesaw.SeeSaw;
 import dev.visdb.seesaw.SsTextField;
 import dev.visdb.seesaw.contrib.simplevalidation.SVUtils;
-import dev.visdb.seesaw.datasources.DbSupport;
 import dev.visdb.seesaw.datasources.RowSetOps.ForceConflict;
-import dev.visdb.seesaw.datasources.products.DbSupportBase;
-import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 import dev.visdb.seesaw.decorators.Decorator;
 import dev.visdb.seesaw.html.SsHtml;
 import dev.visdb.seesaw.navigate.Utils;
@@ -347,29 +349,17 @@ public class MainClass extends JFrame {
     // Echo working directory
     logger.log(INFO, () -> sf("Working Directory = %s", System.getProperty("user.dir")));
 
-    // Initialize database
-    databaseSetup.run();
+    // The database was set up in main, before the window opens.
     dbConnection = databaseSetup.getConnection();
-    if (dbConnection == null) {
-      logger.log(Level.ERROR, "Error initializing database. Exiting.");
-      System.exit(1);
-    }
 
-    String databaseID = "";
     try {
       dbMeta = dbConnection.getMetaData();
-      databaseID = dbMeta.getDatabaseProductName() + " " + dbMeta.getDatabaseProductVersion();
       System.err.printf(
           "Database product '%s', version '%s', MajMin '%s'\n", dbMeta.getDatabaseProductName(),
           dbMeta.getDatabaseProductVersion(),
           "" + dbMeta.getDatabaseMajorVersion() + ":" + dbMeta.getDatabaseMinorVersion());
     } catch (SQLException ex) {
-    }
-
-    DbSupport supp = DbSupportFactory.setDbSupportGlobalOption(dbConnection);
-    if (supp == null) {
-      logger.log(Level.ERROR, sf("No SSDBSupport found for '%s'", databaseID));
-      Globals.setOption(DbSupport.class, new DbSupportBase(dbConnection) {});
+      logger.log(Level.ERROR, "Reading the database metadata", ex);
     }
 
     // Add action listeners for buttons
@@ -410,6 +400,8 @@ public class MainClass extends JFrame {
 
     // Layout buttons
     getContentPane().setLayout(new BoxLayout(getContentPane(), BoxLayout.Y_AXIS));
+    if (runningOnDbSupportBase())
+      getContentPane().add(dbSupportBaseWarning());
     getContentPane().add(btnExample1);
     getContentPane().add(btnExample2);
     getContentPane().add(btnExample3);
@@ -444,7 +436,9 @@ public class MainClass extends JFrame {
   private static boolean no_load_images = false;
   private static boolean no_initialize_db = false;
   // private static boolean readme = false;
-  private static String dbname = DbServer.H2.cmdName();
+  private static String dbname = null;
+  private static String schemaFile = null;
+  private static boolean allowDbSupportBase = false;
   private static String propertyFile = null;
   private static List<String> userSqlFiles = new ArrayList<>();
   /** The dataset to load; see DemoDataset. "" is the files at the top of the resources. */
@@ -459,7 +453,7 @@ public class MainClass extends JFrame {
   private static String rules = null;
   private static boolean rulesList = false;
 
-  private static DemoDatabase.DatabaseSetup databaseSetup = null;
+  private static DemoDatabase databaseSetup = null;
 
   /* long option ids, they are not characters */
   private static final int OPT_STYLE = 1000;
@@ -468,6 +462,8 @@ public class MainClass extends JFrame {
   private static final int OPT_DATASET_CHECK = 1003;
   private static final int OPT_RULES = 1004;
   private static final int OPT_RULES_LIST = 1005;
+  private static final int OPT_SCHEMA = 1006;
+  private static final int OPT_ALLOW_DBSUPPORT_BASE = 1007;
 
   private static String cmdName = "SeeSawDemo";
 
@@ -477,16 +473,16 @@ public class MainClass extends JFrame {
     String usage = """
 
         Run the SeeSaw demo. With no options/args use the self contained
-        in memory database.
-        
-        CMD_NAME [-h] [-v] [-d] [-n] [-i] [-r] [-p fname] [-s sql]* [dbms-server]
-        
+        in memory H2 database.
+
+        CMD_NAME [-h] [-v] [-d] [-n] [-i] [-p fname] [-s sql]* [server]
+
             -h             help
             --style=[SV|BG|BORDER]         BORDER is the default
                            SeeSaw gives visual indication of input field state;
                            there are three decorator styles currently supported.
                            SV is the SimpleValidation framework.
-            --dataset=name the dataset of sql scripts to load; the default is
+            --dataset=name the dataset of data files to load; the default is
                            the unnamed dataset, the files at the top of the
                            resources. Files a dataset lacks come from there.
             --dataset-list list the datasets with their descriptions, exit
@@ -499,36 +495,118 @@ public class MainClass extends JFrame {
                            all html as Swing does, which may fetch URLs.
                            See DemoRules.
             --rules-list   list the names for --rules, exit
+            --schema=file  with -p, for a database the demo doesn't know: run
+                           this schema, then load the data as usual. Start
+                           from "-d <closest server>" and edit its schema.
+            --allow-dbsupport-base
+                           run even when there is no DbSupport for the
+                           database, at your own risk; see the warning
             -v             verbose; output initialization sql as executed
-            -d             dump/create sql scripts in local directory, exit
+            -d             write the sql scripts in the current directory,
+                           exit: dump.<server>.schema.sql, then one INSERT
+                           script per group of tables; H2 if no server
             -n             do NOT initialize database, just run demo
             -i             do NOT load images
-            -p fname       properties file for jdbc database connection
-                           'DB_URL', 'DB_DRIVER_CLASS' keys required
-            -s sqlScript   sql file to initialize database, multiple OK
-        
-        If specified, dbms-server in {mysql}
-        Internal mysql properties use database demo_suppliers_and_parts.
-        After the sql files are run, the images are loaded, unless '-i'.
+            -p fname       connection properties file: url, user,
+                           connection.<name> for driver properties; see
+                           PROPS_README
+                           The password comes from SEESAW_DB_PASSWORD, or a
+                           prompt; never from the file.
+            -s sqlScript   sql file to initialize database, multiple OK;
+                           instead of the demo's schema and data
+
+        server is one of SERVERS; the default is h2.
+        hsqldb and derby are embedded, like h2: no setup. The others connect
+        to database and user seesaw_demo on localhost, unless -p is given.
+        With -p and no server, the server comes from the connection.
+        After the data is loaded, the images are loaded, unless '-i'.
         Use '-n -p props' to run demo with a previously initialized database.
-        Use '-d' or '-d mysql' to create local files with sql initialization.
         '--dataset' can not be used with '-s'.
-        See seesaw-demo/README.txt for more information.
-        
+        See README
+
         Examples: SeeSawDemo is typically run with a maven command
-            mvn exec:exec -Dargs="-d"   # dump sql that creates in memory database
-            mvn exec:exec -Dargs="-d mysql"   # dump sql to create mysql database
-            mvn exec:exec -Dxcp=":jdbc_driver" -Dargs="-p db_props -s initializer.sql"
-        
+            mvn exec:exec -Dargs="hsqldb"           # embedded HSQLDB
+            mvn -Pmariadb exec:exec -Dargs="mariadb" # MariaDB on localhost
+            mvn exec:exec -Dargs="-d postgresql"    # write sql for PostgreSQL
+            mvn exec:exec -Dargs="-p db.props --schema=my.schema.sql"
+
         """;
-    usage = usage.replace("CMD_NAME", cmdName);
+    usage = usage.replace("CMD_NAME", cmdName).replace("SERVERS", DbServer.names())
+        .replace("PROPS_README", DemoSetupException.PROPS_README)
+        .replace("See README", "See " + DemoSetupException.README);
     System.err.println(usage);
     System.exit(1);
   }
 
+  /** @return true if the demo's main database is H2, as for the table-loop buttons */
+  static boolean mainServerIsH2() {
+    return databaseSetup == null || databaseSetup.getServer() == DbServer.H2;
+  }
+
+  /** @return the main database's server name, for messages */
+  static String mainServerName() {
+    DbServer server = databaseSetup == null ? null : databaseSetup.getServer();
+    return server != null ? server.cmdName() : "an unknown database";
+  }
+
   private static String frameTitle() {
     DemoDataset ds = databaseSetup == null ? null : databaseSetup.options.dataset();
-    return ds == null || ds.isUnnamed() ? "SeeSaw Demo" : "SeeSaw Demo [" + ds.name() + "]";
+    String title = ds == null || ds.isUnnamed() ? "SeeSaw Demo" : "SeeSaw Demo [" + ds.name() + "]";
+    if (databaseSetup != null) {
+      DbServer server = databaseSetup.getServer();
+      if (server != null && server != DbServer.H2)
+        title += " " + server.cmdName();
+    }
+    return title(title);
+  }
+
+  /** @return true if the demo runs on DbSupportBase (--allow-dbsupport-base) */
+  static boolean runningOnDbSupportBase() {
+    return databaseSetup != null && DemoDbSupport.isBase(databaseSetup.getDbSupport());
+  }
+
+  /**
+   * The title for a demo window. On DbSupportBase it starts with
+   * "[DbSupportBase] ", first so that a narrow window doesn't cut it off.
+   * @param title the window's own title
+   * @return the title to use
+   */
+  static String title(String title) {
+    return runningOnDbSupportBase() ? "[DbSupportBase] " + title : title;
+  }
+
+  /**
+   * A warning strip for the top of the main window when running on
+   * DbSupportBase; the title alone is easy to miss.
+   * @return the warning
+   */
+  // The html width: Swing renders a CSS px about 4/3 of a pixel, so 3/4 of
+  // the button width less the border keeps the strip as wide as the buttons.
+  private static JComponent dbSupportBaseWarning() {
+    String product;
+    try {
+      product = databaseSetup.getConnection().getMetaData().getDatabaseProductName();
+    } catch (SQLException ex) {
+      product = mainServerName();
+    }
+    JLabel label = new JLabel(sf("""
+        <html><div style='width:%dpx'><b>No DbSupport for %s.</b><br>
+        Running on DbSupportBase: row numbers, rounding and dates may be wrong.
+        </div></html>""", (buttonWidth - 16) * 3 / 4, escapeHtml(product)));
+    label.setToolTipText("<html><pre>" + escapeHtml(DemoDbSupport.RISKS) + "\n\nSee "
+        + DemoDbSupport.SAMPLES_README + "</pre></html>");
+    label.setOpaque(true);
+    label.setBackground(new Color(0xFF, 0xF0, 0xB0));
+    label.setForeground(Color.BLACK);
+    label.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createLineBorder(new Color(0xC0, 0x30, 0x00), 2),
+        BorderFactory.createEmptyBorder(4, 6, 4, 6)));
+    label.setAlignmentX(Component.LEFT_ALIGNMENT);
+    return label;
+  }
+
+  private static String escapeHtml(String s) {
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
   }
 
   /** For --dataset-list. */
@@ -546,18 +624,15 @@ public class MainClass extends JFrame {
       if (ds.isUnnamed())
         continue;
       System.out.printf("%s: %s\n", ds.name(), ds.description());
-      for (DbServer server : DbServer.values()) {
-        List<String> own = new ArrayList<>();
-        List<String> fallback = new ArrayList<>();
-        for (DemoScript script : DemoScript.values()) {
-          String fileName = script.fileName(server);
-          if (fileName == null)
-            continue;
-          (ds.hasOwn(script, server) ? own : fallback).add(fileName);
-        }
-        System.out.printf("    %-6s own:      %s\n", server.cmdName(), String.join(" ", own));
-        System.out.printf("    %-6s fallback: %s\n", server.cmdName(), String.join(" ", fallback));
+      List<String> own = new ArrayList<>();
+      List<String> fallback = new ArrayList<>();
+      for (DemoScript script : DemoScript.values()) {
+        if (script == DemoScript.DEBUG)
+          continue;
+        (ds.hasOwn(script) ? own : fallback).add(script.fileName());
       }
+      System.out.printf("    own:      %s\n", String.join(" ", own));
+      System.out.printf("    fallback: %s\n", String.join(" ", fallback));
     }
   }
 
@@ -568,16 +643,16 @@ public class MainClass extends JFrame {
    * @return false if the user canceled
    */
   @SuppressWarnings("UseOfSystemOutOrSystemErr")
-  private static boolean confirmFallbacks(DemoDataset ds, DbServer server,
-                                          List<String> fallbacks, boolean dump) {
+  private static boolean confirmFallbacks(DemoDataset ds, List<String> fallbacks,
+                                          boolean dump) {
     if (ds.isUnnamed() || fallbacks.isEmpty())
       return true;
     for (String fileName : fallbacks) {
-      logger.log(WARNING, () -> sf("Dataset %s has no '%s' for %s; using the unnamed dataset's",
-                                   ds.name(), fileName, server.cmdName()));
+      logger.log(WARNING, () -> sf("Dataset %s has no '%s'; using the unnamed dataset's",
+                                   ds.name(), fileName));
     }
     StringBuilder sb = new StringBuilder();
-    sb.append(sf("Dataset '%s' does not have these %s files;\n", ds.name(), server.cmdName()))
+    sb.append(sf("Dataset '%s' does not have these files;\n", ds.name()))
         .append("the files of the unnamed dataset are used instead:\n\n");
     for (String fileName : fallbacks) {
       sb.append("    ").append(fileName).append('\n');
@@ -688,6 +763,9 @@ public class MainClass extends JFrame {
     longopts.add(new LongOpt("dataset-check", LongOpt.NO_ARGUMENT, null, OPT_DATASET_CHECK));
     longopts.add(new LongOpt("rules", LongOpt.REQUIRED_ARGUMENT, null, OPT_RULES));
     longopts.add(new LongOpt("rules-list", LongOpt.NO_ARGUMENT, null, OPT_RULES_LIST));
+    longopts.add(new LongOpt("schema", LongOpt.REQUIRED_ARGUMENT, null, OPT_SCHEMA));
+    longopts.add(new LongOpt("allow-dbsupport-base", LongOpt.NO_ARGUMENT, null,
+                             OPT_ALLOW_DBSUPPORT_BASE));
     Getopt g = new Getopt(cmdName, _args, "hvdinrp:s:", longopts.toArray(LongOpt[]::new));
 
     String decoStyleString = null;
@@ -702,6 +780,8 @@ public class MainClass extends JFrame {
         case OPT_DATASET_CHECK: datasetCheck = true; break;
         case OPT_RULES: rules = g.getOptarg(); break;
         case OPT_RULES_LIST: rulesList = true; break;
+        case OPT_SCHEMA: schemaFile = g.getOptarg(); break;
+        case OPT_ALLOW_DBSUPPORT_BASE: allowDbSupportBase = true; break;
         case 'v': verbose = true; break;
         case 'd': dump = true; break;
         case 'n': no_initialize_db = true; break;
@@ -798,6 +878,18 @@ public class MainClass extends JFrame {
         System.err.println("--dataset not allowed when -s is used. Exiting.");
         some_error = true;
       }
+      if (schemaFile != null) {
+        System.err.println("--schema not allowed when -s is used. Exiting.");
+        some_error = true;
+      }
+    }
+    if (schemaFile != null && propertyFile == null) {
+      System.err.println("--schema needs -p, the database to run it on. Exiting.");
+      some_error = true;
+    }
+    if (schemaFile != null && dump) {
+      System.err.println("--schema not allowed with -d. Exiting.");
+      some_error = true;
     }
 
     DemoDataset demoDataset = null;
@@ -820,12 +912,16 @@ public class MainClass extends JFrame {
     }
 
     DbServer server = null;
-    if (useInternalSql) {
+    if (dbname != null) {
       server = DbServer.forName(dbname).orElse(null);
       if (server == null) {
-        System.err.println("Unknown database server '" + dbname + "' . Exiting.");
-        some_error = true;
+        // E1
+        System.err.printf("Unknown database server '%s'. Known: %s.\n", dbname,
+                          DbServer.names());
+        usage();
       }
+    } else if (propertyFile == null || dump) {
+      server = DbServer.H2;
     }
 
     if (some_error) {
@@ -849,24 +945,27 @@ public class MainClass extends JFrame {
     }
 
     DemoOptions options = new DemoOptions(verbose, dump, no_load_images, no_initialize_db,
-                                          propertyFile, userSqlFiles, demoDataset);
-    databaseSetup = server == null ? new DemoDatabase.ExternalSetup(options)
-                    : switch (server) {
-                      case H2 -> new DemoDatabase.H2Setup(options);
-                      case MYSQL -> new DemoDatabase.MysqlSetup(options);
-                    };
+                                          propertyFile, userSqlFiles, demoDataset,
+                                          server, schemaFile, allowDbSupportBase);
+    databaseSetup = new DemoDatabase(options);
 
-    if (server != null) {
-      List<String> fallbacks = demoDataset.fallbacks(databaseSetup.getDemoScripts(dump), server);
-      if (!confirmFallbacks(demoDataset, server, fallbacks, dump)) {
-        System.err.println("Canceled. Exiting.");
-        System.exit(0);
-      }
+    List<String> fallbacks = demoDataset.fallbacks(databaseSetup.demoScripts());
+    if (!confirmFallbacks(demoDataset, fallbacks, dump)) {
+      System.err.println("Canceled. Exiting.");
+      System.exit(0);
     }
 
-    if (dump) {
-      databaseSetup.dump();
-      return;
+    try {
+      if (dump) {
+        databaseSetup.dump();
+        return;
+      }
+      // Connect and load before the window opens; a problem stops the demo.
+      databaseSetup.run();
+    } catch (DemoSetupException ex) {
+      // Already logged and printed.
+      System.err.println("Exiting.");
+      System.exit(1);
     }
 
     // create application screen

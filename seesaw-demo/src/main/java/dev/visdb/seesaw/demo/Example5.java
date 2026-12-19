@@ -41,7 +41,6 @@ import java.awt.BorderLayout;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 
 import javax.sql.RowSet;
@@ -81,7 +80,7 @@ public class Example5 extends JFrame {
   @SuppressWarnings("LeakingThisInConstructor")
   public Example5(Connection _dbConn) {
     // Set screen title
-    super("SeeSaw Example5");
+    super(MainClass.title("SeeSaw Example5"));
     DemoUtil.initExampleFrame(this, null);
 
     // Set connection
@@ -92,12 +91,9 @@ public class Example5 extends JFrame {
   }
 
   private Object getNewPrimaryKey() {
-    try (final ResultSet rs
-         = connection.createStatement(ResultSet.TYPE_SCROLL_SENSITIVE, ResultSet.CONCUR_UPDATABLE)
-               .executeQuery("SELECT nextval('part_data_seq') as nextVal;")) {
+    try {
       // Get the new record ID.
-      rs.next();
-      return rs.getInt("nextVal");
+      return DemoDatabase.nextKey(connection, "part_data_seq");
     } catch (final SQLException se) {
       logger.log(Level.ERROR, "SQL Exception occured initializing new record.", se);
     } catch (final Exception e) {
@@ -114,7 +110,7 @@ public class Example5 extends JFrame {
     try {
       // Initialize database connection and components
       RowSet rowset = DemoUtil.getNewRowSet(connection);
-      rowset.setCommand("SELECT * FROM part_data ORDER BY part_name;");
+      rowset.setCommand("SELECT * FROM part_data ORDER BY part_name");
       rowset.execute();
       rowsModel = RowsModel.create(rowset, null);
 

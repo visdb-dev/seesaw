@@ -49,7 +49,6 @@ import java.awt.GridBagLayout;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Map;
 
@@ -152,7 +151,7 @@ public class Example1 extends JFrame {
   @SuppressWarnings("LeakingThisInConstructor")
   public Example1(Connection _dbConn) {
     // Set screen title.
-    super("SeeSaw Example1");
+    super(MainClass.title("SeeSaw Example1"));
     DemoUtil.initExampleFrame(this, this::cleanup);
 
     JFrame frame = this;
@@ -305,13 +304,9 @@ public class Example1 extends JFrame {
         // BaseClass clears clear the component values
         super.performPreInsertOps();
 
-        try (final ResultSet rs
-             = connection
-                   .createStatement(ResultSet.TYPE_SCROLL_SENSITIVE, ResultSet.CONCUR_UPDATABLE)
-                   .executeQuery("SELECT nextval('supplier_data_seq') as nextVal;");) {
+        try {
           // Get the new record id.
-          rs.next();
-          final int supplierID = rs.getInt("nextVal");
+          final int supplierID = DemoDatabase.nextKey(connection, "supplier_data_seq");
           txtSupplierID.setText(String.valueOf(supplierID));
 
           // // Set other defaults

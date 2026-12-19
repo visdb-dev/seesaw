@@ -41,9 +41,7 @@ import java.awt.BorderLayout;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 
 import javax.sql.RowSet;
 import javax.swing.JFrame;
@@ -88,7 +86,7 @@ public class Example6 extends JFrame {
   @SuppressWarnings("LeakingThisInConstructor")
   public Example6(Connection _dbConn) {
     // Set screen title
-    super("SeeSaw Example6");
+    super(MainClass.title("SeeSaw Example6"));
     DemoUtil.initExampleFrame(this, null);
 
     // Set connection
@@ -107,7 +105,7 @@ public class Example6 extends JFrame {
     try {
       // Initialize database connection and components
       RowSet rowset = DemoUtil.getNewRowSet(connection);
-      rowset.setCommand("SELECT * FROM part_data ORDER BY part_name;");
+      rowset.setCommand("SELECT * FROM part_data ORDER BY part_name");
       rowset.execute();
       rowsModel = RowsModel.create(rowset, null);
 
@@ -138,13 +136,7 @@ public class Example6 extends JFrame {
 
         try {
           // Get the new record ID.
-          Statement statement = connection.createStatement(ResultSet.TYPE_SCROLL_SENSITIVE,
-                                                           ResultSet.CONCUR_UPDATABLE);
-          try (ResultSet rs
-               = statement.executeQuery("SELECT nextval('part_data_seq') as nextVal;")) {
-            rs.next();
-            partID = rs.getInt("nextVal");
-          }
+          partID = DemoDatabase.nextKey(connection, "part_data_seq");
         } catch (SQLException se) {
           logger.log(Level.ERROR,
                      "SQL Exception occured obtaining primary key value for new record.", se);

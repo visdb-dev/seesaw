@@ -43,7 +43,6 @@ import java.awt.GridBagLayout;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 
 import javax.sql.RowSet;
@@ -147,7 +146,7 @@ public class TestFormattedComponents extends JFrame {
   @SuppressWarnings("LeakingThisInConstructor")
   public TestFormattedComponents(Connection _dbConn) {
     // Set screen title
-    super("SeeSaw Formatted Component Test");
+    super(MainClass.title("SeeSaw Formatted Component Test"));
     DemoUtil.initExampleFrame(this, null);
 
     // Set connection
@@ -159,7 +158,7 @@ public class TestFormattedComponents extends JFrame {
     // Initialize database connection and components
     try {
       RowSet rowset = DemoUtil.getNewRowSet(connection);
-      rowset.setCommand("SELECT * FROM formatted_test_data;");
+      rowset.setCommand("SELECT * FROM formatted_test_data");
       rowset.execute();
       rowsModel = RowsModel.create(rowset, createDbNav());
       navigator = new SsDataNavigator(rowsModel);
@@ -168,7 +167,7 @@ public class TestFormattedComponents extends JFrame {
     }
 
     // Set up navigator query
-    final String query = "SELECT * FROM formatted_test_data;";
+    final String query = "SELECT * FROM formatted_test_data";
     // (connection, query, "formatted_test_pk", "formatted_test_pk");
     cmbSSDBComboNav = new SsDbComboBox2.Builder<Long, Object, Object>() {}
                           .connection(connection)
@@ -422,11 +421,9 @@ public class TestFormattedComponents extends JFrame {
    * Method to set default values following an insert
    */
   public void setDefaultValues() {
-    try (ResultSet rs = connection.createStatement().executeQuery(
-             "SELECT nextval('formatted_test_seq') as nextVal;")) {
+    try {
       // Get the new record ID.
-      rs.next();
-      final int recordPK = rs.getInt("nextVal");
+      final int recordPK = DemoDatabase.nextKey(connection, "formatted_test_seq");
       txtSwingSetFormattedTestPK.setText(String.valueOf(recordPK));
     } catch (final SQLException se) {
       logger.log(Level.ERROR, "SQL Exception occured during setting default values.", se);

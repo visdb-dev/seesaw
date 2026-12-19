@@ -22,10 +22,14 @@ import java.util.List;
  * @param noInitializeDb do not run the scripts on an external database
  * @param propertyFile jdbc connection properties, may be null
  * @param userSqlFiles sql files given with {@code -s}
- * @param dataset where the demo's scripts come from
+ * @param dataset where the demo's data comes from
+ * @param server the server named on the command line, may be null
+ * @param schemaFile the {@code --schema} file, may be null
+ * @param allowDbSupportBase run on DbSupportBase if there is no DbSupport
  */
 record DemoOptions(boolean verbose, boolean dump, boolean noLoadImages, boolean noInitializeDb,
-                   String propertyFile, List<String> userSqlFiles, DemoDataset dataset) {
+                   String propertyFile, List<String> userSqlFiles, DemoDataset dataset,
+                   DbServer server, String schemaFile, boolean allowDbSupportBase) {
   DemoOptions {
     userSqlFiles = List.copyOf(userSqlFiles);
   }

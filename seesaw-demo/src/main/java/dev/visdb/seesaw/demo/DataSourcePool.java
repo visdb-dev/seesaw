@@ -58,21 +58,18 @@ import java.sql.ShardingKey;
 import java.sql.ShardingKeyBuilder;
 import java.sql.Statement;
 import java.sql.Struct;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.Executor;
 
 import javax.sql.DataSource;
 
-import org.h2.jdbcx.JdbcConnectionPool;
-import org.h2.jdbcx.JdbcDataSource;
-
-import dev.visdb.seesaw.demo.MainClass.H2Trace;
-import dev.visdb.seesaw.utils.Globals;
 import dev.visdb.seesaw.utils.JStuff;
-import dev.visdb.seesaw.utils.SsUtils;
 
 import static dev.visdb.seesaw.utils.JStuff.sf;
+import static dev.visdb.seesaw.utils.SsUtils.objectID;
 import static java.lang.System.Logger.Level.*;
 
 /**
@@ -86,23 +83,62 @@ public class DataSourcePool {
   private static final Logger logger = JStuff.getLogger();
 
   private static DataSource ds;
-  private static JdbcConnectionPool cp;
+  /** Closed connections, ready to be handed out again. */
+  private static final Deque<Connection> idle = new ArrayDeque<>();
+  private static int active;
 
   /**
-   * Createn a {@linkplain DataSource} object for the "H2" database's
-   * connection pool.
+   * Create a {@linkplain DataSource} object for a connection pool on the
+   * demo's database, whatever the server; see {@link DemoDataSource}.
    * @return datasource
    */
-  public static DataSource getDataSource() {
-    if (cp == null) {
-      // Setup the connection pool
-      JdbcDataSource ds01 = new JdbcDataSource();
-      ds01.setURL("jdbc:h2:mem:" + MainClass.DATABASE_NAME
-                  + Globals.getOption(H2Trace.class).getTraceUrlFlags());
-      cp = JdbcConnectionPool.create(ds01);
-      ds = ds01;
-    }
+  public static synchronized DataSource getDataSource() {
+    if (ds == null)
+      ds = new DemoDataSource();
     return new MyDataSource(ds);
+  }
+
+  /** @return a pooled connection, or a new one */
+  private static synchronized Connection take(String username, String password)
+      throws SQLException {
+    Connection c = username == null ? idle.poll() : null;
+    while (c != null && c.isClosed()) {
+      Connection dead = c;
+      logger.log(INFO, () -> sf("ConnectionPool: dropped closed idle connection %s",
+                                objectID(dead)));
+      c = idle.poll();
+    }
+    if (c == null) {
+      c = username == null ? ds.getConnection() : ds.getConnection(username, password);
+      Connection created = c;
+      logger.log(INFO, () -> sf("ConnectionPool: new connection %s%s", objectID(created),
+                                username == null ? "" : " for user " + username));
+    }
+    active++;
+    Connection taken = c;
+    int nActive = active, nIdle = idle.size();
+    logger.log(INFO, () -> sf("ConnectionPool: connection taken %s (active %d, idle %d)",
+                              objectID(taken), nActive, nIdle));
+    return c;
+  }
+
+  /** Back to the pool; connections opened for another user are closed. */
+  private static synchronized void giveBack(Connection c, boolean pooled) throws SQLException {
+    active--;
+    String id = objectID(c);
+    if (pooled && !c.isClosed()) {
+      if (!c.getAutoCommit())
+        c.rollback();
+      idle.push(c);
+      int nActive = active, nIdle = idle.size();
+      logger.log(INFO, () -> sf("ConnectionPool: connection returned %s (active %d, idle %d)",
+                                id, nActive, nIdle));
+    } else {
+      c.close();
+      int nActive = active, nIdle = idle.size();
+      logger.log(INFO, () -> sf("ConnectionPool: connection closed %s (active %d, idle %d)",
+                                id, nActive, nIdle));
+    }
   }
 
   /**
@@ -146,7 +182,7 @@ public class DataSourcePool {
     @Override
     public Connection getConnection() throws SQLException {
       nOpen++;
-      MyConnection conn = new MyConnection(cp.getConnection());
+      MyConnection conn = new MyConnection(take(null, null), true);
       checkMax();
       return conn;
     }
@@ -154,13 +190,16 @@ public class DataSourcePool {
     @Override
     public Connection getConnection(String username, String password) throws SQLException {
       nOpen++;
-      MyConnection conn = new MyConnection(cp.getConnection(username, password));
+      MyConnection conn = new MyConnection(take(username, password), false);
       checkMax();
       return conn;
     }
 
     private static void checkMax() {
-      int activeConnections = cp.getActiveConnections();
+      int activeConnections;
+      synchronized (DataSourcePool.class) {
+        activeConnections = active;
+      }
       if (activeConnections > cMax) {
         cMax = activeConnections;
         logger.log(INFO, () -> sf("ConnectionPool new max: %s", activeConnections));
@@ -222,20 +261,26 @@ public class DataSourcePool {
 
   private static class MyConnection implements Connection {
     private final Connection delegate;
+    private final boolean pooled;
+    private boolean closed;
 
-    public MyConnection(Connection _delegate) {
+    public MyConnection(Connection _delegate, boolean pooled) {
       this.delegate = _delegate;
-      logger.log(TRACE, () -> sf("open connection: %s - %s", SsUtils.objectID(delegate), delegate));
+      this.pooled = pooled;
+      logger.log(TRACE, () -> sf("open connection: %s - %s", objectID(delegate), delegate));
     }
 
     // Count the closes
     @Override
     @SuppressWarnings("ConvertToTryWithResources")
     public void close() throws SQLException {
+      if (closed)
+        return;
+      closed = true;
       nClose++;
       logger.log(TRACE,
-                 () -> sf("close connection: %s - %s", SsUtils.objectID(delegate), delegate));
-      delegate.close();
+                 () -> sf("close connection: %s - %s", objectID(delegate), delegate));
+      giveBack(delegate, pooled);
     }
 
     @Override
@@ -307,7 +352,7 @@ public class DataSourcePool {
 
     @Override
     public boolean isClosed() throws SQLException {
-      return delegate.isClosed();
+      return closed || delegate.isClosed();
     }
 
     @Override

@@ -1,0 +1,18 @@
+# Table supplier_data, suppliers_and_parts group.
+# One row per line after the header. An empty field is NULL; "" is the
+# empty string; an array is "{1,2,3}"; dates and times are ISO.
+#
+# column                   type            null  note
+# supplier_id              INTEGER         no    primary key; new rows use supplier_data_seq
+# supplier_name            VARCHAR(2000)   yes
+# status                   SMALLINT        no    check: <= 999 and <> 321
+# city                     VARCHAR(2000)   yes
+supplier_id,supplier_name,status,city
+1,Smith,20,London
+2,Jones,10,Paris
+3,Blake,30,Paris
+4,Clark,20,London
+5,Adams,30,Athens
+6,Anurak,73,Bankok
+7,Kozar,79,Kyiv
+8,Gupta,71,Mumbai

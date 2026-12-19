@@ -1,0 +1,8 @@
+# Test-only datasets: not in the demo jar. Each breaks one file, to show
+# how the demo reports it; run the demo with the test classpath, see
+# seesaw-demo/README.md "Running on other databases". The other files come
+# from the unnamed dataset, so the fallback dialog shows first.
+
+test-broken-row: E9, the database refuses a row: supplier_data row 3 has status 321, which the check constraint forbids.
+test-broken-value: E10, a value doesn't fit its column: base_test_data has {1,x,3} in ss_list.
+test-broken-quote: E10, a malformed file: formatted_test_data has a quote that is not closed.
