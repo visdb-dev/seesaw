@@ -42,6 +42,19 @@ on the classpath, and add the VM option
 JdbcRowSet from a connection with it; without it, that half of P3 reports
 n/a).
 
+## Derby on Java 17-20
+
+Derby 10.17 needs a newer Java than 17; on JDK 17-20 its driver doesn't load, and
+DriverManager only says "No suitable driver found". So a seesaw build on JDK 17-20 uses
+Derby 10.16.1.1 instead (profile `derby-jdk17` in the top `pom.xml`), and
+`seesaw-demo-runner` does the same. 10.16.1.1 has
+[CVE-2022-46337](https://nvd.nist.gov/vuln/detail/CVE-2022-46337), an LDAP authentication
+bypass; SeeSaw never uses Derby's LDAP authentication, and Derby 10.17 on JDK 21 has the fix.
+The profile follows the JDK that runs Maven: `-Pderby-jdk17` forces 10.16.1.1 on any JDK, and
+`-P'!derby-jdk17'` turns it off. If Derby still needs a newer Java than the one that runs it,
+for example when Maven runs on JDK 21 but `java` on the `PATH` is 17, probe or verify stops with an `ERROR`
+that says so.
+
 ## Options
 
 | Option | |

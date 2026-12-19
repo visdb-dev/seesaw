@@ -127,12 +127,45 @@
             </dependencies>
         </profile>
         <profile>
+            <!--
+                Derby 10.17 needs Java 21; on JDK 17-20 use 10.16.1.1, as
+                profile derby-jdk17 in seesaw's top pom.xml does (see there
+                for CVE-2022-46337). The demo's pom names the Derby of the
+                JDK it was built on, so this pins it for the JDK that runs
+                Maven here.
+            -->
+            <id>derby-jdk17</id>
+            <activation>
+                <jdk>[17,21)</jdk>
+            </activation>
+            <dependencyManagement>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.apache.derby</groupId>
+                        <artifactId>derby</artifactId>
+                        <version>10.16.1.1</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.apache.derby</groupId>
+                        <artifactId>derbyshared</artifactId>
+                        <version>10.16.1.1</version>
+                    </dependency>
+                </dependencies>
+            </dependencyManagement>
+        </profile>
+        <profile>
             <id>log4j</id>
             <dependencies>
                 <!-- inject the log4j System.Logger bridge -->
                 <dependency>
                     <groupId>org.apache.logging.log4j</groupId>
                     <artifactId>log4j-jpl</artifactId>
+                    <version>${log4j.version}</version>
+                </dependency>
+                <!-- and log4j -->
+                <dependency>
+                    <groupId>org.apache.logging.log4j</groupId>
+                    <artifactId>log4j-core</artifactId>
                     <version>${log4j.version}</version>
                 </dependency>
             </dependencies>
