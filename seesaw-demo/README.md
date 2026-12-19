@@ -17,7 +17,7 @@ the [main project's page](https://github.com/visdb-dev/seesaw) README. Essential
 pom.xml into an empty directory and run some maven commands that execute the demo from artifacts
 in the local maven repository. The repository does not need to be cloned.
 
-The seesaw-demo uses an in-memory H2 database by default, but can be run using other databases with some effort. See [USING ALTERNATE DATABASE SERVERS](#using-alternate-database-servers) at the end of this document for more information.
+The seesaw-demo uses an in-memory H2 database by default, but can be run using other databases with some effort. See [Running on other databases](#running-on-other-databases) at the end of this document.
 
 Note that the default screen for placement of the demo can be specified using the environment variable: `SEESAW_PREFERRED_SCREEN`. For example, in a dual monitor Linux environment, you can type `export SEESAW_PREFERRED_SCREEN=1` prior to running the demo, and the SeeSaw demo will appear on the right screen (presuming the left monitor is the default). If `SEESAW_PREFERRED_SCREEN` is not found, `JAVA_PREFERRED_SCREEN` is used. If neither environment variable is present, the java/jvm default is used. Screen feature provided by `com.raelity:raelity-lib`.
 
@@ -139,14 +139,13 @@ demo loads the original scripts. Pick another dataset with `--dataset=NAME`:
 | html-restricted | html-multiline plus html no built-in Rules allows: img, style, form, frameset, deep nesting. |
 
 `--dataset-list` prints the datasets with their descriptions. `--dataset-check` shows, for each
-dataset and database server, which scripts the dataset has and which come from the original
-scripts. A dataset's scripts are in `src/main/resources/datasets/NAME/`, and the datasets are
-listed in `src/main/resources/datasets/datasets.txt`. A script missing from a dataset falls back
-to the original script; before loading, the demo then shows a dialog, where Cancel exits.
+dataset, which files the dataset has and which come from the unnamed dataset. A dataset's files
+are in `src/main/resources/datasets/NAME/`, and the datasets are listed in
+`src/main/resources/datasets/datasets.txt`. A file missing from a dataset falls back to the
+unnamed dataset's file; before loading, the demo then shows a dialog, where Cancel exits.
 
-A dataset is data only. H2 is the main path. With `mysql` or `-p`, the html datasets fall back to
-the original MySQL scripts, and `--dataset` can not be used with `-s`. `-d` writes a dataset's
-scripts as `dump.NAME.FILE`.
+A dataset is data only, CSV files that every server loads; see
+[The data files](#the-data-files). `--dataset` can not be used with `-s`.
 
 `--rules=NAME` picks how database text that may be html is shown, for every component: the
 demo sets that SsHtml with `Globals.setOption`, which overrides the library's defaults. Without
@@ -172,51 +171,119 @@ Suggested runs:
 
 With `--rules=PASS`, html-restricted fetches URLs, and labels 10 and 11 break Swing.
 
-## USING ALTERNATE DATABASE SERVERS
+## Running on other databases
 
-seesaw-demo can work with user supplied connection properties and sql scripts to initialize a database that is then used for the demo. You should be in the directory `seesaw-demo-runner` or in the directory you created to run the demo without cloning the repository. Look at the help with
+The demo runs on H2 (the default), HSQLDB, Derby, MySQL, MariaDB and PostgreSQL. Name the server
+as the last argument. Each server has its own schema, in `src/main/resources/schema/`; the data
+is the same CSV files for all of them.
 
-    mvn exec:exec -Dargs=-h
+| Server | Argument | Runner profile | Setup |
+| --- | --- | --- | --- |
+| H2 | `h2`, or none | none | none, in memory |
+| HSQLDB | `hsqldb` | `-Phsqldb` | none, in memory |
+| Derby | `derby` | `-Pderby` | none, in memory |
+| MySQL | `mysql` | `-Pmysql` | a server, see below |
+| MariaDB | `mariadb` | `-Pmariadb` | a server, see below |
+| PostgreSQL | `postgresql` | `-Ppostgresql` | a server, see below |
 
-The connection properties is standard java format for a properties file.
-Here is an example of a database connection property file used with mysql
+The runner profile adds the server's JDBC driver and the DbSupport samples from
+`contrib/dbsupport`. The samples are not on Maven Central, so first `mvn install` a seesaw
+checkout; then, in `seesaw-demo-runner`:
 
-    # This is a standard java properties file
+    mvn -Phsqldb exec:exec -Dargs="hsqldb"
+    mvn -Pmariadb exec:exec -Dargs="mariadb"
 
-    DB_DRIVER_CLASS = com.mysql.cj.jdbc.Driver
-    DB_URL = jdbc:mysql://localhost/seesaw_demo_suppliers_and_parts
-    user = some_user
-    password = some_password
-    serverTimezone = UTC
+From a checkout, in `seesaw-demo`, the samples and the embedded drivers are already on the
+classpath: `mvn exec:exec -Dargs="hsqldb"`. A server's driver is added with
+`-Dxcp=:/path/to/driver.jar`.
 
-The properties "DB_DRIVER_CLASS" and "DB_URL" are used internally with
-    Class.forName(driver_class)
-    DriverManager.getConnection(url, props)
+Run one demo per database. At startup the demo drops and reloads its tables, so a second copy
+reloads them under the first. If another program holds a lock on a demo table (a second demo,
+or an open transaction in a database tool), the setup statements give up after 30 seconds
+with an error that says so.
 
-You can run the demo, without re-compiling, if you provide java the dbms server jar. Before running the demo, create the database seesaw_demo_suppliers_and_parts.  The sql scripts to initialize the MySQL database tables are included in seesaw-demo
+### Servers
 
-    mvn exec:exec -Dxcp=:mysql-connector-java-8.0.21.jar \
-        -Dargs="-v -p property_file mysql"
+Without `-p`, the demo connects to the database `seesaw_demo` on `localhost`, at the driver's
+default port, as the user `seesaw_demo`. The password comes from the environment variable
+`SEESAW_DB_PASSWORD`, or the demo asks for it. To start a server in Docker:
 
-You can extract the MySQL script. The following command:
+    docker run -d --name demo-pg -e POSTGRES_DB=seesaw_demo -e POSTGRES_USER=seesaw_demo \
+        -e POSTGRES_PASSWORD=demo -p 5432:5432 postgres:17
+    docker run -d --name demo-mysql -e MYSQL_DATABASE=seesaw_demo -e MYSQL_USER=seesaw_demo \
+        -e MYSQL_PASSWORD=demo -e MYSQL_ROOT_PASSWORD=root -p 3306:3306 mysql:8.4
+    docker run -d --name demo-mariadb -e MARIADB_DATABASE=seesaw_demo -e MARIADB_USER=seesaw_demo \
+        -e MARIADB_PASSWORD=demo -e MARIADB_ROOT_PASSWORD=root -p 3306:3306 mariadb:11.4
+    export SEESAW_DB_PASSWORD=demo
 
-    mvn exec:exec -Dargs="-d mysql"
+The demo drops and creates its tables each time it starts, unless `-n`.
 
-puts the following files into the current directory.
+### A properties file
 
-    dump.mysql.demo-app.sql
-    dump.mysql.demo-components.sql
+For another host, port, database or user, or for driver settings, give a connection
+properties file with `-p`. It has the format the seesaw-tools use, explained in
+[Connection properties file](../seesaw-tools/README.md#connection-properties-file): `url`,
+`user`, and `connection.<name>` for a driver property. A password never goes in the file.
 
-These files can be edited as needed for a different database. If the files are edited and saved under the names
+    url=jdbc:mariadb://dbhost:3307/demo
+    user=me
 
-    xdb.demo-app.sql
-    xdb.demo-components.sql
+    mvn -Pmariadb exec:exec -Dargs="-p mariadb.props mariadb"
 
-You can use them as in this example
+With `-p` the server name is optional; the demo finds the server from the connection. If you
+name one, it must be what the URL connects to.
 
-    mvn exec:exec -Dxcp=:some_db_driver.jar \
-        -Dargs="-v -p property_file -s xdb.demo-app.sql -s xdb.demo-components.sql"
+### DbSupport
 
-The user supplied connection properties and sql scripts initialize the database and then the demo is started.
+The demo uses the DbSupport an application would: `DbSupportFactory` picks the creator
+registered for the database. The demo registers the contrib samples for HSQLDB, Derby, MySQL,
+MariaDB and PostgreSQL; H2's is built into SeeSaw. If there is no DbSupport for the database,
+for example because the samples are not on the classpath, the demo stops and says what may go
+wrong with the defaults of `DbSupportBase`. `--allow-dbsupport-base` runs anyway, with a warning,
+a warning strip at the top of the main window, and `[DbSupportBase]` at the start of every
+window's title. Without the samples, `cd seesaw-demo-runner; mvn exec:exec -Dargs=hsqldb` shows
+the stop, and adding `--allow-dbsupport-base` to the args shows the run.
 
-There are other options...
+### A database the demo doesn't know
+
+Write the schema for the closest server, edit it, and run it with `--schema`:
+
+    mvn exec:exec -Dargs="-d postgresql"
+    # edit dump.postgresql.schema.sql, for example as cockroach.sql
+    mvn exec:exec -Dxcp=:/path/to/driver.jar \
+        -Dargs="-p cockroach.props --schema=cockroach.sql --allow-dbsupport-base"
+
+The demo runs that schema and then loads the CSV data as usual; only the schema needs editing.
+The comment at the top of each schema file explains the `-- seesaw-demo` lines in it: how to get
+a new key from a sequence, and which errors to ignore while dropping the old tables.
+`--allow-dbsupport-base` is needed when SeeSaw has no DbSupport for the database.
+
+`-s` instead runs SQL scripts of your own, with nothing from the demo:
+
+    mvn exec:exec -Dxcp=:/path/to/driver.jar -Dargs="-p db.props -s schema.sql -s data.sql"
+
+### The data files
+
+The data is CSV, one file per table, in two groups: `suppliers_and_parts/` and `components/`.
+A comment table at the top of each file gives each column's name, generic type, whether it may be
+NULL, and a note. An empty field is NULL and `""` is the empty string; an array is `"{1,2,3}"`,
+and `{}` is empty; dates and times are ISO. The demo checks every file against its table before
+it inserts anything. An array goes to an ARRAY column, or as the text `1,2,3` where the server
+has no arrays (MySQL, MariaDB, Derby).
+
+`-d server` writes SQL scripts that build the database by hand, in the current directory:
+`dump.<server>.schema.sql`, then `dump.<server>.suppliers_and_parts.sql` and
+`dump.<server>.components.sql` with INSERT statements; with `--dataset=NAME` the data scripts are
+`dump.NAME.<server>.<group>.sql`. Run the schema first. For H2, `-d` also writes the script that
+loads the images with `FILE_READ`.
+
+### Errors
+
+Every setup problem stops the demo before its window opens, with an `ERROR` in the log and on
+stderr that says what to do. To see how a broken data file is reported, run from a checkout with
+a test-only dataset, from `src/test/resources`: `test-broken-row` (a row the database refuses),
+`test-broken-value` (a value that doesn't fit its column) or `test-broken-quote` (a malformed
+file). The other files come from the unnamed dataset, so the fallback dialog shows first.
+
+    cd seesaw-demo
+    mvn exec:exec -Dxcp=:src/test/resources -Dargs="--dataset=test-broken-row hsqldb"

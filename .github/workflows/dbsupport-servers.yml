@@ -3,8 +3,9 @@ name: DbSupport servers
 # Runs DbSupportProbe against database servers in service containers, then
 # DbSupportVerify --creator with the database's contrib/dbsupport sample,
 # and keeps each run's output (facts.json, report.md, the draft DbSupport,
-# verify.md) as an artifact. Weekly and on manual dispatch only, never on
-# pull requests: the containers take minutes to start.
+# verify.md) as an artifact. The demo job loads the seesaw-demo database on
+# each server. Weekly and on manual dispatch only, never on pull requests:
+# the containers take minutes to start.
 #
 # The embedded databases need no container; the samples for them are
 # checked by dbsupport-embedded.yml.
@@ -78,7 +79,7 @@ jobs:
           ORACLE_PASSWORD: Probe_12345
 
     env:
-      SSPROBE_PASSWORD: Probe_12345
+      SEESAW_DB_PASSWORD: Probe_12345
       CONNECT: --url ${{ matrix.url }} --user ${{ matrix.user }}
 
     steps:
@@ -133,3 +134,82 @@ jobs:
           name: probe-${{ matrix.db }}
           path: seesaw-tools/work/out/
           if-no-files-found: ignore
+
+  demo:
+    # The demo's schema and every dataset, loaded on each server through
+    # the demo's loader and its -d scripts, compared row by row with H2;
+    # with the server's DbSupport sample (seesaw-demo DemoServerTest).
+    name: Demo load ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: postgresql
+            image: postgres:17
+            port: 5432
+            url: jdbc:postgresql://localhost:5432/seesaw_demo
+          - db: mysql
+            image: mysql:8.4
+            port: 3306
+            url: jdbc:mysql://localhost:3306/seesaw_demo
+          - db: mariadb
+            image: mariadb:11.4
+            port: 3306
+            url: jdbc:mariadb://localhost:3306/seesaw_demo
+
+    services:
+      db:
+        image: ${{ matrix.image }}
+        ports:
+          - ${{ matrix.port }}:${{ matrix.port }}
+        # The demo's defaults: database and user seesaw_demo.
+        env:
+          POSTGRES_DB: seesaw_demo
+          POSTGRES_USER: seesaw_demo
+          POSTGRES_PASSWORD: Demo_12345
+          MYSQL_DATABASE: seesaw_demo
+          MYSQL_USER: seesaw_demo
+          MYSQL_PASSWORD: Demo_12345
+          MYSQL_ROOT_PASSWORD: Demo_12345
+          MARIADB_DATABASE: seesaw_demo
+          MARIADB_USER: seesaw_demo
+          MARIADB_PASSWORD: Demo_12345
+          MARIADB_ROOT_PASSWORD: Demo_12345
+
+    env:
+      SEESAW_DB_PASSWORD: Demo_12345
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build
+        run: mvn install -B -ntp -DskipTests
+
+      - name: Wait for the database
+        run: |
+          for i in $(seq 40); do
+            if timeout 2 bash -c "</dev/tcp/localhost/${{ matrix.port }}" 2> /dev/null; then
+              sleep 10
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "The ${{ matrix.db }} server didn't answer"
+          exit 1
+
+      - name: Load the demo
+        run: |
+          printf 'url=%s\nuser=seesaw_demo\n' "${{ matrix.url }}" > "$RUNNER_TEMP/demo.properties"
+          mvn -B -ntp -pl seesaw-demo test -Djava.awt.headless=true -Dtest=DemoServerTest \
+            -Ddemo.servers="${{ matrix.db }}=$RUNNER_TEMP/demo.properties"

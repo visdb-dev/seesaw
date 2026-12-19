@@ -10,3 +10,8 @@ Run the demo using standard Maven commands:
    * **Show Help:** `mvn exec:exec -Dargs=-h`
    * **Custom Arguments:** `mvn exec:exec -Dargs="--flag1 --flag2"`
    * **log4j instead of JUL:** `mvn exec:exec -Plog4j -Dargs=-h`
+   * **Another database:** `mvn -Pmariadb exec:exec -Dargs=mariadb`, after
+     `mvn install` in a seesaw checkout; profiles `hsqldb`, `derby`, `mysql`,
+     `mariadb`, `postgresql`. See
+     [Running on other databases](../seesaw-demo/README.md#running-on-other-databases).
+

@@ -34,7 +34,7 @@ import dev.visdb.seesaw.tools.dbsupport.CommandLine.UsageException;
  */
 public final class Connect {
   /** The environment variable with the password: {@value}. */
-  public static final String PASSWORD_ENV = "SSPROBE_PASSWORD";
+  public static final String PASSWORD_ENV = "SEESAW_DB_PASSWORD";
 
   /** The connection options. */
   public static final List<Option> OPTIONS = List.of(
@@ -47,6 +47,11 @@ public final class Connect {
 
   /** The prefix of a driver connection property in a properties file: {@value}. */
   public static final String CONNECTION_PREFIX = "connection.";
+
+  /** Where the properties file is explained: the README section. */
+  public static final String PROPS_README
+      = "https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md"
+        + "#connection-properties-file";
 
   private final String url;
   private final String user;
@@ -80,12 +85,21 @@ public final class Connect {
       }
       if (p.containsKey("password"))
         throw new UsageException(cl.get("props") + ": a password doesn't go in the file; use "
-            + PASSWORD_ENV + " or the prompt");
+            + PASSWORD_ENV + " or the prompt. See " + PROPS_README);
       if (url == null)
         url = p.getProperty("url");
       if (user == null)
         user = p.getProperty("user");
-      for (String name : p.stringPropertyNames()) {
+      for (String name : new java.util.TreeSet<>(p.stringPropertyNames())) {
+        if (!name.equals("url") && !name.equals("user")
+            && !(name.startsWith(CONNECTION_PREFIX)
+                 && name.length() > CONNECTION_PREFIX.length())) {
+          // A typo such as "conection.x" would otherwise be lost silently.
+          System.err.println("WARNING: " + cl.get("props") + ": unknown key '" + name
+              + "', ignored. Known keys: url, user, " + CONNECTION_PREFIX + "<name>. See "
+              + PROPS_README);
+          continue;
+        }
         if (name.startsWith(CONNECTION_PREFIX)) {
           String driverName = name.substring(CONNECTION_PREFIX.length());
           if (driverName.equalsIgnoreCase("password"))
@@ -95,7 +109,7 @@ public final class Connect {
       }
     }
     if (url == null)
-      throw new UsageException("no --url and no url in --props");
+      throw new UsageException("no --url and no url in --props. See " + PROPS_README);
     String password = System.getenv(PASSWORD_ENV);
     if (password == null && !cl.has("no-password")) {
       Console console = System.console();

@@ -88,6 +88,7 @@ public final class DbSupportVerify {
     return new CommandLine(NAME, "check a DbSupport's answers against the database", all,
         List.of("The password comes from " + Connect.PASSWORD_ENV
                 + ", or a prompt; never from the command line.",
+                "The --props file: " + Connect.PROPS_README,
                 "Exit status: 0 every check passed or is n/a, 1 a check failed or the run did,"
                 + " 2 bad command line.",
                 "Examples: seesaw-tools/README.md."));

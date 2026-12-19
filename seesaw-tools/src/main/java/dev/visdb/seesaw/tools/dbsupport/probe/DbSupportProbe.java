@@ -101,6 +101,7 @@ public final class DbSupportProbe {
     return new CommandLine(NAME, "find how a database differs from DbSupport's defaults", all,
         List.of("The password comes from " + Connect.PASSWORD_ENV
                 + ", or a prompt; never from the command line.",
+                "The --props file: " + Connect.PROPS_README,
                 "Checks: " + CHECKS.stream().map(c -> c.id() + " " + c.title())
                     .collect(Collectors.joining(", ")) + ".",
                 "Methods for --method: " + String.join(", ", Emitter.METHODS) + ".",
