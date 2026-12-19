@@ -580,6 +580,10 @@ public class SsUtils {
   /**
    * Return a unique name for an Object, for example "String@89AB".
    * Name is SimpleClassName followed by identityHashCode in hex.
+   * A {@link RowSet} adds its {@linkplain #tableName(RowSet) table name},
+   * for example "JdbcRowSetImpl[SUPPLIERS]@89AB"; a {@link Connection}
+   * adds its {@linkplain #databaseName(Connection) database name},
+   * for example "JdbcConnection[SEESAW_DEMO]@89AB".
    * Used primarily for debug messages.
    * @param o The Object
    * @return unique name for the object or "null"
@@ -592,6 +596,9 @@ public class SsUtils {
     String s = switch (o) {
       case RowSet rs ->
         sf("%s[%s]@%X", o.getClass().getSimpleName(), tableName(rs), System.identityHashCode(o));
+      case Connection conn ->
+        sf("%s[%s]@%X", o.getClass().getSimpleName(), databaseName(conn),
+           System.identityHashCode(o));
       default -> sf("%s@%X", o.getClass().getSimpleName(), System.identityHashCode(o));
     };
     return s;
@@ -608,6 +615,53 @@ public class SsUtils {
     } catch (SQLException ex) {
     }
     return null;
+  }
+
+  /**
+   * Return the name of the database the connection is using, for messages.
+   * This is {@link Connection#getCatalog()}, except where that says nothing:
+   * when it is null or empty (Derby) or {@code PUBLIC} (HSQLDB's fixed
+   * catalog name), the name is the last part of the connection's URL,
+   * for example "seesaw_demo" from {@code jdbc:derby:memory:seesaw_demo;create=true}.
+   * @param conn the connection
+   * @return the database name, or null if it can't be read
+   */
+  public static String databaseName(Connection conn) {
+    String name = null;
+    try {
+      name = conn.getCatalog();
+    } catch (SQLException ex) {
+    }
+    if (name != null && !name.isBlank() && !"PUBLIC".equals(name))
+      return name;
+    try {
+      String url = urlDatabaseName(conn.getMetaData().getURL());
+      if (url != null)
+        return url;
+    } catch (SQLException ex) {
+    }
+    return name;
+  }
+
+  /**
+   * The database part of a JDBC URL: the text after the last '/' or ':',
+   * with any ';' or '?' parameters removed.
+   * @param url JDBC URL
+   * @return database name, or null if there isn't one
+   */
+  static String urlDatabaseName(String url) {
+    if (url == null)
+      return null;
+    int end = url.length();
+    for (char c : new char[] {';', '?'}) {
+      int i = url.indexOf(c);
+      if (i >= 0 && i < end)
+        end = i;
+    }
+    String s = url.substring(0, end);
+    int start = Math.max(s.lastIndexOf('/'), s.lastIndexOf(':')) + 1;
+    s = s.substring(start);
+    return s.isBlank() ? null : s;
   }
 
   private static boolean isJunit;
