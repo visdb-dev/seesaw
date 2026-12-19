@@ -64,18 +64,33 @@ n/a).
 | `-v`, `--verbose` | print every SQL statement |
 | `-h`, `--help` | print the help |
 
-### The password
+### Connection properties file
 
-The password comes from the environment variable `SSPROBE_PASSWORD`, or
-the tool prompts for it. It is never an option, and a `--props` file with
-a `password` is refused, so it doesn't end up in shell history or a
-committed file. Keep properties files in `work/`, where `*.properties` is
-ignored:
+The tools' `--props` file, and the demo's `-p` file, is a Java properties
+file with these keys:
+
+| Key | Value |
+|-----|-------|
+| `url` | the JDBC URL; required |
+| `user` | the database user; without it there is no password either |
+| `connection.<name>` | a driver connection property, passed to the driver as `<name>`; see [Driver settings](#driver-settings) |
 
 ```properties
 url=jdbc:postgresql://localhost:5432/postgres
 user=postgres
 ```
+
+Any other key is ignored with a `WARNING` on stderr that names it, so a
+typo such as `conection.x` shows. A key the driver doesn't know, after
+`connection.`, goes to the driver as it is. When a key is absent, the
+driver's defaults apply: the URL decides the host and port, and there are
+no other driver properties.
+
+The password comes from the environment variable `SEESAW_DB_PASSWORD`, or
+the tool prompts for it. It is never an option, and a file with a
+`password` or `connection.password` key is refused, so it doesn't end up
+in shell history or a committed file. Keep properties files in `work/`,
+where `*.properties` is ignored.
 
 ### Driver settings
 
@@ -146,7 +161,7 @@ The output names the directory it wrote, such as `out/h2-20261210-101500/`.
 
 ```bash
 docker run -d --name ssprobe-pg -e POSTGRES_PASSWORD=probe -p 5432:5432 postgres:17
-export SSPROBE_PASSWORD=probe
+export SEESAW_DB_PASSWORD=probe
 cd seesaw-tools/work
 mvn -q -Ppostgresql exec:exec@probe \
     -Dargs="--url jdbc:postgresql://localhost:5432/postgres --user postgres"
@@ -436,7 +451,7 @@ needs its [driver setting](#driver-settings):
 
 ```bash
 docker run -d --name ss-pg -e POSTGRES_PASSWORD=probe -p 5432:5432 postgres:17
-export SSPROBE_PASSWORD=probe
+export SEESAW_DB_PASSWORD=probe
 mvn -q -Ppostgresql exec:exec@verify -Dargs="--url jdbc:postgresql://localhost:5432/postgres \
     --user postgres --creator dev.visdb.seesaw.contrib.dbsupport.samples.postgresql.PostgreSqlDbSupportCreator"
 mvn -q -Poracle exec:exec@verify -Djvm.args="-Doracle.jdbc.J2EE13Compliant=true" \

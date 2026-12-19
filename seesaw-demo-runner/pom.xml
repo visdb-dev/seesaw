@@ -15,6 +15,11 @@
         <seesaw.version>0.5.2</seesaw.version> 
         <exec-maven-plugin.version>3.6.4</exec-maven-plugin.version>
         <log4j.version>2.26.1</log4j.version>
+        <!-- JDBC drivers for the server profiles; keep in step with the
+             top pom.xml of the seesaw checkout -->
+        <postgresql.version>42.7.15</postgresql.version>
+        <mysql.version>26.10.0</mysql.version>
+        <mariadb.version>3.5.11</mariadb.version>
     </properties>
 
     <dependencies>
@@ -48,6 +53,79 @@
     </build>
 
     <profiles>
+        <!--
+            One profile per database server, for example
+                mvn -Pmariadb exec:exec -Dargs="mariadb"
+            Each adds the contrib DbSupport samples, which are not on Maven
+            Central: "mvn install" a seesaw checkout first. The server
+            profiles also add the JDBC driver; HSQLDB and Derby come with
+            the demo. See seesaw-demo/README.md, "Running on other databases".
+        -->
+        <profile>
+            <id>hsqldb</id>
+            <dependencies>
+                <dependency>
+                    <groupId>dev.visdb.seesaw.contrib</groupId>
+                    <artifactId>dbsupport</artifactId>
+                    <version>${seesaw.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>derby</id>
+            <dependencies>
+                <dependency>
+                    <groupId>dev.visdb.seesaw.contrib</groupId>
+                    <artifactId>dbsupport</artifactId>
+                    <version>${seesaw.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>mysql</id>
+            <dependencies>
+                <dependency>
+                    <groupId>dev.visdb.seesaw.contrib</groupId>
+                    <artifactId>dbsupport</artifactId>
+                    <version>${seesaw.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>com.mysql</groupId>
+                    <artifactId>mysql-connector-j</artifactId>
+                    <version>${mysql.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>mariadb</id>
+            <dependencies>
+                <dependency>
+                    <groupId>dev.visdb.seesaw.contrib</groupId>
+                    <artifactId>dbsupport</artifactId>
+                    <version>${seesaw.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>org.mariadb.jdbc</groupId>
+                    <artifactId>mariadb-java-client</artifactId>
+                    <version>${mariadb.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>postgresql</id>
+            <dependencies>
+                <dependency>
+                    <groupId>dev.visdb.seesaw.contrib</groupId>
+                    <artifactId>dbsupport</artifactId>
+                    <version>${seesaw.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>org.postgresql</groupId>
+                    <artifactId>postgresql</artifactId>
+                    <version>${postgresql.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
         <profile>
             <id>log4j</id>
             <dependencies>

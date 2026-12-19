@@ -531,3 +531,26 @@ database's text, and a date/time field shows a warning such as
 and a 24:00:00 TIME read as 23:59:59.999999999 or 00:00 depending on the
 driver. A bound date/time field with a year before 0001 or after 9999 is
 an error.
+
+seesaw-tools: the password variable is SEESAW_DB_PASSWORD, the same as
+the demo's; SSPROBE_PASSWORD is no longer read. A key in the --props file
+other than url, user and connection.<name> is ignored with a WARNING.
+The file is described in seesaw-tools/README.md, "Connection properties
+file".
+
+seesaw-demo runs on H2, HSQLDB, Derby, MySQL, MariaDB and PostgreSQL;
+see seesaw-demo/README.md, "Running on other databases". The data is
+CSV, loaded on every server, with a schema file per server. Changes a
+user of the demo would notice (note for SwingSet): the -p file has the
+seesaw-tools format (url, user, connection.<name>), DB_URL and
+DB_DRIVER_CLASS are not read, and a password never goes in the file
+(SEESAW_DB_PASSWORD or a prompt); MySQL's default database and user are
+now seesaw_demo; and a database without a DbSupport stops the demo,
+unless --allow-dbsupport-base. The demo's connection pool logs, at
+INFO, each connection it creates, hands out, takes back or closes.
+
+SsUtils.objectID(Connection) adds the database name, like a RowSet's
+table name: "JdbcConnection[SEESAW_DEMO]@89AB". New
+SsUtils.databaseName(Connection): getCatalog(), or the last part of the
+URL where the catalog is empty (Derby) or PUBLIC (HSQLDB). Only the debug text changes (note for
+SwingSet).
