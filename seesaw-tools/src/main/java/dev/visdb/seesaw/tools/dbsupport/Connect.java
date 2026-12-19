@@ -164,7 +164,8 @@ public final class Connect {
   /**
    * Open a new connection.
    * @return the connection
-   * @throws SQLException from the driver
+   * @throws SQLException from the driver; for a Derby that needs a newer
+   *         Java, one that says so
    */
   public Connection open() throws SQLException {
     Properties p = new Properties();
@@ -173,7 +174,14 @@ public final class Connect {
       p.setProperty("user", user);
     if (password != null)
       p.setProperty("password", password);
-    return DriverManager.getConnection(url, p);
+    try {
+      return DriverManager.getConnection(url, p);
+    } catch (SQLException ex) {
+      String derby = DerbyJavaCheck.problem(url);
+      if (derby != null)
+        throw new SQLException(derby, ex.getSQLState(), ex);
+      throw ex;
+    }
   }
 }
 // vi: sw=2 ts=8

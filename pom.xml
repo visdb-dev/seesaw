@@ -100,13 +100,14 @@
     <google-guava.version>33.8.0-jre</google-guava.version>
     <util-lookup.version>1.0.0</util-lookup.version>
     <weak-event-bus-receiver.version>1.0.0</weak-event-bus-receiver.version>
-    <jackson.version>3.3.0</jackson.version>
+    <jackson.version>3.3.1</jackson.version>
     <!--        Demo -->
     <log4j.version>2.26.1</log4j.version>
     <h2.version>2.5.252</h2.version>
     <!--        DbSupport samples and tools tests; seesaw-tools/work uses these too -->
     <hsqldb.version>2.7.4</hsqldb.version>
-    <derby.version>10.16.1.1</derby.version>
+    <!--        Derby 10.17 needs Java 21; see profile derby-jdk17 -->
+    <derby.version>10.17.1.0</derby.version>
     <!--        JDBC drivers for the server databases: the demo, its runner and
                 seesaw-tools/work use these; -Dpostgresql.version=... tries another -->
     <postgresql.version>42.7.15</postgresql.version>
@@ -123,12 +124,12 @@
     <!-- Plugins -->
     <versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
     <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
-    <extra-enforcer-rules.version>1.13.0</extra-enforcer-rules.version>
+    <extra-enforcer-rules.version>1.14.0</extra-enforcer-rules.version>
     <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
     <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
-    <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
-    <maven-failsafe-plugin.version>3.6.1</maven-failsafe-plugin.version>
+    <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
+    <maven-failsafe-plugin.version>3.7.0</maven-failsafe-plugin.version>
     <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
     <maven-install-plugin.version>3.2.0</maven-install-plugin.version>
     <maven-site-plugin.version>4.0.0-M16</maven-site-plugin.version>
@@ -146,7 +147,7 @@
     <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
 
     <!-- Security -->
-    <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
+    <dependency-check-maven.version>13.1.0</dependency-check-maven.version>
   </properties>
 
   <dependencyManagement>
@@ -749,9 +750,60 @@
     </profile>
 
     <profile>
+      <!--
+        Derby 10.17 needs Java 21: on JDK 17-20 its driver doesn't load and
+        every jdbc:derby URL fails with "No suitable driver found". So a
+        build on JDK 17-20 falls back to 10.16.1.1, the last Derby for
+        Java 17. Only tests, seesaw-tools/work and the demo use Derby,
+        never the seesaw jar.
+
+        10.16.1.1 has CVE-2022-46337 (LDAP authentication bypass;
+        GHSA-rcjc-c4pj-xxrp), fixed in Derby 10.17 on JDK 21. The fixed
+        10.16.1.2 isn't on Maven Central. SeeSaw never uses Derby's LDAP
+        authentication. A release must be built on JDK 21+ (see profile
+        release) so the published seesaw-demo pom names 10.17.
+
+        Remove this profile once Java 21 is the minimum.
+        -Pderby-jdk17 forces it on any JDK; -P!derby-jdk17 turns it off.
+      -->
+      <id>derby-jdk17</id>
+      <activation>
+        <jdk>[17,21)</jdk>
+      </activation>
+      <properties>
+        <derby.version>10.16.1.1</derby.version>
+      </properties>
+    </profile>
+
+    <profile>
       <id>release</id>
       <build>
         <plugins>
+          <plugin>
+            <!--
+              Build a release on JDK 21+: flatten writes the Derby version
+              into the published seesaw-demo pom, and on JDK 17-20 that is
+              10.16.1.1 (CVE-2022-46337); see profile derby-jdk17.
+            -->
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-enforcer-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>enforce-release-jdk</id>
+                <goals>
+                  <goal>enforce</goal>
+                </goals>
+                <configuration>
+                  <rules>
+                    <requireJavaVersion>
+                      <version>[21,)</version>
+                      <message>A release must be built on JDK 21 or later, so the published seesaw-demo pom names Derby 10.17, not 10.16.1.1 (CVE-2022-46337). See profile derby-jdk17 in the top pom.xml.</message>
+                    </requireJavaVersion>
+                  </rules>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-deploy-plugin</artifactId>

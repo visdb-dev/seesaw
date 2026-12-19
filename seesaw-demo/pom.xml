@@ -20,6 +20,7 @@
 
   <properties>
     <logman.version>2.3.1</logman.version>
+    <flatlaf.version>3.8</flatlaf.version>
     <exec.mainClass>dev.visdb.seesaw.demo.MainClass</exec.mainClass>
     <!-- From a checkout: mvn exec:exec -Dargs="hsqldb". -Dxcp=:DIR adds to
          the classpath; -Dxcp=:src/test/resources adds the test-only datasets -->
@@ -90,11 +91,11 @@
       <groupId>org.apache.logging.log4j</groupId>
       <artifactId>log4j-jpl</artifactId>
     </dependency>
-    -->
     <dependency>
       <groupId>org.apache.logging.log4j</groupId>
       <artifactId>log4j-core</artifactId>
     </dependency>
+    -->
     <dependency>
       <groupId>com.raelity.logman</groupId>
       <!--
@@ -118,6 +119,11 @@
       <groupId>dev.visdb.seesaw.contrib</groupId>
       <artifactId>simplevalidation</artifactId>
       <version>${revision}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.formdev</groupId>
+      <artifactId>flatlaf</artifactId>
+      <version>${flatlaf.version}</version>
     </dependency>
     <!-- For DemoServerTest, which runs only with -Ddemo.servers=... -->
     <dependency>

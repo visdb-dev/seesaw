@@ -110,6 +110,8 @@ public class Example3 extends JFrame {
   SsTimestampField txtOrdered = new SsTimestampField(SsDateTimeFormat.timestamp().build());
   // SsTimeField txtShipTime = new SsTimeField(SsDateTimeFormat.time().fraction(2).build());
   // SsTimestampField txtOrdered = new SsTimestampField(SsDateTimeFormat.timestamp().fraction(3).build());
+  // SsTimeField txtShipTime = new SsTimeField(SsDateTimeFormat.time().fraction(4).build());
+  // SsTimestampField txtOrdered = new SsTimestampField(SsDateTimeFormat.timestamp().fraction(7).build());
 
   /**
    * database component declarations

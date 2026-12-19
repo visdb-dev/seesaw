@@ -60,6 +60,7 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -76,10 +77,18 @@ import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.LookAndFeel;
 import javax.swing.Popup;
 import javax.swing.PopupFactory;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.UIManager.LookAndFeelInfo;
+import javax.swing.UnsupportedLookAndFeelException;
 
+import com.formdev.flatlaf.FlatDarculaLaf;
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatIntelliJLaf;
+import com.formdev.flatlaf.FlatLightLaf;
 import com.raelity.lib.ui.Screens;
 
 import dev.visdb.seesaw.SeeSaw;
@@ -439,7 +448,9 @@ public class MainClass extends JFrame {
   private static String dbname = null;
   private static String schemaFile = null;
   private static boolean allowDbSupportBase = false;
+  private static String laf = null;
   private static String propertyFile = null;
+  private static List<String> laflist = new ArrayList<>();
   private static List<String> userSqlFiles = new ArrayList<>();
   /** The dataset to load; see DemoDataset. "" is the files at the top of the resources. */
   private static String dataset = DemoDataset.UNNAMED;
@@ -464,6 +475,7 @@ public class MainClass extends JFrame {
   private static final int OPT_RULES_LIST = 1005;
   private static final int OPT_SCHEMA = 1006;
   private static final int OPT_ALLOW_DBSUPPORT_BASE = 1007;
+  private static final int OPT_LAF = 1008;
 
   private static String cmdName = "SeeSawDemo";
 
@@ -478,6 +490,8 @@ public class MainClass extends JFrame {
         CMD_NAME [-h] [-v] [-d] [-n] [-i] [-p fname] [-s sql]* [server]
 
             -h             help
+            --laf=name     Where "name" is the first chars of a L&F name; one of:
+                           LAF1
             --style=[SV|BG|BORDER]         BORDER is the default
                            SeeSaw gives visual indication of input field state;
                            there are three decorator styles currently supported.
@@ -533,7 +547,8 @@ public class MainClass extends JFrame {
         """;
     usage = usage.replace("CMD_NAME", cmdName).replace("SERVERS", DbServer.names())
         .replace("PROPS_README", DemoSetupException.PROPS_README)
-        .replace("See README", "See " + DemoSetupException.README);
+        .replace("See README", "See " + DemoSetupException.README)
+        .replace("LAF1", String.join(", ", laflist));
     System.err.println(usage);
     System.exit(1);
   }
@@ -687,6 +702,15 @@ public class MainClass extends JFrame {
    */
   @SuppressWarnings("UseOfSystemOutOrSystemErr")
   public static void main(String[] _args) {
+    UIManager.installLookAndFeel("Light", FlatLightLaf.class.getName());
+    UIManager.installLookAndFeel("Dark", FlatDarkLaf.class.getName());
+    UIManager.installLookAndFeel("IntelliJ", FlatIntelliJLaf.class.getName());
+    UIManager.installLookAndFeel("Darcula", FlatDarculaLaf.class.getName());
+    for (UIManager.LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {
+      laflist.add(info.getName());
+    }
+    logger.log(INFO, () -> sf("Available L&F: %s\n", laflist));
+    //System.out.printf("Available L&F: %s\n", laflist);
     configureJavaUtilLogger();
     Screens.setPrefScreen("SEESAW_PREFERRED_SCREEN");
 
@@ -766,6 +790,7 @@ public class MainClass extends JFrame {
     longopts.add(new LongOpt("schema", LongOpt.REQUIRED_ARGUMENT, null, OPT_SCHEMA));
     longopts.add(new LongOpt("allow-dbsupport-base", LongOpt.NO_ARGUMENT, null,
                              OPT_ALLOW_DBSUPPORT_BASE));
+    longopts.add(new LongOpt("laf", LongOpt.REQUIRED_ARGUMENT, null, OPT_LAF));
     Getopt g = new Getopt(cmdName, _args, "hvdinrp:s:", longopts.toArray(LongOpt[]::new));
 
     String decoStyleString = null;
@@ -782,6 +807,7 @@ public class MainClass extends JFrame {
         case OPT_RULES_LIST: rulesList = true; break;
         case OPT_SCHEMA: schemaFile = g.getOptarg(); break;
         case OPT_ALLOW_DBSUPPORT_BASE: allowDbSupportBase = true; break;
+        case OPT_LAF: laf = g.getOptarg(); break;
         case 'v': verbose = true; break;
         case 'd': dump = true; break;
         case 'n': no_initialize_db = true; break;
@@ -808,6 +834,32 @@ public class MainClass extends JFrame {
         };
       }
     }
+
+    if (laf != null) {
+      try {
+        List<LookAndFeelInfo> l = Arrays.stream(UIManager.getInstalledLookAndFeels())
+            .filter(info -> info.getName().toLowerCase().startsWith(laf.toLowerCase()))
+            .toList();
+        if (l.size() == 1) {
+          UIManager.setLookAndFeel(l.get(0).getClassName());
+        } else {
+          if (l.isEmpty()) {
+            logger.log(Level.ERROR, () -> sf("Unknown L&F: %s.", laf));
+          }
+          if (l.size() > 1) {
+            logger.log(Level.ERROR, () -> sf("Ambiguous L&F: %s matches %s.", laf,
+                       String.join(", ", l.stream().map(info -> info.getName()).toList())));
+          }
+        }
+      } catch(ClassNotFoundException | InstantiationException | IllegalAccessException
+          | UnsupportedLookAndFeelException ex) {
+        // Should be impossible.
+        logger.log(Level.ERROR, ex);
+        some_error = true;
+      }
+      logger.log(INFO, () -> sf("Using L&F: %s", UIManager.getLookAndFeel().getName()));
+    }
+
     // if (longo != null)
     //   System.err.printf("*** longopt: '%s'\n", longo);
 

@@ -21,5 +21,6 @@ tags
 # seesaw-tools run directory: output and connection properties
 seesaw-tools/work/out/
 seesaw-tools/work/*.properties
+seesaw-demo-runner/*.properties
 
 syntax: rootglob

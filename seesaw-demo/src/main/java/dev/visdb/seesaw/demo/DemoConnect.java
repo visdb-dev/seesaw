@@ -198,6 +198,9 @@ final class DemoConnect {
     try {
       DriverManager.getDriver(url);
     } catch (SQLException ex) {
+      String derby = DerbyJavaCheck.problem(url);
+      if (derby != null)
+        throw DemoSetupException.error(derby, ex);
       // E2
       DbServer guess = serverForUrl(url);
       throw DemoSetupException.error(sf(
