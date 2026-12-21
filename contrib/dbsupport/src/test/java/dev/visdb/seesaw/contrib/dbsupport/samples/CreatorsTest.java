@@ -202,6 +202,8 @@ class CreatorsTest {
     assertThat(create(c, MARIADB, v, 11, 4)).isInstanceOf(MariaDbDbSupport.class);
     assertThat(create(c, MARIADB, "10.6.28-MariaDB", 10, 6)).isInstanceOf(MariaDbDbSupport.class);
     assertThat(create(c, MARIADB, "12.1.2-MariaDB", 12, 1)).isInstanceOf(MariaDbDbSupport.class);
+    assertThat(create(c, MARIADB, "12.3.4-MariaDB-ubu2404", 12, 3)).isInstanceOf(MariaDbDbSupport.class);
+    assertThat(create(c, MARIADB, "13.0.1-MariaDB", 13, 0)).isInstanceOf(MariaDbDbSupport.class);
     assertThrows(c, MARIADB, "10.5.29-MariaDB", 10, 5, "MINIMUM 10.6");
     // MySQL Connector/J reports "MySQL"; not this creator's.
     assertThat(create(c, MYSQL, v, 11, 4)).isNull();

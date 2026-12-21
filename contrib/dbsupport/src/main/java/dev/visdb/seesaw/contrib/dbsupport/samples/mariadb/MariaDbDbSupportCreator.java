@@ -92,7 +92,7 @@ public final class MariaDbDbSupportCreator implements DbSupportCreator {
    * accepted; raise this once DbSupportVerify passes there, which also
    * stops the INFO line.
    */
-  public static final int NEWEST_MAJOR = 11, NEWEST_MINOR = 4;
+  public static final int NEWEST_MAJOR = 12, NEWEST_MINOR = 3;
 
   /** A public no-argument constructor, for the service loader. */
   public MariaDbDbSupportCreator() {

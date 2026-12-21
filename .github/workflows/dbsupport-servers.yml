@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   probe:
-    name: Probe ${{ matrix.db }}
+    name: Probe ${{ matrix.out || matrix.db }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -42,6 +42,15 @@ jobs:
             creator: mysql.MySqlDbSupportCreator
           - db: mariadb
             image: mariadb:11.4
+            port: 3306
+            url: jdbc:mariadb://localhost:3306/probe
+            user: root
+            creator: mariadb.MariaDbDbSupportCreator
+          # Both MariaDB LTS lines the sample is checked on; "out" keeps
+          # their job names, output directories and artifacts apart.
+          - db: mariadb
+            out: mariadb-12.3
+            image: mariadb:12.3
             port: 3306
             url: jdbc:mariadb://localhost:3306/probe
             user: root
@@ -115,8 +124,8 @@ jobs:
         # A database SeeSaw doesn't support (SQL Server, issue 105) stops the
         # probe with an error, but its report says why; that isn't a failed run.
         run: |
-          mvn -B -ntp -q -P${{ matrix.db }} exec:exec@probe -Dargs="$CONNECT --out out/${{ matrix.db }}" \
-            || grep -q '"database.unsupported"' out/${{ matrix.db }}/facts.json
+          mvn -B -ntp -q -P${{ matrix.db }} exec:exec@probe -Dargs="$CONNECT --out out/${{ matrix.out || matrix.db }}" \
+            || grep -q '"database.unsupported"' out/${{ matrix.out || matrix.db }}/facts.json
 
       - name: Verify the sample
         if: matrix.creator != ''
@@ -125,13 +134,13 @@ jobs:
         # then every check against the DbSupport it returns.
         run: |
           mvn -B -ntp -q -P${{ matrix.db }} exec:exec@verify -Djvm.args="${{ matrix.jvm_args }}" \
-            -Dargs="$CONNECT --creator dev.visdb.seesaw.contrib.dbsupport.samples.${{ matrix.creator }} --out out/verify-${{ matrix.db }}"
+            -Dargs="$CONNECT --creator dev.visdb.seesaw.contrib.dbsupport.samples.${{ matrix.creator }} --out out/verify-${{ matrix.out || matrix.db }}"
 
       - name: Upload the probe's output
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: probe-${{ matrix.db }}
+          name: probe-${{ matrix.out || matrix.db }}
           path: seesaw-tools/work/out/
           if-no-files-found: ignore
 

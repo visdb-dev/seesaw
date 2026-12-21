@@ -23,8 +23,10 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * {@link MariaDbDbSupportCreator} for the versions it accepts.
  * <p>
  * <b>Status.</b> Probed and verified on MariaDB 11.4.14 with MariaDB
- * Connector/J 3.5.11, JDK 21, 2026-12-12, and on 10.6.28, which gave the
- * same probe facts; in {@code contrib/dbsupport/probe-results/mariadb/}.
+ * Connector/J 3.5.11, JDK 21, 2026-12-12; on 10.6.28, which gave the
+ * same probe facts; and on 12.3.4 (LTS), Connector/J 3.5.11, JDK 27,
+ * 2026-12-21, same facts again; in
+ * {@code contrib/dbsupport/probe-results/mariadb/}.
  * Every method here comes from that probe:
  * <ul>
  * <li>{@link #createRownumQuery createRownumQuery}: {@code ROWNUM()}

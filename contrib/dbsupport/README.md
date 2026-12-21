@@ -19,7 +19,7 @@ itself. They are provided as is; see the
 | Apache Derby | `derby` | sample | 10.16.1.1, 10.15.2.0 | [samples/derby](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/derby/) | [derby](probe-results/derby/) |
 | PostgreSQL | `postgresql` | sample | 17.12, 14.25, 9.6.24 | [samples/postgresql](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/postgresql/) | [postgresql](probe-results/postgresql/) |
 | MySQL | `mysql` | sample | 8.4.13, 8.0.46 | [samples/mysql](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/mysql/) | [mysql](probe-results/mysql/) |
-| MariaDB | `mariadb` | sample | 11.4.14, 10.6.28 | [samples/mariadb](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/mariadb/) | [mariadb](probe-results/mariadb/) |
+| MariaDB | `mariadb` | sample | 12.3.4, 11.4.14, 10.6.28 | [samples/mariadb](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/mariadb/) | [mariadb](probe-results/mariadb/) |
 | Oracle | `oracle` | sample; needs a [driver setting](#oracle-driver-setting) | 23.26, 21, 18 | [samples/oracle](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/oracle/) | [oracle](probe-results/oracle/) |
 | SQLite | `sqlite` | not supported, [#113](https://github.com/visdb-dev/seesaw/issues/113) | | | [sqlite](probe-results/sqlite/) |
 | DuckDB | `duckdb` | not supported, [#114](https://github.com/visdb-dev/seesaw/issues/114) | | | [duckdb](probe-results/duckdb/) |
