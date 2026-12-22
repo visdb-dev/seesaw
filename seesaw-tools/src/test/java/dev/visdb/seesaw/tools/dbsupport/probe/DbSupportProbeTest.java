@@ -71,7 +71,8 @@ class DbSupportProbeTest {
     for (Map<String, Object> c : facts.checks())
       assertThat(c.get("status")).as(c.get("id") + " " + c.get("reason")).isEqualTo("ran");
     assertThat(facts.str("array.elementTypeMethod")).isEqualTo("default");
-    assertThat(out()).doesNotContain("ATTENTION", "Needs attention").contains("--draft " + out);
+    assertThat(out()).doesNotContain("ATTENTION", "Needs attention", "--creator")
+        .contains("--draft " + out, "then paste facts.json, and the --draft run's verify.md, into comments.");
     assertThat(facts.dbId()).isEqualTo("h2");
     assertThat(facts.str("rownum.form")).isEqualTo("ROWNUM()");
     assertThat(facts.str("rounding.DECIMAL")).isEqualTo("HALF_UP");
@@ -86,6 +87,15 @@ class DbSupportProbeTest {
     assertThat(facts.list("o2.candidates")).isEmpty();
 
     String report = Files.readString(out.resolve("report.md"));
+    assertThat(report).containsPattern("\\A# DbSupport probe: H2 .*\\n\\nGenerated "
+                                       + "\\d{4}-\\d\\d-\\d\\dT[0-9:]+Z by DbSupportProbe,"
+                                       + " seesaw \\S+, JDK \\S+\\.\\n")
+        .contains("paste this file; then paste facts.json", "| Driver properties | none |",
+                  "| JVM args | ");
+    // A facts.json from before driver.properties and jvm.args.
+    Facts old = Facts.read(Path.of("../contrib/dbsupport/probe-results/mariadb/11.4.14_3.5.11.json"));
+    assertThat(Report.markdown(old)).contains("| Driver properties | not recorded |",
+                                              "| JVM args | not recorded |");
     assertThat(report).contains("## Needs attention\n\nNothing.",
                                 "### P2 Array element type (ran)");
     assertThat(Files.readString(out.resolve("H2DbSupport.java"))).doesNotContain("NOT_WRITTEN");

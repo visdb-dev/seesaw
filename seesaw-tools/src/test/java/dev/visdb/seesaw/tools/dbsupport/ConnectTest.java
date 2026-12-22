@@ -37,6 +37,25 @@ class ConnectTest {
     return Connect.from(cl);
   }
 
+  /** Reports show driver properties and -D options with secrets hidden. */
+  @Test
+  void reportText() throws Exception {
+    Connect c = connect("url=jdbc:x://h/db?user=u&sslPassword=s1&ssl=true", "user=sa",
+                        "connection.sslMode=disable", "connection.sslpassword=x",
+                        "connection.trustStorePassword=y", "connection.apiToken=z");
+    assertThat(c.driverPropertiesText())
+        .isEqualTo("apiToken=***, sslMode=disable, sslpassword=***, trustStorePassword=***");
+    assertThat(c.redactedUrl()).isEqualTo("jdbc:x://h/db?user=u&sslPassword=***&ssl=true");
+    assertThat(connect("url=jdbc:h2:mem:c").driverPropertiesText()).isEqualTo("none");
+
+    assertThat(Connect.jvmArgsText(" -Doracle.jdbc.J2EE13Compliant=true"
+                                   + "  -Djavax.net.ssl.trustStorePassword=secret -Xmx1g -Dflag"))
+        .isEqualTo("-Doracle.jdbc.J2EE13Compliant=true -Djavax.net.ssl.trustStorePassword=***"
+                   + " -Xmx1g -Dflag");
+    assertThat(Connect.jvmArgsText("")).isEqualTo("none");
+    assertThat(Connect.jvmArgsText(null)).isEqualTo("unknown");
+  }
+
   @Test
   void unknownKeyWarns() throws Exception {
     PrintStream err = System.err;

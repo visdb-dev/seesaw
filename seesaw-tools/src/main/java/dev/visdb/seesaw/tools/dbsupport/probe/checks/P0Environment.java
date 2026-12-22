@@ -18,6 +18,7 @@ import java.util.List;
 
 import dev.visdb.seesaw.datasources.DbSupport;
 import dev.visdb.seesaw.datasources.products.DbSupportFactory;
+import dev.visdb.seesaw.tools.dbsupport.Connect;
 import dev.visdb.seesaw.tools.dbsupport.probe.Check;
 import dev.visdb.seesaw.tools.dbsupport.probe.CheckRecord;
 import dev.visdb.seesaw.tools.dbsupport.probe.ProbeContext;
@@ -59,6 +60,8 @@ public final class P0Environment implements Check {
     rec.fact("jdbc.minorVersion", safeInt(() -> md.getJDBCMinorVersion()));
     rec.fact("jdk.version", System.getProperty("java.version"));
     rec.fact("url", ctx.connect().redactedUrl());
+    rec.fact("driver.properties", ctx.connect().driverPropertiesText());
+    rec.fact("jvm.args", Connect.jvmArgsText());
     rec.fact("identifiers.quote", md.getIdentifierQuoteString());
     rec.fact("identifiers.case", md.storesUpperCaseIdentifiers() ? "upper"
                                  : md.storesLowerCaseIdentifiers() ? "lower"

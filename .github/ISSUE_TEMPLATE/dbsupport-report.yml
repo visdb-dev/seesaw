@@ -6,9 +6,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for running DbSupportProbe. Paste its `report.md` below and attach
-        `facts.json` (drag it into the last box). How to run the probe:
-        [seesaw-tools README](https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md).
+        Thanks for running DbSupportProbe. Paste its `report.md` below. After
+        submitting, paste `facts.json`, and the `verify.md` of the DbSupportVerify
+        run the probe suggests, into comments; an issue's text is limited to
+        65,536 characters, too few for both files. How to run the tools:
+        [seesaw-tools README](https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#sending-a-report).
         A maintainer adds the `db:<id>` label and turns reports into sample updates.
   - type: dropdown
     id: database
@@ -56,12 +58,12 @@ body:
       label: report.md
       description: |
         Paste the whole file. GitHub limits an issue to 65,536 characters;
-        if submitting is refused as too long, attach report.md in the box
-        below instead and write "attached" here.
+        if submitting is refused as too long, write "in a comment" here and
+        paste report.md into a comment after submitting.
     validations:
       required: true
   - type: textarea
     id: notes
     attributes:
-      label: facts.json and notes
-      description: Attach facts.json here (drag and drop). Add anything else that matters, such as driver settings you use.
+      label: Notes
+      description: Anything else that matters, such as driver settings you use. Paste facts.json and verify.md into comments after submitting.

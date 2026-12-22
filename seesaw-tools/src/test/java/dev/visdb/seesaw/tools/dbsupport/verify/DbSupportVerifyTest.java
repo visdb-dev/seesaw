@@ -61,7 +61,12 @@ class DbSupportVerifyTest {
                             "| V1 | createRownumQuery | PASS |",
                             "| V2.vcarr | resolveArrayElementType | PASS |",
                             "No failures.");
+    assertThat(md).containsPattern("\\nGenerated \\d{4}-\\d\\d-\\d\\dT[0-9:]+Z by DbSupportVerify,"
+                                   + " seesaw \\S+, JDK \\S+\\.\\n")
+        .contains("URL `" + URL + "`", "Checks the DbSupport that DbSupportFactory chooses.",
+                  "Driver properties: none. JVM args: ");
     assertThat(out.resolve("verify.log")).exists();
+    assertThat(out()).contains("paste verify.md into a comment").doesNotContain("verify.log");
   }
 
   /** BrokenDbSupport fails every check a DbSupport can fail on H2. */
@@ -87,7 +92,10 @@ class DbSupportVerifyTest {
                             "| V9.TIMESTAMP | endOfDayRounding | NA |",
                             "DOWN gives 10:00:00.900");
     assertThat(md).doesNotContain("| V4 | supportsJavaTime | FAIL |",
-                                  "No failures.");
+                                  "No failures.")
+        .contains("Checks the forced class `" + BrokenDbSupport.class.getName()
+                  + "` (--dbsupport).");
+    assertThat(out()).contains("paste verify.md and verify.log into a comment");
   }
 
   @Test
@@ -139,7 +147,9 @@ class DbSupportVerifyTest {
                                + " returned null for H2 ");
     assertThat(Files.readString(rejected.resolve("verify.md")))
         .contains("| V0 | creator | FAIL |", "which DbSupportFactory chooses",
-                  "Checking **dev.visdb.seesaw.datasources.products.H2DbSupport**", "1 failed.");
+                  "Checking **dev.visdb.seesaw.datasources.products.H2DbSupport**", "1 failed.",
+                  "Checks the creator `" + RejectingCreator.class.getName() + "` (--creator).");
+    assertThat(out()).contains("paste verify.md and verify.log into a comment");
 
     assertThat(run("--url", URL, "--user", "sa", "--no-password", "--creator",
                    "no.such.Creator")).isEqualTo(2);

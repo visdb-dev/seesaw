@@ -13,6 +13,8 @@ package dev.visdb.seesaw.tools.dbsupport.probe;
 import java.util.List;
 import java.util.Map;
 
+import dev.visdb.seesaw.tools.dbsupport.Samples;
+
 /**
  * The Markdown report, made from facts.json; ready to paste into a
  * "DbSupport report" issue.
@@ -67,8 +69,14 @@ public final class Report {
     StringBuilder sb = new StringBuilder();
     sb.append("# DbSupport probe: ").append(f.str("db.productName")).append(' ')
         .append(f.str("db.productVersion")).append("\n\n");
+    Object tool = f.root().get("tool");
+    String toolName = tool instanceof Map<?, ?> m ? String.valueOf(m.get("name")) : "DbSupportProbe";
+    String seesaw = tool instanceof Map<?, ?> m ? String.valueOf(m.get("seesaw")) : "unknown";
+    sb.append(Samples.generated(String.valueOf(f.root().get("date")), toolName, seesaw,
+                                f.str("jdk.version"))).append(".\n\n");
     sb.append("To send this report, open a [DbSupport report](").append(ISSUE_URL)
-        .append(") issue, paste this file, and attach facts.json.\n\n");
+        .append(") issue and paste this file; then paste facts.json, and the verify.md of a"
+                + " DbSupportVerify run, into comments.\n\n");
 
     sb.append("## Environment\n\n| | |\n|---|---|\n");
     row(sb, "Database id", f.str("db.id"));
@@ -78,7 +86,9 @@ public final class Report {
     row(sb, "JDBC", f.str("jdbc.majorVersion") + "." + f.str("jdbc.minorVersion"));
     row(sb, "JDK", f.str("jdk.version"));
     row(sb, "URL", f.str("url"));
-    Object tool = f.root().get("tool");
+    row(sb, "Driver properties", f.has("driver.properties") ? f.str("driver.properties")
+                                 : "not recorded");
+    row(sb, "JVM args", f.has("jvm.args") ? f.str("jvm.args") : "not recorded");
     row(sb, "Probe", Facts.compact(tool) + ", " + f.root().get("date"));
     sb.append('\n');
 

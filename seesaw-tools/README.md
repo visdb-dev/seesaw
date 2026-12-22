@@ -409,7 +409,10 @@ mvn -q -Ppostgresql exec:exec@verify \
 ```
 
 It prints pass, fail or n/a for each check, and writes `verify.md` and
-`verify.log` (full stack traces) to the output directory. Every check runs;
+`verify.log` (full stack traces) to the output directory. `verify.md`
+starts with when it was generated, the driver, the URL, the driver
+properties, the JVM args and what it checked: the factory's choice,
+`--creator`, `--draft` or `--dbsupport`. Every check runs;
 the exit status is 1 if any failed, so CI can tell. A method the
 `DbSupport` doesn't answer (`createRownumQuery` returns null,
 `fractionRounding` or `endOfDayRounding` is empty) is n/a.
@@ -540,6 +543,17 @@ requests that change the samples, these tools, or the library's
 
 The probe's last lines link to the
 [DbSupport report](https://github.com/visdb-dev/seesaw/issues/new?template=dbsupport-report.yml)
-issue form. Paste
-`report.md` there and attach `facts.json`; no Java is needed. A maintainer
-turns reports into sample updates.
+issue form. Paste `report.md` there; after submitting, paste `facts.json`,
+and the `verify.md` of a DbSupportVerify run, into comments.
+An issue's text is limited to 65,536 characters, too few for both files.
+Pasted text, not attachments, so anyone can read and quote it.
+
+Which verify run: if `contrib/dbsupport` has a sample for the database,
+the probe prints a `--creator` command that checks the sample; send that
+run's `verify.md`. Otherwise send the `--draft` run's. If a check failed,
+paste `verify.log` too. Both `report.md` and `verify.md` start with the
+date and time they were generated, the tool, and the SeeSaw and JDK
+versions, and list the URL, the `connection.*` driver properties and the
+work pom's `jvm.args`, so the run can be repeated. A value whose name
+contains `pass`, `pwd`, `secret` or `token` is shown as `***`; JVM
+options from the environment, such as `JAVA_TOOL_OPTIONS`, aren't listed. A maintainer turns reports into sample updates.

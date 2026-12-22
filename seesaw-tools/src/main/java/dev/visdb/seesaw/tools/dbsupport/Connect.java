@@ -18,8 +18,11 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
+import java.util.stream.Collectors;
 
 import dev.visdb.seesaw.tools.dbsupport.CommandLine.Option;
 import dev.visdb.seesaw.tools.dbsupport.CommandLine.UsageException;
@@ -158,8 +161,65 @@ public final class Connect {
    * @return the URL
    */
   public String redactedUrl() {
-    return url.replaceAll("(?i)(password|pwd)=[^;&]*", "$1=***");
+    return url.replaceAll("(?i)([a-z.]*(?:pass|pwd|secret|token)[a-z.]*)=[^;&]*", "$1=***");
   }
+
+  /**
+   * Whether a property's value is kept out of reports: its name contains
+   * {@code pass}, {@code pwd}, {@code secret} or {@code token}, in any case.
+   * @param name the property name
+   * @return true if the value is shown as {@code ***}
+   */
+  public static boolean secret(String name) {
+    String n = name.toLowerCase(Locale.ROOT);
+    return n.contains("pass") || n.contains("pwd") || n.contains("secret") || n.contains("token");
+  }
+
+  /**
+   * The driver connection properties from the properties file, for
+   * reports: {@code name=value, ...} sorted by name, a secret's value
+   * shown as {@code ***}; {@code none} if there are none.
+   * @return the text
+   */
+  public String driverPropertiesText() {
+    if (driverProps.isEmpty())
+      return "none";
+    return driverProps.stringPropertyNames().stream().sorted()
+        .map(n -> n + "=" + (secret(n) ? "***" : driverProps.getProperty(n)))
+        .collect(Collectors.joining(", "));
+  }
+
+  /** The environment variable the work pom sets to its {@code jvm.args}: {@value}. */
+  public static final String JVM_ARGS_ENV = "SEESAW_TOOLS_JVM_ARGS";
+
+  /**
+   * The work pom's {@code jvm.args}, the JVM options the user gave, for
+   * reports: a secret's value shown as {@code ***}; {@code none} if empty,
+   * {@code unknown} when not run through the work pom. Options from the
+   * environment, such as {@code JAVA_TOOL_OPTIONS}, are left out.
+   * @return the text
+   */
+  public static String jvmArgsText() {
+    return jvmArgsText(System.getenv(JVM_ARGS_ENV));
+  }
+
+  /**
+   * @param jvmArgs the value of {@code jvm.args}, or null
+   * @return the text, as {@link #jvmArgsText()} gives it
+   */
+  static String jvmArgsText(String jvmArgs) {
+    if (jvmArgs == null)
+      return "unknown";
+    String s = Arrays.stream(jvmArgs.strip().split("\\s+")).filter(a -> !a.isEmpty())
+        .map(a -> {
+          int eq = a.indexOf('=');
+          return a.startsWith("-D") && eq > 0 && secret(a.substring(2, eq))
+                 ? a.substring(0, eq + 1) + "***" : a;
+        })
+        .collect(Collectors.joining(" "));
+    return s.isEmpty() ? "none" : s;
+  }
+
 
   /**
    * Open a new connection.

@@ -55,7 +55,9 @@ If you can reach a database, run DbSupportProbe against it (see
 [seesaw-tools, Build and run](seesaw-tools/README.md#build-and-run)). Its
 last lines link to the
 [DbSupport report](https://github.com/visdb-dev/seesaw/issues/new?template=dbsupport-report.yml)
-form: paste `report.md` there and attach `facts.json`. Reports are most
+form: paste `report.md` there, then paste `facts.json` and the `verify.md`
+of the DbSupportVerify run the probe suggests into comments (see
+[Sending a report](seesaw-tools/README.md#sending-a-report)). Reports are most
 useful for a database or version that the
 [samples table](contrib/dbsupport/README.md) doesn't list, a fork or
 cloud variant, or a sample that fails DbSupportVerify on your version.

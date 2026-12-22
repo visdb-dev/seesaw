@@ -35,6 +35,7 @@ import dev.visdb.seesaw.tools.dbsupport.CommandLine.Option;
 import dev.visdb.seesaw.tools.dbsupport.CommandLine.UsageException;
 import dev.visdb.seesaw.tools.dbsupport.Connect;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
+import dev.visdb.seesaw.tools.dbsupport.Samples;
 import dev.visdb.seesaw.tools.dbsupport.SqlErrors;
 import dev.visdb.seesaw.tools.dbsupport.ToolLog;
 import dev.visdb.seesaw.tools.dbsupport.Unsupported;
@@ -255,14 +256,23 @@ public final class DbSupportProbe {
           }
           log.progress("  The hints say what to look at; they are not code to copy.");
         }
+        String profile = "  mvn -q -P" + (dbId != null ? dbId : "<db>") + " exec:exec@verify -Dargs=\""
+                         + connectArgs(cl);
+        String sample = Samples.creator(dbId);
+        if (sample != null) {
+          log.progress("");
+          log.progress("To check the contrib/dbsupport sample against the database:");
+          log.progress(profile + " --creator " + sample + "\"");
+        }
         log.progress("");
         log.progress("To check the draft DbSupport against the database after editing it:");
-        log.progress("  mvn -q -P" + (dbId != null ? dbId : "<db>") + " exec:exec@verify -Dargs=\""
-                     + connectArgs(cl) + " --draft " + outDir + "\"");
+        log.progress(profile + " --draft " + outDir + "\"");
         log.progress("");
         log.progress("Please send the report: open a \"DbSupport report\" issue,");
         log.progress("  " + Report.ISSUE_URL);
-        log.progress("  and paste report.md; attach facts.json.");
+        log.progress("  and paste report.md; then paste facts.json, and the "
+                     + (sample != null ? "--creator" : "--draft") + " run's verify.md,"
+                     + " into comments.");
       }
       return 0;
     } catch (SQLException ex) {
