@@ -95,7 +95,8 @@ public final class Facts {
     return f;
   }
 
-  private static String seesawVersion() {
+  /** @return SeeSaw's version, or "unknown" */
+  public static String seesawVersion() {
     try {
       return Version.get().toString();
     } catch (RuntimeException ex) {

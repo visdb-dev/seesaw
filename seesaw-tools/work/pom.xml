@@ -93,6 +93,10 @@
         </executions>
         <configuration>
           <inheritIo>true</inheritIo>
+          <!-- So report.md and verify.md can say which JVM options were used -->
+          <environmentVariables>
+            <SEESAW_TOOLS_JVM_ARGS>${jvm.args}</SEESAW_TOOLS_JVM_ARGS>
+          </environmentVariables>
         </configuration>
       </plugin>
     </plugins>

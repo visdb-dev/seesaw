@@ -19,7 +19,9 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,9 +35,12 @@ import dev.visdb.seesaw.tools.dbsupport.CommandLine.Option;
 import dev.visdb.seesaw.tools.dbsupport.CommandLine.UsageException;
 import dev.visdb.seesaw.tools.dbsupport.Connect;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
+import dev.visdb.seesaw.tools.dbsupport.Samples;
 import dev.visdb.seesaw.tools.dbsupport.SqlErrors;
 import dev.visdb.seesaw.tools.dbsupport.ToolLog;
 import dev.visdb.seesaw.tools.dbsupport.Unsupported;
+import dev.visdb.seesaw.tools.dbsupport.probe.Facts;
+import dev.visdb.seesaw.tools.dbsupport.probe.Report;
 import dev.visdb.seesaw.tools.dbsupport.verify.Verifier.Result;
 import dev.visdb.seesaw.tools.dbsupport.verify.Verifier.Status;
 
@@ -136,6 +141,31 @@ public final class DbSupportVerify {
     }
   }
 
+  /** What this run checks, for verify.md. */
+  private static String mode(CommandLine cl) {
+    if (cl.has("creator"))
+      return "the creator `" + cl.get("creator") + "` (--creator)";
+    if (cl.has("draft"))
+      return "the probe's draft in `" + cl.get("draft") + "` (--draft)";
+    if (cl.has("dbsupport"))
+      return "the forced class `" + cl.get("dbsupport") + "` (--dbsupport)";
+    return "the DbSupport that DbSupportFactory chooses";
+  }
+
+  /**
+   * Write verify.md and say how to send it.
+   * @param failed whether a check failed, so verify.log is wanted too
+   */
+  private static void writeMd(Path outDir, StringBuilder md, ToolLog log, boolean failed)
+      throws IOException {
+    Path file = outDir.resolve("verify.md");
+    Files.writeString(file, md.toString(), StandardCharsets.UTF_8);
+    log.progress("Wrote " + file);
+    log.progress("To send with a DbSupport report (" + Report.ISSUE_URL + "),");
+    log.progress("  paste verify.md" + (failed ? " and verify.log" : "")
+                 + " into a comment on the issue.");
+  }
+
   private static int verify(CommandLine cl, PrintStream out, PrintStream err)
       throws UsageException, IOException {
     if ((cl.has("draft") ? 1 : 0) + (cl.has("dbsupport") ? 1 : 0)
@@ -171,8 +201,16 @@ public final class DbSupportVerify {
         StringBuilder md = new StringBuilder();
         md.append("# DbSupport verify: ").append(product).append(' ')
             .append(conn.getMetaData().getDatabaseProductVersion()).append("\n\n");
+        md.append(Samples.generated(Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(),
+                                    NAME, Facts.seesawVersion(),
+                                    System.getProperty("java.version")))
+            .append(".\n\n");
         md.append("Driver ").append(conn.getMetaData().getDriverName()).append(' ')
-            .append(conn.getMetaData().getDriverVersion()).append(".\n\n");
+            .append(conn.getMetaData().getDriverVersion()).append(", URL `")
+            .append(connect.redactedUrl()).append("`.\n\n");
+        md.append("Driver properties: ").append(connect.driverPropertiesText())
+            .append(". JVM args: ").append(Connect.jvmArgsText()).append(".\n\n");
+        md.append("Checks ").append(mode(cl)).append(".\n\n");
         log.progress(NAME + ": " + product + " " + conn.getMetaData().getDatabaseProductVersion());
 
         // Which creator wins, and which DbSupport to check.
@@ -201,7 +239,7 @@ public final class DbSupportVerify {
                          + " or add --draft-unfinished to check it as it is.";
             log.progress(msg);
             md.append("\n**").append(msg).append("**\n");
-            Files.writeString(outDir.resolve("verify.md"), md.toString(), StandardCharsets.UTF_8);
+            writeMd(outDir, md, log, true);
             return 1;
           }
           sup = draft.creator.create(conn, conn.getMetaData());
@@ -212,7 +250,7 @@ public final class DbSupportVerify {
                          + "; its \"Is this my database?\" test doesn't match";
             log.progress(msg);
             md.append("\n**").append(msg).append("**\n");
-            Files.writeString(outDir.resolve("verify.md"), md.toString(), StandardCharsets.UTF_8);
+            writeMd(outDir, md, log, true);
             return 1;
           }
           String warn = "Checking " + what + "; DbSupportFactory would choose " + chosenName;
@@ -238,8 +276,7 @@ public final class DbSupportVerify {
                 .append("| V0 | creator | FAIL | ").append(r.detail().replace("|", "\\|"))
                 .append(" |\n\nThe creator threw, so an application stops here;"
                         + " the other checks weren't run.\n");
-            Files.writeString(outDir.resolve("verify.md"), md.toString(),
-                              StandardCharsets.UTF_8);
+            writeMd(outDir, md, log, true);
             return 1;
           }
           if (made == null) {
@@ -291,13 +328,13 @@ public final class DbSupportVerify {
               .append(" |\n");
         }
         md.append("\n").append(fails == 0 ? "No failures." : fails + " failed.").append('\n');
-        Files.writeString(outDir.resolve("verify.md"), md.toString(), StandardCharsets.UTF_8);
         log.progress("");
         log.progress(results.size() + " checks: "
                      + results.stream().filter(r -> r.status() == Status.PASS).count()
                      + " passed, " + fails + " failed, "
                      + results.stream().filter(r -> r.status() == Status.NA).count()
-                     + " n/a. Wrote " + outDir.resolve("verify.md"));
+                     + " n/a.");
+        writeMd(outDir, md, log, fails > 0);
         return fails == 0 ? 0 : 1;
       }
     } catch (SQLException ex) {
