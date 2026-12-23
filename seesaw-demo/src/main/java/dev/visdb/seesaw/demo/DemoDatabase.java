@@ -56,7 +56,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Properties;
 import java.util.function.Supplier;
 
 import dev.visdb.seesaw.datasources.DbSupport;
@@ -64,6 +63,7 @@ import dev.visdb.seesaw.models.DbArray;
 import dev.visdb.seesaw.models.DbCollection;
 import dev.visdb.seesaw.models.DbStringCollection;
 import dev.visdb.seesaw.utils.JStuff;
+import dev.visdb.seesaw.utils.SecretMask;
 
 import static dev.visdb.seesaw.utils.JStuff.sf;
 import static dev.visdb.seesaw.utils.SsUtils.objectID;
@@ -133,16 +133,13 @@ final class DemoDatabase {
   /** Connect, install the DbSupport, load the database. */
   void run() {
     connect = DemoConnect.of(options.server(), options.propertyFile());
-    //  For output, create a copy of the properties without password.
-    Properties outProps = new Properties();
-    outProps.putAll(connect.properties());
-    outProps.computeIfPresent("password", (t, u) -> "XXXXXXX");
-    logger.log(INFO, () -> sf("Connecting to %s %s", connect.url(), outProps));
+    logger.log(INFO, () -> sf("Connecting to %s {%s}", connect.maskedUrl(),
+                              SecretMask.properties(connect.properties())));
     conn = connect.open();
     DemoDataSource.setConnect(connect);
     String id = DemoConnect.checkServer(conn, options.server());
     server = options.server() != null ? options.server() : DbServer.forName(id).orElse(null);
-    logger.log(INFO, () -> sf("Connected to %s, server %s: %s", connect.url(),
+    logger.log(INFO, () -> sf("Connected to %s, server %s: %s", connect.maskedUrl(),
                               server == null ? id : server.cmdName(), objectID(conn)));
     dbSupport = DemoDbSupport.install(conn, options.allowDbSupportBase());
 

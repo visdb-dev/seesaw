@@ -31,6 +31,7 @@ import javax.swing.SwingUtilities;
 
 import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 import dev.visdb.seesaw.utils.Globals;
+import dev.visdb.seesaw.utils.SecretMask;
 
 import static dev.visdb.seesaw.utils.JStuff.sf;
 
@@ -138,7 +139,7 @@ final class DemoConnect {
     String password = System.getenv(PASSWORD_ENV);
     if (password != null)
       return password;
-    String prompt = sf("Password for %s at %s", user, url);
+    String prompt = sf("Password for %s at %s", user, SecretMask.url(url));
     if (GraphicsEnvironment.isHeadless()) {
       Console console = System.console();
       if (console == null) {
@@ -181,6 +182,21 @@ final class DemoConnect {
     return url;
   }
 
+  /** @return the URL without its passwords and other secrets, to show */
+  String maskedUrl() {
+    return SecretMask.url(url);
+  }
+
+  /** A driver's message without the secrets of this connection. */
+  private String mask(String text) {
+    return SecretMask.message(text, url, props);
+  }
+
+  /** A driver's exception to log, without the secrets of this connection. */
+  private Throwable mask(Throwable ex) {
+    return SecretMask.exception(ex, url, props);
+  }
+
   /** @return the driver properties, with user and password; a copy */
   Properties properties() {
     Properties p = new Properties();
@@ -204,22 +220,24 @@ final class DemoConnect {
       // E2
       DbServer guess = serverForUrl(url);
       throw DemoSetupException.error(sf(
-          "No JDBC driver for %s (from %s).%s See %s", url, source,
+          "No JDBC driver for %s (from %s).%s See %s", maskedUrl(), source,
           guess == null ? " Put the driver on the classpath."
           : sf(" Put %s on the classpath; with seesaw-demo-runner, run with -P%s.",
                guess.driverCoordinates(), guess.cmdName()),
-          DemoSetupException.README), ex);
+          DemoSetupException.README), mask(ex));
     }
     try {
       return DriverManager.getConnection(url, properties());
     } catch (SQLException ex) {
-      // E3, never the password
+      // E3, never a password
       throw DemoSetupException.error(sf(
           "Can't connect to %s as %s: %s%n"
           + "Is the server running, with database and user %s? The README has a Docker"
           + " command for each server, and the password goes in %s. See %s",
-          url, props.getProperty("user", "(no user)"), DemoLoader.sqlMessage(ex),
-          DbServer.DATABASE, PASSWORD_ENV, DemoSetupException.README), ex);
+          maskedUrl(), props.getProperty("user", "(no user)"),
+          mask(DemoLoader.sqlMessage(ex)),
+          DbServer.DATABASE, PASSWORD_ENV, DemoSetupException.README),
+          mask(ex));
     }
   }
 

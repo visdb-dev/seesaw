@@ -15,13 +15,26 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
  * Describe exceptions for reports: the message, SQLState and vendor code
- * of each SQLException in the chain.
+ * of each SQLException in the chain. A driver may repeat the URL or a
+ * password in a message, see {@link #maskWith}.
  */
 public final class SqlErrors {
+  private static volatile UnaryOperator<String> mask = UnaryOperator.identity();
+
   private SqlErrors() {
+  }
+
+  /**
+   * Pass every exception message through this from now on. A tool sets it
+   * when it knows its connection, before it connects.
+   * @param mask removes the secrets, such as {@link Connect#mask(String)}
+   */
+  public static void maskWith(UnaryOperator<String> mask) {
+    SqlErrors.mask = mask;
   }
 
   /**
@@ -59,6 +72,7 @@ public final class SqlErrors {
     String msg = ex.getMessage();
     if (msg == null)
       return ex.getClass().getSimpleName();
+    msg = mask.apply(msg);
     int nl = msg.indexOf('\n');
     if (nl >= 0)
       msg = msg.substring(0, nl);

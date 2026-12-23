@@ -23,6 +23,10 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -89,6 +93,63 @@ class DemoErrorsTest {
         .hasMessageContaining("Can't connect to jdbc:postgresql://localhost:1/seesaw_demo")
         .hasMessageContaining("SQLState")
         .hasMessageContaining("Docker");
+  }
+
+  /** What a run puts on stderr and in the log, stack traces too. */
+  private static String output(DemoOptions options) {
+    PrintStream stderr = System.err;
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    StringBuffer log = new StringBuffer();
+    Handler handler = new Handler() {
+      @Override
+      public void publish(LogRecord r) {
+        log.append(new SimpleFormatter().format(r));
+      }
+
+      @Override
+      public void flush() {
+      }
+
+      @Override
+      public void close() {
+      }
+    };
+    Logger root = Logger.getLogger("");
+    root.addHandler(handler);
+    System.setErr(new PrintStream(bytes, true, StandardCharsets.UTF_8));
+    try {
+      DemoTestSupport.close(run(options).getConnection());
+    } catch (DemoSetupException ex) {
+      // reported already
+    } finally {
+      System.setErr(stderr);
+      root.removeHandler(handler);
+    }
+    return bytes.toString(StandardCharsets.UTF_8) + "\n----log----\n" + log;
+  }
+
+  /** The URL's and the driver properties' secrets are never shown. */
+  @Test
+  void secretsMasked() throws Exception {
+    // Connecting and connected
+    Path p = props("url=jdbc:h2:mem:masked;USER=sa;PASSWORD=S3cret");
+    String s = output(options(null, "", p, null, false));
+    assertThat(s).contains("Connecting to jdbc:h2:mem:masked;USER=sa;PASSWORD=***")
+        .contains("Connected to jdbc:h2:mem:masked;USER=sa;PASSWORD=***")
+        .doesNotContain("S3cret");
+    // E2, with a driver property
+    p = props("url=jdbc:nosuch://bob:S3cret@h/db", "connection.sslPassword=T0ken9");
+    s = output(options(null, "", p, null, false));
+    assertThat(s).contains("sslPassword=***")
+        .contains("ERROR: No JDBC driver for jdbc:nosuch://bob:***@h/db")
+        .doesNotContain("S3cret").doesNotContain("T0ken9");
+    // E3, the MariaDB driver's message and stack trace have the password
+    p = props("url=jdbc:mariadb://bob:S3cret@127.0.0.1:1/db");
+    s = output(options(DbServer.MARIADB, "", p, null, false));
+    assertThat(s).contains("ERROR: Can't connect to jdbc:mariadb://bob:***@127.0.0.1:1/db")
+        .contains("Incorrect port value : ***").contains("SQLException: Incorrect port value : ***")
+        .contains("at org.mariadb.jdbc.")
+        .doesNotContain("S3cret");
   }
 
   @Test

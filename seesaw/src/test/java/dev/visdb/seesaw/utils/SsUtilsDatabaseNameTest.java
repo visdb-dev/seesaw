@@ -16,5 +16,9 @@ public class SsUtilsDatabaseNameTest {
     assertEquals("seesaw_demo", SsUtils.urlDatabaseName("jdbc:postgresql://localhost/seesaw_demo?ssl=false"));
     assertNull(SsUtils.urlDatabaseName("jdbc:mysql://localhost:3306/"));
     assertNull(SsUtils.urlDatabaseName(null));
+    // Never a password
+    assertEquals("host", SsUtils.urlDatabaseName("jdbc:mysql://bob:S3cret@host"));
+    assertEquals("host", SsUtils.urlDatabaseName("jdbc:mysql://bob:S3;cret@host"));
+    assertEquals("db", SsUtils.urlDatabaseName("jdbc:mysql://bob:S3cret@host/db"));
   }
 }

@@ -20,12 +20,12 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Properties;
 import java.util.stream.Collectors;
 
 import dev.visdb.seesaw.tools.dbsupport.CommandLine.Option;
 import dev.visdb.seesaw.tools.dbsupport.CommandLine.UsageException;
+import dev.visdb.seesaw.utils.SecretMask;
 
 /**
  * How the tools connect: a JDBC URL and user from the command line or a
@@ -117,7 +117,8 @@ public final class Connect {
     if (password == null && !cl.has("no-password")) {
       Console console = System.console();
       if (console != null) {
-        char[] pw = console.readPassword("Password for %s: ", user != null ? user : url);
+        char[] pw = console.readPassword("Password for %s: ",
+                                           user != null ? user : SecretMask.url(url));
         password = pw == null ? null : new String(pw);
       }
     }
@@ -156,23 +157,22 @@ public final class Connect {
   }
 
   /**
-   * The URL with anything that looks like a password removed, for
-   * reports.
+   * The URL without its passwords and other secrets, for reports; see
+   * {@link SecretMask#url(String)}.
    * @return the URL
    */
   public String redactedUrl() {
-    return url.replaceAll("(?i)([a-z.]*(?:pass|pwd|secret|token)[a-z.]*)=[^;&]*", "$1=***");
+    return SecretMask.url(url);
   }
 
   /**
-   * Whether a property's value is kept out of reports: its name contains
-   * {@code pass}, {@code pwd}, {@code secret} or {@code token}, in any case.
-   * @param name the property name
-   * @return true if the value is shown as {@code ***}
+   * A message, such as a driver's, without the secrets of this connection;
+   * see {@link SecretMask#message(String, String, Properties)}.
+   * @param text the message
+   * @return the message to show
    */
-  public static boolean secret(String name) {
-    String n = name.toLowerCase(Locale.ROOT);
-    return n.contains("pass") || n.contains("pwd") || n.contains("secret") || n.contains("token");
+  public String mask(String text) {
+    return SecretMask.message(text, url, connectProperties());
   }
 
   /**
@@ -184,9 +184,7 @@ public final class Connect {
   public String driverPropertiesText() {
     if (driverProps.isEmpty())
       return "none";
-    return driverProps.stringPropertyNames().stream().sorted()
-        .map(n -> n + "=" + (secret(n) ? "***" : driverProps.getProperty(n)))
-        .collect(Collectors.joining(", "));
+    return SecretMask.properties(driverProps);
   }
 
   /** The environment variable the work pom sets to its {@code jvm.args}: {@value}. */
@@ -213,13 +211,23 @@ public final class Connect {
     String s = Arrays.stream(jvmArgs.strip().split("\\s+")).filter(a -> !a.isEmpty())
         .map(a -> {
           int eq = a.indexOf('=');
-          return a.startsWith("-D") && eq > 0 && secret(a.substring(2, eq))
-                 ? a.substring(0, eq + 1) + "***" : a;
+          return a.startsWith("-D") && eq > 0 && SecretMask.isSecret(a.substring(2, eq))
+                 ? a.substring(0, eq + 1) + SecretMask.MASK : a;
         })
         .collect(Collectors.joining(" "));
     return s.isEmpty() ? "none" : s;
   }
 
+  /** What the driver gets: its own properties, the user and the password. */
+  private Properties connectProperties() {
+    Properties p = new Properties();
+    p.putAll(driverProps);
+    if (user != null)
+      p.setProperty("user", user);
+    if (password != null)
+      p.setProperty("password", password);
+    return p;
+  }
 
   /**
    * Open a new connection.
@@ -228,14 +236,8 @@ public final class Connect {
    *         Java, one that says so
    */
   public Connection open() throws SQLException {
-    Properties p = new Properties();
-    p.putAll(driverProps);
-    if (user != null)
-      p.setProperty("user", user);
-    if (password != null)
-      p.setProperty("password", password);
     try {
-      return DriverManager.getConnection(url, p);
+      return DriverManager.getConnection(url, connectProperties());
     } catch (SQLException ex) {
       String derby = DerbyJavaCheck.problem(url);
       if (derby != null)

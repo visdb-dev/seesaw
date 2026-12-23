@@ -222,5 +222,15 @@ class DbSupportVerifyTest {
     }
     assertThat(run()).isEqualTo(2);
   }
+
+  /** A URL's password isn't shown when the driver's message repeats the URL. */
+  @Test
+  void noDriverMasked() throws Exception {
+    assertThat(run("--url", "jdbc:nosuch://bob:S3cret@h/db?token=T0ken9", "--no-password",
+                   "--out", tmp.resolve("x").toString())).isEqualTo(1);
+    assertThat(errBytes.toString(StandardCharsets.UTF_8))
+        .contains("No suitable driver found for jdbc:nosuch://bob:***@h/db?token=***")
+        .doesNotContain("S3cret").doesNotContain("T0ken9");
+  }
 }
 // vi: sw=2 ts=8
