@@ -645,13 +645,15 @@ public class SsUtils {
 
   /**
    * The database part of a JDBC URL: the text after the last '/' or ':',
-   * with any ';' or '?' parameters removed.
+   * with any ';' or '?' parameters removed. Never a password: if the URL is
+   * {@code //user:password@host}, without a database, it's what follows the '@'.
    * @param url JDBC URL
    * @return database name, or null if there isn't one
    */
   static String urlDatabaseName(String url) {
     if (url == null)
       return null;
+    url = SecretMask.url(url);
     int end = url.length();
     for (char c : new char[] {';', '?'}) {
       int i = url.indexOf(c);
@@ -661,6 +663,7 @@ public class SsUtils {
     String s = url.substring(0, end);
     int start = Math.max(s.lastIndexOf('/'), s.lastIndexOf(':')) + 1;
     s = s.substring(start);
+    s = s.substring(s.lastIndexOf('@') + 1);
     return s.isBlank() ? null : s;
   }
 

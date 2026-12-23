@@ -554,3 +554,11 @@ table name: "JdbcConnection[SEESAW_DEMO]@89AB". New
 SsUtils.databaseName(Connection): getCatalog(), or the last part of the
 URL where the catalog is empty (Derby) or PUBLIC (HSQLDB). Only the debug text changes (note for
 SwingSet).
+
+New SecretMask: a JDBC URL, driver properties or a driver's error message
+without passwords and other secrets, shown as ***. seesaw-tools reports
+and messages use it, and so do the demo's log, connection errors and
+password prompt. SecretMask.exception gives an exception to log, a copy
+with its messages masked if one has a secret. SsUtils.databaseName(Connection), and so objectID, no
+longer returns part of a password for a URL such as
+jdbc:mysql://user:password@host, with no database (note for SwingSet).

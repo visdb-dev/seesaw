@@ -50,6 +50,7 @@ import dev.visdb.seesaw.tools.dbsupport.probe.checks.P6GetStringText;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.P7ColumnMetadata;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.P8DateRange;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.P9MetadataHonesty;
+import dev.visdb.seesaw.utils.SecretMask;
 
 /**
  * Find how a database differs from DbSupport's defaults. Connects with a
@@ -165,6 +166,7 @@ public final class DbSupportProbe {
   private static int probe(CommandLine cl, PrintStream out, PrintStream err)
       throws UsageException, IOException {
     Connect connect = Connect.from(cl);
+    SqlErrors.maskWith(connect::mask);
     Set<String> only = null;
     if (cl.has("checks")) {
       only = Arrays.stream(cl.get("checks").split(","))
@@ -331,12 +333,13 @@ public final class DbSupportProbe {
     }
   }
 
-  /** The connection options as given, for a command line to copy. */
+  /** The connection options as given, a secret in the URL masked, for a command line to copy. */
   private static String connectArgs(CommandLine cl) {
     StringBuilder sb = new StringBuilder();
     for (String o : List.of("url", "user", "props")) {
       if (cl.has(o))
-        sb.append(sb.isEmpty() ? "" : " ").append("--").append(o).append(' ').append(cl.get(o));
+        sb.append(sb.isEmpty() ? "" : " ").append("--").append(o).append(' ')
+            .append(o.equals("url") ? SecretMask.url(cl.get(o)) : cl.get(o));
     }
     if (cl.has("no-password"))
       sb.append(" --no-password");

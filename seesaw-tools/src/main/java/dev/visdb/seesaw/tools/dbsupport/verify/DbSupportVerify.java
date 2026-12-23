@@ -174,6 +174,7 @@ public final class DbSupportVerify {
     if (cl.has("draft-unfinished") && !cl.has("draft"))
       throw new UsageException("--draft-unfinished goes with --draft");
     Connect connect = Connect.from(cl);
+    SqlErrors.maskWith(connect::mask);
     try (Connection conn = connect.open()) {
       conn.setAutoCommit(true);
       String product = conn.getMetaData().getDatabaseProductName();

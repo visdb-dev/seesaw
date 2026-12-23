@@ -554,6 +554,10 @@ run's `verify.md`. Otherwise send the `--draft` run's. If a check failed,
 paste `verify.log` too. Both `report.md` and `verify.md` start with the
 date and time they were generated, the tool, and the SeeSaw and JDK
 versions, and list the URL, the `connection.*` driver properties and the
-work pom's `jvm.args`, so the run can be repeated. A value whose name
-contains `pass`, `pwd`, `secret` or `token` is shown as `***`; JVM
+work pom's `jvm.args`, so the run can be repeated. Passwords and other
+secrets are shown as `***`, there and in error messages: a value whose
+name contains `pass`, `pwd`, `secret`, `token` or `credential` or ends
+with `key`, and the password in a URL's `//user:password@host` or
+Oracle's `user/password@`. A secret with any other name is shown, so look
+before you paste. JVM
 options from the environment, such as `JAVA_TOOL_OPTIONS`, aren't listed. A maintainer turns reports into sample updates.

@@ -203,5 +203,28 @@ class DbSupportProbeTest {
     assertThat(run("-h")).isZero();
     assertThat(out()).isEqualTo(help);
   }
+
+  /** A URL's password isn't shown when the driver's message repeats the URL. */
+  @Test
+  void noDriverMasked() throws Exception {
+    assertThat(run("--url", "jdbc:nosuch://bob:S3cret@h/db?token=T0ken9", "--no-password",
+                   "--out", tmp.resolve("x").toString())).isEqualTo(1);
+    assertThat(err()).contains("No suitable driver found for jdbc:nosuch://bob:***@h/db?token=***")
+        .doesNotContain("S3cret").doesNotContain("T0ken9");
+  }
+
+  /** Nothing the probe writes has the URL's password. */
+  @Test
+  void urlPasswordMasked() throws Exception {
+    Path out = tmp.resolve("masked");
+    assertThat(run("--url", "jdbc:h2:mem:probemask;DB_CLOSE_DELAY=-1;USER=sa;PASSWORD=S3cret",
+                   "--no-password", "--out", out.toString())).isZero();
+    assertThat(out() + err()).contains("PASSWORD=***").doesNotContain("S3cret");
+    try (java.util.stream.Stream<Path> files = Files.walk(out)) {
+      for (Path p : files.filter(Files::isRegularFile).toList())
+        assertThat(Files.readString(p)).as(p.toString()).doesNotContain("S3cret");
+    }
+    assertThat(Files.readString(out.resolve("report.md"))).contains("PASSWORD=***");
+  }
 }
 // vi: sw=2 ts=8
