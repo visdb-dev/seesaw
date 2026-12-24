@@ -18,7 +18,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.stream.Collectors;
@@ -192,7 +192,8 @@ public final class Connect {
 
   /**
    * The work pom's {@code jvm.args}, the JVM options the user gave, for
-   * reports: a secret's value shown as {@code ***}; {@code none} if empty,
+   * reports: a secret's value shown as {@code ***}, also in a URL that is a
+   * value; {@code none} if empty,
    * {@code unknown} when not run through the work pom. Options from the
    * environment, such as {@code JAVA_TOOL_OPTIONS}, are left out.
    * @return the text
@@ -208,14 +209,68 @@ public final class Connect {
   static String jvmArgsText(String jvmArgs) {
     if (jvmArgs == null)
       return "unknown";
-    String s = Arrays.stream(jvmArgs.strip().split("\\s+")).filter(a -> !a.isEmpty())
-        .map(a -> {
-          int eq = a.indexOf('=');
-          return a.startsWith("-D") && eq > 0 && SecretMask.isSecret(a.substring(2, eq))
-                 ? a.substring(0, eq + 1) + SecretMask.MASK : a;
-        })
-        .collect(Collectors.joining(" "));
-    return s.isEmpty() ? "none" : s;
+    List<String> args = splitArgs(jvmArgs);
+    if (args == null)
+      return "not shown, a quote is not closed";
+    return args.isEmpty() ? "none"
+           : args.stream().map(Connect::maskJvmArg).collect(Collectors.joining(" "));
+  }
+
+  /**
+   * Split as the exec plugin does, at whitespace outside single or double
+   * quotes. The quotes are kept.
+   * @return the arguments, null if a quote is not closed
+   */
+  private static List<String> splitArgs(String line) {
+    List<String> args = new ArrayList<>();
+    StringBuilder arg = new StringBuilder();
+    char quote = 0;
+    for (char c : line.toCharArray()) {
+      if (quote == 0 && Character.isWhitespace(c)) {
+        if (!arg.isEmpty())
+          args.add(arg.toString());
+        arg.setLength(0);
+        continue;
+      }
+      if (quote == 0 && (c == '"' || c == '\''))
+        quote = c;
+      else if (c == quote)
+        quote = 0;
+      arg.append(c);
+    }
+    if (quote != 0)
+      return null;
+    if (!arg.isEmpty())
+      args.add(arg.toString());
+    return args;
+  }
+
+  /** The argument as given, or without its quotes if something is masked. */
+  private static String maskJvmArg(String arg) {
+    String plain = unquote(arg);
+    int eq = plain.indexOf('=');
+    if (plain.startsWith("-D") && eq > 0 && SecretMask.isSecret(plain.substring(2, eq)))
+      return plain.substring(0, eq + 1) + SecretMask.MASK;
+    // A value may be a URL
+    String masked = SecretMask.url(plain);
+    if (masked.equals(plain))
+      return arg;
+    return masked.chars().anyMatch(Character::isWhitespace) ? '"' + masked + '"' : masked;
+  }
+
+  /** Without the quotes that group; a quote inside the other kind stays. */
+  private static String unquote(String arg) {
+    StringBuilder sb = new StringBuilder();
+    char quote = 0;
+    for (char c : arg.toCharArray()) {
+      if (quote == 0 && (c == '"' || c == '\''))
+        quote = c;
+      else if (quote != 0 && c == quote)
+        quote = 0;
+      else
+        sb.append(c);
+    }
+    return sb.toString();
   }
 
   /** What the driver gets: its own properties, the user and the password. */

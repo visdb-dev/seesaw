@@ -562,3 +562,8 @@ password prompt. SecretMask.exception gives an exception to log, a copy
 with its messages masked if one has a secret. SsUtils.databaseName(Connection), and so objectID, no
 longer returns part of a password for a URL such as
 jdbc:mysql://user:password@host, with no database (note for SwingSet).
+
+SecretMask.message also masks each password by itself when a URL has more
+than one host. The seesaw-tools reports mask a password in a quoted JVM
+argument, and in a URL that is an argument's value; before, a quoted
+argument was shown in full.

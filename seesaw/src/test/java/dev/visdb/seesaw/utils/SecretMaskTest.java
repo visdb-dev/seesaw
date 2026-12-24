@@ -86,6 +86,18 @@ public class SecretMaskTest {
     // As the driver decodes it, and without the ')' that is masked too
     assertEquals("bad ***", SecretMask.message("bad S3 cret", "jdbc:x://h?password=S3%20cret", null));
     assertEquals("bad ***", SecretMask.message("bad S3cret", "jdbc:x://(password=S3cret)/db", null));
+    // Each host's own password
+    for (String hosts : new String[] {
+        "jdbc:mysql://a:First1@h1:1,b:Second2@h2:2/db",
+        "jdbc:mysql://a:First1@h1:1,h3:3,b:Second2@h2/db",
+        "jdbc:mysql://(host=h1,password=First1),(host=h2,password=Second2)/db",
+        "jdbc:mysql://address=(host=h1)(password=First1),address=(host=h2)(password=Second2)/db"})
+      assertEquals("bad ***@h1 or ***@h2",
+                   SecretMask.message("bad First1@h1 or Second2@h2", hosts, null), hosts);
+    // The first host may be masked along with its password
+    assertEquals("bad *** or ***@h2 or ***@h3",
+                 SecretMask.message("bad First1@h1 or Second2@h2 or Third3@h3",
+                                    "jdbc:mysql://a:First1@h1,b:Second2@h2,c:Third3@h3/db", null));
     Properties p = new Properties();
     p.setProperty("user", "seesaw_demo");
     p.setProperty("password", "demo");
