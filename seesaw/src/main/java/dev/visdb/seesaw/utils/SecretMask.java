@@ -59,6 +59,8 @@ public final class SecretMask {
   /** Anywhere else, such as MySQL's (host=h,password=x) */
   private static final Pattern OTHER = Pattern.compile(
       "(?i)(" + NAME + ")(?!\\*\\*\\*(?:[;&]|$))([^;&]*)");
+  /** One of the settings in MySQL's (host=h,password=x); group 1 is the secret. */
+  private static final Pattern HOST_SETTING = Pattern.compile("(?i)" + NAME + "([^,)&;]*)");
   /** //user:password@host, one or more hosts */
   private static final Pattern USER_INFO = Pattern.compile("(//[^/:@?;,()\\[\\s]*:)([^?;]*)(?=@)");
   /** The same, for a password with a '?' or ';'; not //host:port */
@@ -242,10 +244,31 @@ public final class SecretMask {
     return s;
   }
 
+  /**
+   * With several hosts, what was masked has more than one password:
+   * {@code pw1@h1,user2:pw2} or {@code pw1),(host=h2,password=pw2)/db}.
+   */
+  private static void addHosts(String value, Collection<String> secrets) {
+    String[] hosts = value.split(",");
+    for (int i = 0; i < hosts.length && hosts.length > 1; i++) {
+      // The first starts with its password, the last ends with it
+      int start = i == 0 ? 0 : hosts[i].indexOf(':') + 1;
+      int end = hosts[i].lastIndexOf('@');
+      if (end < 0 && i == hosts.length - 1)
+        end = hosts[i].length();
+      if (end > start && (i == 0 || start > 0))
+        secrets.add(hosts[i].substring(start, end));
+    }
+    Matcher m = HOST_SETTING.matcher(value);
+    while (m.find())
+      secrets.add(m.group(1));
+  }
+
   private static void addForms(String value, Collection<String> secrets) {
     secrets.add(value);
     // Too much may have been masked: (password=x)/db or (password=x,port=1)
     secrets.add(value.split("[),]", 2)[0]);
+    addHosts(value, secrets);
     if (value.startsWith("{") && value.endsWith("}"))
       secrets.add(value.substring(1, value.length() - 1).replace("}}", "}"));
     try {

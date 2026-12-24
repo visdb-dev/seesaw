@@ -53,6 +53,21 @@ class ConnectTest {
         .isEqualTo("-Doracle.jdbc.J2EE13Compliant=true -Djavax.net.ssl.trustStorePassword=***"
                    + " -Xmx1g -Dflag");
     assertThat(Connect.jvmArgsText("")).isEqualTo("none");
+    // Quoted, all or in part
+    assertThat(Connect.jvmArgsText("\"-Dx.password=my secret pw\" -Xmx1g"))
+        .isEqualTo("-Dx.password=*** -Xmx1g");
+    assertThat(Connect.jvmArgsText("-Dx.password=\"my secret pw\" '-Dy.token=a \"b c'"))
+        .isEqualTo("-Dx.password=*** -Dy.token=***");
+    assertThat(Connect.jvmArgsText("\"-Dx.password=nospace\"")).isEqualTo("-Dx.password=***");
+    // A URL as the value, and an agent's options
+    assertThat(Connect.jvmArgsText("-Durl=jdbc:x://bob:S3cret@h/db -javaagent:a.jar=token=S3cret"))
+        .isEqualTo("-Durl=jdbc:x://bob:***@h/db -javaagent:a.jar=token=***");
+    assertThat(Connect.jvmArgsText("\"-Durl=jdbc:x://bob:S3 cret@h/my db\""))
+        .isEqualTo("\"-Durl=jdbc:x://bob:***@h/my db\"");
+    // Nothing secret: as given
+    assertThat(Connect.jvmArgsText("\"-Da=b c\" -Dd='e f'")).isEqualTo("\"-Da=b c\" -Dd='e f'");
+    assertThat(Connect.jvmArgsText("-Da=b \"-Dx.password=S3cret"))
+        .isEqualTo("not shown, a quote is not closed");
     assertThat(Connect.jvmArgsText(null)).isEqualTo("unknown");
   }
 
