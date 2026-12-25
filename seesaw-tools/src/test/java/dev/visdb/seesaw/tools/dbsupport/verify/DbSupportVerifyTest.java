@@ -58,7 +58,12 @@ class DbSupportVerifyTest {
                             + ".H2DbSupportCreator | none | dev.visdb.seesaw.datasources"
                             + ".products.H2DbSupport |",
                             "Checking **dev.visdb.seesaw.datasources.products.H2DbSupport**",
+                            "| V0 | creator | PASS | DbSupportFactory chose dev.visdb.seesaw"
+                            + ".datasources.products.H2DbSupport, from dev.visdb.seesaw"
+                            + ".datasources.products.H2DbSupportCreator |",
                             "| V1 | createRownumQuery | PASS |",
+                            "| V10.updateRow | updateRow | PASS | auto commit on: committed |",
+                            "| V13 | insertRow | PASS | an inserted row is not visible;",
                             "| V2.vcarr | resolveArrayElementType | PASS |",
                             "No failures.");
     assertThat(md).containsPattern("\\nGenerated \\d{4}-\\d\\d-\\d\\dT[0-9:]+Z by DbSupportVerify,"
@@ -124,6 +129,56 @@ class DbSupportVerifyTest {
     assertThat(Files.readString(out.resolve("verify.md")))
         .contains("are for dev.visdb.seesaw.datasources.products.DbSupportBase"
                   + " (no creator registered for Apache Derby), which DbSupportFactory chooses");
+  }
+
+  /** No creator for the database: V0 fails, though the checks may pass. */
+  @Test
+  void fallbackFails() throws Exception {
+    Path out = tmp.resolve("fb");
+    assertThat(run("--url", "jdbc:derby:memory:fallback;create=true", "--no-password",
+                   "--out", out.toString())).isEqualTo(1);
+    assertThat(out()).contains("FAIL V0: no creator registered for Apache Derby");
+    assertThat(Files.readString(out.resolve("verify.md")))
+        .contains("| V0 | creator | FAIL | no creator registered for Apache Derby, so"
+                  + " DbSupportFactory falls back to dev.visdb.seesaw.datasources.products"
+                  + ".DbSupportBase;", "contrib/dbsupport/README.md",
+                  "| V10.updateRow | updateRow | FAIL | auto commit on: not committed: the row"
+                  + " is locked", "| V10.getRow | getRow | FAIL |", "| V11 | cancelRowUpdates | FAIL |",
+                  "https://github.com/visdb-dev/seesaw/issues/129");
+  }
+
+  /** The factory's creator throws: V0 fails and nothing else runs. */
+  @Test
+  void factoryThrows() throws Exception {
+    String url = "jdbc:h2:mem:" + ThrowingCreator.THROWS + ";DB_CLOSE_DELAY=-1";
+    Path out = tmp.resolve("t");
+    assertThat(run("--url", url, "--user", "sa", "--no-password", "--out", out.toString()))
+        .isEqualTo(1);
+    assertThat(Files.readString(out.resolve("verify.md")))
+        .contains("| V0 | creator | FAIL | DbSupportFactory threw for H2 ",
+                  ThrowingCreator.MESSAGE + " |", "the other checks weren't run")
+        .doesNotContain("| V1 |");
+
+    // A class named on the command line is still checked.
+    Path forced = tmp.resolve("tf");
+    assertThat(run("--url", url, "--user", "sa", "--no-password", "--out", forced.toString(),
+                   "--creator", "dev.visdb.seesaw.datasources.products.H2DbSupportCreator"))
+        .as(out()).isZero();
+    assertThat(run("--url", url, "--user", "sa", "--no-password", "--out", forced.toString(),
+                   "--dbsupport", "dev.visdb.seesaw.datasources.products.H2DbSupport"))
+        .as(out()).isZero();
+    assertThat(out()).contains("DbSupportFactory would throw, so an application stops: ",
+                               ThrowingCreator.MESSAGE);
+
+    Path probed = tmp.resolve("tp");
+    assertThat(DbSupportProbe.run(new String[] {"--url", url, "--user", "sa", "--no-password",
+                                                "--checks", "P1,P2,P4", "--out",
+                                                probed.toString()},
+                                  new PrintStream(new ByteArrayOutputStream()),
+                                  new PrintStream(new ByteArrayOutputStream()))).isZero();
+    assertThat(run("--url", url, "--user", "sa", "--no-password", "--out", forced.toString(),
+                   "--draft", probed.toString())).as(out()).isZero();
+    assertThat(out()).contains("Checking the draft ", "DbSupportFactory would throw");
   }
 
   /** --creator: V0 says what the creator did, then its class is checked. */

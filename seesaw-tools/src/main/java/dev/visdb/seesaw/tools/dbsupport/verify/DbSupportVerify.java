@@ -17,7 +17,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -57,6 +56,10 @@ public final class DbSupportVerify {
   /** The program's name. */
   public static final String NAME = "DbSupportVerify";
 
+  /** The DbSupport samples' README: how to use a sample or write one. */
+  private static final String SAMPLES_README
+      = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md";
+
   private static final List<Option> OWN_OPTIONS = List.of(
       new Option("dbsupport", 'd', "CLASS",
                  "check this DbSupport class, not the one DbSupportFactory picks"),
@@ -94,7 +97,7 @@ public final class DbSupportVerify {
         List.of("The password comes from " + Connect.PASSWORD_ENV
                 + ", or a prompt; never from the command line.",
                 "The --props file: " + Connect.PROPS_README,
-                "Exit status: 0 every check passed or is n/a, 1 a check failed or the run did,"
+                "Exit status: 0 no check failed, 1 a check failed or the run did,"
                 + " 2 bad command line.",
                 "Examples: seesaw-tools/README.md."));
   }
@@ -166,6 +169,17 @@ public final class DbSupportVerify {
                  + " into a comment on the issue.");
   }
 
+  /** V0 failed and there's nothing to check: an application stops there too. */
+  private static int stopped(String detail, Path outDir, StringBuilder md, ToolLog log)
+      throws IOException {
+    log.progress("  FAIL V0: " + detail);
+    md.append("\n## Results\n\n| Check | Method | Result | Detail |\n|---|---|---|---|\n")
+        .append("| V0 | creator | FAIL | ").append(detail.replace("|", "\\|"))
+        .append(" |\n\nAn application stops here; the other checks weren't run.\n");
+    writeMd(outDir, md, log, true);
+    return 1;
+  }
+
   private static int verify(CommandLine cl, PrintStream out, PrintStream err)
       throws UsageException, IOException {
     if ((cl.has("draft") ? 1 : 0) + (cl.has("dbsupport") ? 1 : 0)
@@ -216,7 +230,10 @@ public final class DbSupportVerify {
 
         // Which creator wins, and which DbSupport to check.
         md.append("## Creators\n\n| Folder | Creator | Position | Returns |\n|---|---|---|---|\n");
+        String winner = null;
         for (Creators.Entry e : Creators.list(conn)) {
+          if (winner == null && !e.result().equals("null"))
+            winner = e.className();
           md.append("| ").append(DbSupportFactory.DBSUPPORT_PATH).append(e.folder())
               .append(" | ").append(e.className()).append(" | ")
               .append(e.position() == null ? "none" : e.position()).append(" | ")
@@ -225,11 +242,25 @@ public final class DbSupportVerify {
                        + e.folder() + ", position "
                        + (e.position() == null ? "none" : e.position()) + ": " + e.result());
         }
-        DbSupport chosen = DbSupportFactory.createDbSupport(conn);
+        String what = product + " " + conn.getMetaData().getDatabaseProductVersion();
+        DbSupport chosen = null;
+        String factoryThrew = null;
+        try {
+          chosen = DbSupportFactory.createDbSupport(conn);
+        } catch (RuntimeException ex) {
+          // As with --creator below: SeeSaw must not run here. A draft or
+          // a class named on the command line can still be checked; that's
+          // how a server a registered creator refuses gets its DbSupport.
+          log.error("DbSupportFactory", ex);
+          factoryThrew = message(connect, ex);
+        }
         DbSupport sup = chosen;
         String chosenName = chosen == null ? "none" : chosen.getClass().getName();
         if (chosen != null && chosen.getClass() == DbSupportBase.class)
           chosenName += " (no creator registered for " + product + ")";
+        String wouldChoose = "would choose " + chosenName;
+        if (factoryThrew != null)
+          wouldChoose = "would throw, so an application stops: " + factoryThrew;
         Result creatorResult = null;
         if (cl.has("draft")) {
           Draft draft = Draft.load(Path.of(cl.get("draft")), outDir.resolve("draft"),
@@ -244,8 +275,8 @@ public final class DbSupportVerify {
             return 1;
           }
           sup = draft.creator.create(conn, conn.getMetaData());
-          String what = "the draft " + draft.source + " (" + draft.creator.getClass().getName()
-                        + ")";
+          String draftName = "the draft " + draft.source + " ("
+                             + draft.creator.getClass().getName() + ")";
           if (sup == null) {
             String msg = "FAIL: the draft's creator returned null for " + product
                          + "; its \"Is this my database?\" test doesn't match";
@@ -254,32 +285,25 @@ public final class DbSupportVerify {
             writeMd(outDir, md, log, true);
             return 1;
           }
-          String warn = "Checking " + what + "; DbSupportFactory would choose " + chosenName;
+          String warn = "Checking " + draftName + "; DbSupportFactory " + wouldChoose;
           if (!draft.notWritten.isEmpty())
             warn += ". UNFINISHED: " + draft.notWritten + " not written; they fail";
           log.progress(warn);
           md.append("\n**").append(warn).append("**\n");
         } else if (cl.has("creator")) {
           String name = cl.get("creator");
-          DatabaseMetaData dmd = conn.getMetaData();
-          String what = product + " " + dmd.getDatabaseProductVersion();
           DbSupport made;
           try {
-            made = creator(name).create(conn, dmd);
+            made = creator(name).create(conn, conn.getMetaData());
           } catch (RuntimeException ex) {
             // A creator throws when SeeSaw must not run, such as a server
             // older than it can handle or a misconfigured driver; an
             // application stops there, so the other checks don't apply.
-            Result r = new Result("V0", "creator", Status.FAIL,
-                name + " threw for " + what + ": " + ex);
-            log.progress("  FAIL V0: " + r.detail());
-            md.append("## Results\n\n| Check | Method | Result | Detail |\n|---|---|---|---|\n")
-                .append("| V0 | creator | FAIL | ").append(r.detail().replace("|", "\\|"))
-                .append(" |\n\nThe creator threw, so an application stops here;"
-                        + " the other checks weren't run.\n");
-            writeMd(outDir, md, log, true);
-            return 1;
+            return stopped(name + " threw for " + what + ": " + message(connect, ex), outDir, md, log);
           }
+          if (made == null && sup == null)
+            return stopped(name + " returned null for " + what + "; DbSupportFactory "
+                           + wouldChoose, outDir, md, log);
           if (made == null) {
             creatorResult = new Result("V0", "creator", Status.FAIL,
                 name + " returned null for " + what + ": not its database, or a version it"
@@ -290,15 +314,30 @@ public final class DbSupportVerify {
             creatorResult = new Result("V0", "creator", Status.PASS,
                 name + " accepted " + what + " and returned " + made.getClass().getName());
           }
-          log.progress((creatorResult.status() == Status.PASS ? "  PASS " : "  FAIL ")
-                       + "V0: " + creatorResult.detail());
         } else if (cl.has("dbsupport")) {
           sup = forced(cl.get("dbsupport"), conn);
-          String warn = "WARNING: " + cl.get("dbsupport") + " was forced; DbSupportFactory"
-                        + " would choose " + chosenName;
+          String warn = "WARNING: " + cl.get("dbsupport") + " was forced; DbSupportFactory "
+                        + wouldChoose;
           log.progress(warn);
           md.append("\n**").append(warn).append("**\n");
+        } else if (sup == null) {
+          return stopped("DbSupportFactory "
+                         + (factoryThrew != null ? "threw for " + what + ": " + factoryThrew
+                            : "returned null for " + what + "; its log says why"),
+                         outDir, md, log);
+        } else if (sup.getClass() == DbSupportBase.class) {
+          creatorResult = new Result("V0", "creator", Status.FAIL,
+              "no creator registered for " + product + ", so DbSupportFactory falls back to "
+              + DbSupportBase.class.getName() + "; row numbers, rounding and dates may be"
+              + " wrong. Use a sample or write one, see " + SAMPLES_README
+              + ". To check a sample before registering it, use --creator");
+        } else {
+          creatorResult = new Result("V0", "creator", Status.PASS,
+              "DbSupportFactory chose " + sup.getClass().getName()
+              + (winner == null ? "" : ", from " + winner));
         }
+        if (creatorResult != null)
+          log.progress("  " + creatorResult.status() + " V0: " + creatorResult.detail());
         md.append("\nChecking **").append(sup.getClass().getName()).append("**.\n\n");
         log.progress("Checking " + sup.getClass().getName());
 
@@ -316,7 +355,7 @@ public final class DbSupportVerify {
         if (creatorResult != null)
           results.add(creatorResult);
         try {
-          results.addAll(Verifier.run(conn, sup, tables, log));
+          results.addAll(Verifier.run(conn, sup, connect, tables, log));
         } finally {
           if (!cl.has("keep") && !cl.has("no-setup"))
             tables.dropAll(false);
@@ -328,11 +367,17 @@ public final class DbSupportVerify {
               .append(r.status()).append(" | ").append(r.detail().replace("|", "\\|"))
               .append(" |\n");
         }
-        md.append("\n").append(fails == 0 ? "No failures." : fails + " failed.").append('\n');
+        long issues = results.stream().filter(r -> r.status() == Status.ISSUE).count();
+        md.append("\n").append(fails == 0 ? "No failures." : fails + " failed.");
+        if (issues > 0)
+          md.append(" ISSUE: ").append(issues).append("; known problems in SeeSaw, not in the"
+                    + " DbSupport; see each one's link.");
+        md.append('\n');
         log.progress("");
         log.progress(results.size() + " checks: "
                      + results.stream().filter(r -> r.status() == Status.PASS).count()
                      + " passed, " + fails + " failed, "
+                     + (issues > 0 ? issues + (issues == 1 ? " known issue, " : " known issues, ") : "")
                      + results.stream().filter(r -> r.status() == Status.NA).count()
                      + " n/a.");
         writeMd(outDir, md, log, fails > 0);
@@ -342,6 +387,11 @@ public final class DbSupportVerify {
       err.println(NAME + ": " + SqlErrors.oneLine(ex));
       return 1;
     }
+  }
+
+  /** All of a creator's message, one line; its end says how to go on. */
+  private static String message(Connect connect, RuntimeException ex) {
+    return connect.mask(ex.toString()).replaceAll("\\s*\\R\\s*", " ");
   }
 
   private static DbSupportCreator creator(String className) throws UsageException {

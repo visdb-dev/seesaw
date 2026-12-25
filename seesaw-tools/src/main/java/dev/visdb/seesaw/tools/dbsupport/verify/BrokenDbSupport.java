@@ -33,7 +33,7 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * </pre>
  * Every check fails that a DbSupport can make fail on H2: V1, V2, V3, V5,
  * V6, V7 and V9.TIME. V4 can't fail on H2, since its java.time works whatever a
- * DbSupport says; V8 checks the driver, not the DbSupport.
+ * DbSupport says; V8 and V10 to V13 check the driver, not the DbSupport.
  */
 public class BrokenDbSupport extends DbSupportBase {
   /** @param sharedConnection connection */

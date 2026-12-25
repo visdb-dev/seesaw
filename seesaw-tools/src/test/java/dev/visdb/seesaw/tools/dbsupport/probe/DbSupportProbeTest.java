@@ -85,6 +85,12 @@ class DbSupportProbeTest {
     assertThat(facts.get("text.emptyStringIsNull")).isEqualTo(false);
     assertThat(facts.get("rowset.jdbcRowSetWorks")).isEqualTo(true);
     assertThat(facts.list("o2.candidates")).isEmpty();
+    for (String m : List.of("updateRow", "insertRow", "deleteRow"))
+      assertThat(facts.str("commit." + m)).as(m).isEqualTo("committed");
+    assertThat(facts.str("getRow.afterQuery")).isEqualTo("unchanged");
+    assertThat(facts.str("row.cancel")).isEqualTo("restored");
+    assertThat(facts.get("key.found")).isEqualTo(true);
+    assertThat(facts.str("row.inserted")).isEqualTo("not visible");
 
     String report = Files.readString(out.resolve("report.md"));
     assertThat(report).containsPattern("\\A# DbSupport probe: H2 .*\\n\\nGenerated "
@@ -93,7 +99,7 @@ class DbSupportProbeTest {
         .contains("paste this file; then paste facts.json", "| Driver properties | none |",
                   "| JVM args | ");
     // A facts.json from before driver.properties and jvm.args.
-    Facts old = Facts.read(Path.of("../contrib/dbsupport/probe-results/mariadb/11.4.14_3.5.11.json"));
+    Facts old = Facts.read(Path.of("../contrib/dbsupport/probe-results/duckdb/2.0.1_1.0.json"));
     assertThat(Report.markdown(old)).contains("| Driver properties | not recorded |",
                                               "| JVM args | not recorded |");
     assertThat(report).contains("## Needs attention\n\nNothing.",
@@ -125,6 +131,39 @@ class DbSupportProbeTest {
         .doesNotContain("P1 from");
     assertThat(Report.markdown(Facts.read(json)))
         .contains("**Out of date:** P2 from an older probe (v1, now v2); re-run to update.");
+  }
+
+  /**
+   * P11 on Derby: the changes aren't committed and the item links to the
+   * issue. If this fails, a newer Derby may have fixed issue 129.
+   */
+  @Test
+  void rowUpdatesDerby() throws Exception {
+    Path out = tmp.resolve("derby");
+    assertThat(run("--url", "jdbc:derby:memory:p11;create=true", "--no-password", "--checks",
+                   "P11", "--out", out.toString())).as(err()).isZero();
+    Facts facts = Facts.read(out.resolve("facts.json"));
+    assertThat(facts.str("commit.updateRow")).startsWith("not committed: the row is locked");
+    assertThat(facts.str("getRow.afterQuery")).isEqualTo("0, on row 2");
+    assertThat(facts.str("row.cancel")).startsWith("error: ");
+    assertThat(facts.get("key.found")).isEqualTo(true);
+    assertThat(facts.str("row.inserted")).isEqualTo("last");
+    assertThat(Attention.status(facts, "P11")).isEqualTo("attention");
+    assertThat(Files.readString(out.resolve("report.md")))
+        .contains("https://github.com/visdb-dev/seesaw/issues/129", "#fix-changes-not-committed",
+                  "#fix-cancel-an-edit");
+  }
+
+  /** A second connection to an unnamed in-memory H2 is another database. */
+  @Test
+  void rowUpdatesNoSecondConnection() throws Exception {
+    Path out = tmp.resolve("private");
+    assertThat(run("--url", "jdbc:h2:mem:", "--user", "sa", "--no-password", "--checks", "P11",
+                   "--out", out.toString())).as(err()).isZero();
+    Facts facts = Facts.read(out.resolve("facts.json"));
+    assertThat(facts.str("commit.updateRow")).startsWith("n/a: no second connection");
+    assertThat(facts.str("getRow.afterQuery")).isEqualTo("unchanged");
+    assertThat(Attention.status(facts, "P11")).isEqualTo("ran");
   }
 
   /** Every check has a version; the ids are unique. */

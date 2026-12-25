@@ -9,7 +9,7 @@
  * Contributor(s): Ernie Rael <errael@raelity.com>
  * ****************************************************************************/
 /**
- * The probe's checks, P0 to P10; one class each. A check records facts by
+ * The probe's checks, P0 to P11; one class each. A check records facts by
  * id; an id never changes meaning.
  */
 package dev.visdb.seesaw.tools.dbsupport.probe.checks;

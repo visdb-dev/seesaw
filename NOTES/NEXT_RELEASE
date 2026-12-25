@@ -567,3 +567,14 @@ SecretMask.message also masks each password by itself when a URL has more
 than one host. The seesaw-tools reports mask a password in a quoted JVM
 argument, and in a URL that is an argument's value; before, a quoted
 argument was shown in full.
+
+DbSupportVerify has new checks of the JDBC driver: V10, a row changed
+through a result set is committed at once with auto-commit on, and getRow()
+stays right; V11, canceling an edit restores the row; V12, the primary key
+is found; V13, where an inserted row appears. V12 and V13 can report ISSUE,
+a known problem in SeeSaw (#141, #142), which doesn't change the exit
+status. DbSupportProbe's new P11 records the same facts. Derby fails V10
+and V11 (#129). Without --creator, verify now has V0 too, and it fails, exit
+status 1, if no creator is registered for the database; before, the checks
+of DbSupportBase could pass. If the registered creator throws, --draft,
+--creator and --dbsupport still work. Tools only; no library change.

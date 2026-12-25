@@ -16,7 +16,7 @@ itself. They are provided as is; see the
 |---|---|---|---|---|---|
 | H2 | `h2` | built in, `H2DbSupport` | 2.5.252 | [seesaw](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/H2DbSupport.java) | [h2](probe-results/h2/) |
 | HSQLDB | `hsqldb` | sample | 2.7.4, 2.5.2, 2.4.1 | [samples/hsqldb](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/hsqldb/) | [hsqldb](probe-results/hsqldb/) |
-| Apache Derby | `derby` | sample | 10.16.1.1, 10.15.2.0 | [samples/derby](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/derby/) | [derby](probe-results/derby/) |
+| Apache Derby | `derby` | sample; [edits can be lost](https://github.com/visdb-dev/seesaw/issues/129) | 10.17.1.0, 10.16.1.1, 10.15.2.0 | [samples/derby](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/derby/) | [derby](probe-results/derby/) |
 | PostgreSQL | `postgresql` | sample | 17.12, 14.25, 9.6.24 | [samples/postgresql](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/postgresql/) | [postgresql](probe-results/postgresql/) |
 | MySQL | `mysql` | sample | 8.4.13, 8.0.46 | [samples/mysql](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/mysql/) | [mysql](probe-results/mysql/) |
 | MariaDB | `mariadb` | sample | 12.3.4, 11.4.14, 10.6.28 | [samples/mariadb](src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/mariadb/) | [mariadb](probe-results/mariadb/) |
@@ -28,6 +28,12 @@ itself. They are provided as is; see the
 Db2 is not probed yet ([#117](https://github.com/visdb-dev/seesaw/issues/117)).
 "Checked on" lists the versions DbSupportVerify passed on; the first
 of each has a saved probe result, and so do the older server versions.
+Derby is the exception: its driver doesn't commit an edit when SeeSaw
+expects, so verify's V10 and V11 fail on every version listed; the other
+checks pass. The verifier also reports ISSUE, a known problem in SeeSaw
+itself, on PostgreSQL ([#141](https://github.com/visdb-dev/seesaw/issues/141)),
+Oracle (#141 and [#142](https://github.com/visdb-dev/seesaw/issues/142))
+and HSQLDB before 2.7.0 (#142).
 
 ## Using a sample
 

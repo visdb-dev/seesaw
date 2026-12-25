@@ -233,6 +233,7 @@ before versions counts as version 1.
 | P8 | DATE range: year 1, 1500, 1582-10-10, 9999-12-31, 0000-00-00 | |
 | P9 | Metadata honesty: `ownUpdatesAreVisible` and friends against what a result set shows | |
 | P10 | Empty string as NULL, too long text, overflow, length in characters or bytes, BOOLEAN, updatable without a key, generated keys, case-insensitive `=`, row limit syntax | `emptyStringIsNull` |
+| P11 | Changing rows through a result set, with auto-commit on: whether another connection sees an update, insert or delete at once; `getRow()` after another query on the connection; whether canceling an edit restores the row; whether SeeSaw's primary key lookup finds the key; where an inserted row appears | |
 
 ## Fixing what the probe finds
 
@@ -348,6 +349,46 @@ never changes it. Where the setting is known, the item names it (Oracle:
 `oracle.jdbc.J2EE13Compliant=true`). With it set (see
 [Driver settings](#driver-settings)), DbSupportVerify's V8 passes.
 
+### Fix: Changes not committed
+
+SeeSaw writes a row with the result set's `updateRow()`, `insertRow()` and
+`deleteRow()`, and relies on auto-commit to commit it. P11 changes a row
+while the result set is open and reads it on another connection. If that
+one waits for a lock, or reads the old value, the change isn't committed:
+other users are blocked, and an edit can be lost when the application ends.
+The same item covers a `getRow()` that gives 0 after another query on the
+connection; SeeSaw takes 0 for "no row" and doesn't write the edit. No
+`DbSupport` method can fix either. Look for a driver setting; otherwise use
+SeeSaw only to display this database's data. Derby has both problems, see
+[#129](https://github.com/visdb-dev/seesaw/issues/129). Send the report.
+
+### Fix: Cancel an edit
+
+SeeSaw's undo calls `cancelRowUpdates()` and then `refreshRow()`. P11 found
+that the driver throws, or doesn't give the stored value back, so undo
+doesn't work. No `DbSupport` method can fix this. Send the report.
+
+### Fix: Primary key
+
+SeeSaw disables a field bound to a primary key column. It looks the key up
+with the catalog, schema and table names from the result set's metadata,
+and with this driver's names it finds none, so the user can edit the key.
+`key.lookup` in `facts.json` has the names, and what a null catalog and
+schema find. This is a problem in SeeSaw,
+[#141](https://github.com/visdb-dev/seesaw/issues/141), which has
+workarounds; nothing in your `DbSupport` needs changing.
+
+### Fix: Inserted row
+
+After an insert, SeeSaw goes to the last row. With this driver the new row
+is somewhere else until the query runs again. Use
+[`DbOpsBase`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/DbOpsBase.html), or
+a subclass; it runs the query again when the driver says that inserted rows
+aren't visible. Even then, the new row is last only if the query's order
+puts it there. This is a problem in SeeSaw,
+[#142](https://github.com/visdb-dev/seesaw/issues/142); nothing in your
+`DbSupport` needs changing.
+
 ### Writing the draft
 
 The draft `<Db>DbSupport` lists its unwritten methods in `NOT_WRITTEN`.
@@ -408,14 +449,17 @@ mvn -q -Ppostgresql exec:exec@verify \
     -Dargs="--url jdbc:postgresql://localhost:5432/postgres --user postgres"
 ```
 
-It prints pass, fail or n/a for each check, and writes `verify.md` and
+It prints PASS, FAIL, ISSUE or NA (not applicable) for each check, and writes `verify.md` and
 `verify.log` (full stack traces) to the output directory. `verify.md`
 starts with when it was generated, the driver, the URL, the driver
 properties, the JVM args and what it checked: the factory's choice,
 `--creator`, `--draft` or `--dbsupport`. Every check runs;
 the exit status is 1 if any failed, so CI can tell. A method the
 `DbSupport` doesn't answer (`createRownumQuery` returns null,
-`fractionRounding` or `endOfDayRounding` is empty) is n/a.
+`fractionRounding` or `endOfDayRounding` is empty) is n/a. ISSUE is a
+known problem in SeeSaw itself that shows up with this driver; the result
+links to its issue. It isn't the `DbSupport`'s fault and doesn't change the
+exit status.
 
 It also lists every creator registered for the database, in the order
 `DbSupportFactory` tries them, with its position and what it returned; so
@@ -437,7 +481,7 @@ the probe, plus:
 
 | Id | Method | Check |
 |---|---|---|
-| V0 | creator | Only with `--creator`: the creator accepts this database and version, and which class it returns |
+| V0 | creator | With `--creator`: the creator accepts this database and version, and which class it returns. With no option: which class `DbSupportFactory` chose, and whose creator; fails if no creator is registered, so the factory falls back to `DbSupportBase`, or if the creator throws. Not run with `--draft` or `--dbsupport` |
 | V1 | `createRownumQuery` | With no trailing clause, `ORDER BY NAME`, `ORDER BY NAME, ID` and `ORDER BY NAME DESC`, before and after a delete and insert, the numbers are the rows' positions in the unordered `SELECT *`, as an application's main query reads them; the same on a table with an index on NAME, selecting `ID, NAME` and `ID` alone, as a combo box does; and SyncManager's `absolute(rown)` on the main query lands on the row |
 | V2 | `resolveArrayElementType` | The element type of INTEGER, VARCHAR(10), CHAR(5), DECIMAL(10,2) and TIMESTAMP arrays, or one in the same family |
 | V3 | `fractionRounding` | DECIMAL(5,2), TIME(1), TIMESTAMP(1) store values as the mode predicts |
@@ -447,6 +491,12 @@ the probe, plus:
 | V7 | `columnInfo` | Type, integer and fraction digits of DECIMAL, NUMERIC, TIME, TIMESTAMP, DATE and BOOLEAN columns; n/a for BOOLEAN where the database has none, such as Oracle before 23 |
 | V8 | `getObject` | DECIMAL, INTEGER, BIGINT, DOUBLE, DATE, TIME, TIMESTAMP, VARCHAR and BOOLEAN values read with a plain getObject are `java.*` classes; a vendor class, such as Oracle's `oracle.sql.TIMESTAMP`, fails, and the result says which driver setting fixes it where that's known |
 | V9 | `endOfDayRounding` | TIME(1) and TIMESTAMP(1) at 23:59:59.96 store what the answer says: clamped, 24:00:00, 00:00:00, the next day, or an error. For a truncating database `CLAMPS` passes too; it stores the same value |
+| V10 | `updateRow`, `insertRow`, `deleteRow`, `getRow` | With auto-commit on, which the verifier always sets, another connection sees each change at once, while the result set is open; it gets 10 seconds, in case the row is locked. `getRow()` is unchanged after another query on the connection. N/a if a second connection can't see the tables, such as an H2 in-memory database without a name |
+| V11 | `cancelRowUpdates` | Then `refreshRow()` gives the stored value, as SeeSaw's undo needs |
+| V12 | `getPrimaryKeys` | Finds the key, called as SeeSaw does with the result set metadata's names; if not, ISSUE, [#141](https://github.com/visdb-dev/seesaw/issues/141) |
+| V13 | `insertRow` | The new row is last, where SeeSaw looks, or isn't visible and the metadata says so, so [`DbOpsBase`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/DbOpsBase.html) runs the query again; otherwise ISSUE, [#142](https://github.com/visdb-dev/seesaw/issues/142) |
+
+V8 and V10 to V13 check the driver, not the `DbSupport`.
 
 ### Samples
 
@@ -483,7 +533,9 @@ V0 fails if the creator returns null, for example for a database it
 doesn't handle, or throws, for example for a server older than its
 `MINIMUM` or Oracle without the driver setting; the creator's message
 says why and links to the fix. After a throw the other checks don't
-run: an application stops there too. To see one, leave out the Oracle
+run: an application stops there too. If a registered creator throws,
+`--draft`, `--creator` and `--dbsupport` still check what you name, and the
+report says that the factory would throw. To see a creator throw, leave out the Oracle
 `-Djvm.args`, or point the MySQL creator at a MariaDB server
 (`-Pmysql`, `jdbc:mysql://...`).
 
@@ -491,13 +543,22 @@ run: an application stops there too. To see one, leave out the Oracle
 
 [`BrokenDbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/tools/dbsupport/verify/BrokenDbSupport.html) is deliberately wrong, so you can see what a failing
 verify looks like. It fails every check that a `DbSupport` can make fail on
-H2 (V1, V2, V3, V5, V6, V7, V9); V4 can't fail there, and V8 checks the
-driver, not the `DbSupport`. Never use it with an application.
+H2 (V1, V2, V3, V5, V6, V7, V9); V4 can't fail there, and V8 and V10 to
+V13 check the driver, not the `DbSupport`. Never use it with an application.
 
 ```bash
 cd seesaw-tools/work
 mvn -q -Ph2 exec:exec@verify -Dargs="--url jdbc:h2:mem:verify --user sa --no-password \
     --dbsupport dev.visdb.seesaw.tools.dbsupport.verify.BrokenDbSupport"
+```
+
+Derby fails V10 and V11, whatever the `DbSupport`
+([#129](https://github.com/visdb-dev/seesaw/issues/129)); it takes about 30
+seconds, waiting for locked rows. Leave out `--creator` to see V0 fail too:
+
+```bash
+mvn -q -Pderby exec:exec@verify -Dargs="--url jdbc:derby:memory:v;create=true --user sa \
+    --no-password --creator dev.visdb.seesaw.contrib.dbsupport.samples.derby.DerbyDbSupportCreator"
 ```
 
 Each failure prints what was compared, expected and actual; the exit

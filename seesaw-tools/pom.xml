@@ -82,6 +82,10 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <argLine>${rowset.exports}</argLine>
+          <systemPropertyVariables>
+            <!-- Derby never commits these; don't wait long to see it. -->
+            <seesaw.tools.lockWaitSeconds>1</seesaw.tools.lockWaitSeconds>
+          </systemPropertyVariables>
         </configuration>
       </plugin>
     </plugins>

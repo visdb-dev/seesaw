@@ -41,6 +41,7 @@ import dev.visdb.seesaw.tools.dbsupport.ToolLog;
 import dev.visdb.seesaw.tools.dbsupport.Unsupported;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.P0Environment;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.P10Extras;
+import dev.visdb.seesaw.tools.dbsupport.probe.checks.P11RowUpdates;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.P1Rownum;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.P2ArrayElement;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.P3RowSetResultSet;
@@ -69,7 +70,7 @@ public final class DbSupportProbe {
   public static final List<Check> CHECKS = List.of(
       new P0Environment(), new P1Rownum(), new P2ArrayElement(), new P3RowSetResultSet(),
       new P4Rounding(), new P5JavaTime(), new P6GetStringText(), new P7ColumnMetadata(),
-      new P8DateRange(), new P9MetadataHonesty(), new P10Extras());
+      new P8DateRange(), new P9MetadataHonesty(), new P10Extras(), new P11RowUpdates());
 
   /** The probe's options, after the connection options. */
   private static final List<Option> OWN_OPTIONS = List.of(
