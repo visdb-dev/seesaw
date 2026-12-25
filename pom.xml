@@ -103,7 +103,7 @@
     <jackson.version>3.3.1</jackson.version>
     <!--        Demo -->
     <log4j.version>2.26.1</log4j.version>
-    <h2.version>2.5.252</h2.version>
+    <h2.version>2.6.260</h2.version>
     <!--        DbSupport and tools tests; seesaw-tools/work uses these too -->
     <hsqldb.version>2.7.4</hsqldb.version>
     <!--        Derby 10.17 needs Java 21; see profile derby-jdk17 -->
@@ -112,7 +112,7 @@
                 seesaw-tools/work use these; -Dpostgresql.version=... tries another -->
     <postgresql.version>42.7.15</postgresql.version>
     <mysql.version>26.10.0</mysql.version>
-    <mariadb.version>3.5.11</mariadb.version>
+    <mariadb.version>4.0.0</mariadb.version>
     <java-getopt.version>1.0.13</java-getopt.version>
     <raelity-lib.version>2.0.0</raelity-lib.version>
     <simplevalidation.version>1.14.1</simplevalidation.version>
@@ -141,7 +141,7 @@
     <njord.publisher>sonatype-central-portal</njord.publisher>
     <njord.releaseUrl>njord:template:release-sca</njord.releaseUrl>
 
-    <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
+    <maven-source-plugin.version>3.5.0</maven-source-plugin.version>
     <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
     <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
     <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
@@ -563,6 +563,7 @@
           <artifactId>maven-javadoc-plugin</artifactId>
           <version>${maven-javadoc-plugin.version}</version>
           <configuration> <!-- EXTRA -->
+            <skippedModules>seesaw-demo</skippedModules>
             <release>${version.java}</release>
             <failOnError>false</failOnError>
             <sourcetab>4</sourcetab>

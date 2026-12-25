@@ -13,13 +13,13 @@
         <demo.args>${args}</demo.args>
         <xcp></xcp>
         <seesaw.version>0.5.2</seesaw.version> 
-        <exec-maven-plugin.version>3.6.4</exec-maven-plugin.version>
+        <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
         <log4j.version>2.26.1</log4j.version>
         <!-- JDBC drivers for the server profiles; keep in step with the
              top pom.xml of the seesaw checkout -->
         <postgresql.version>42.7.15</postgresql.version>
         <mysql.version>26.10.0</mysql.version>
-        <mariadb.version>3.5.11</mariadb.version>
+        <mariadb.version>4.0.0</mariadb.version>
     </properties>
 
     <dependencies>
