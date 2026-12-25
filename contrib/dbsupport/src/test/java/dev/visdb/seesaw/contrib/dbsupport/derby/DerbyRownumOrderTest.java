@@ -8,7 +8,7 @@
  *
  * Contributor(s): Ernie Rael <errael@raelity.com>
  * ****************************************************************************/
-package dev.visdb.seesaw.contrib.dbsupport.samples;
+package dev.visdb.seesaw.contrib.dbsupport.derby;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -20,8 +20,6 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-
-import dev.visdb.seesaw.contrib.dbsupport.samples.derby.DerbyDbSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

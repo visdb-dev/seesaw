@@ -72,7 +72,8 @@ class DbSupportProbeTest {
       assertThat(c.get("status")).as(c.get("id") + " " + c.get("reason")).isEqualTo("ran");
     assertThat(facts.str("array.elementTypeMethod")).isEqualTo("default");
     assertThat(out()).doesNotContain("ATTENTION", "Needs attention", "--creator")
-        .contains("--draft " + out, "then paste facts.json, and the --draft run's verify.md, into comments.");
+        .contains("--draft " + out, "To check SeeSaw's built-in DbSupport",
+                  "then paste facts.json, and verify.md from checking the built-in DbSupport, into comments.");
     assertThat(facts.dbId()).isEqualTo("h2");
     assertThat(facts.str("rownum.form")).isEqualTo("ROWNUM()");
     assertThat(facts.str("rounding.DECIMAL")).isEqualTo("HALF_UP");

@@ -609,7 +609,7 @@ public class MainClass extends JFrame {
         Running on DbSupportBase: row numbers, rounding and dates may be wrong.
         </div></html>""", (buttonWidth - 16) * 3 / 4, escapeHtml(product)));
     label.setToolTipText("<html><pre>" + escapeHtml(DemoDbSupport.RISKS) + "\n\nSee "
-        + DemoDbSupport.SAMPLES_README + "</pre></html>");
+        + DemoDbSupport.DBSUPPORT_README + "</pre></html>");
     label.setOpaque(true);
     label.setBackground(new Color(0xFF, 0xF0, 0xB0));
     label.setForeground(Color.BLACK);

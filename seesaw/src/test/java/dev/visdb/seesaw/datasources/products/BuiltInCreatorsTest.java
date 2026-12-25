@@ -8,7 +8,7 @@
  *
  * Contributor(s): Ernie Rael <errael@raelity.com>
  * ****************************************************************************/
-package dev.visdb.seesaw.contrib.dbsupport.samples;
+package dev.visdb.seesaw.datasources.products;
 
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
@@ -25,31 +26,20 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.openide.util.lookup.ServiceProvider;
+import org.openide.util.lookup.ServiceProviders;
 
-import dev.visdb.seesaw.contrib.dbsupport.samples.derby.DerbyDbSupport;
-import dev.visdb.seesaw.contrib.dbsupport.samples.derby.DerbyDbSupportCreator;
-import dev.visdb.seesaw.contrib.dbsupport.samples.hsqldb.HsqldbDbSupport;
-import dev.visdb.seesaw.contrib.dbsupport.samples.hsqldb.HsqldbDbSupportCreator;
-import dev.visdb.seesaw.contrib.dbsupport.samples.mariadb.MariaDbDbSupport;
-import dev.visdb.seesaw.contrib.dbsupport.samples.mariadb.MariaDbDbSupportCreator;
-import dev.visdb.seesaw.contrib.dbsupport.samples.mysql.MySqlDbSupport;
-import dev.visdb.seesaw.contrib.dbsupport.samples.mysql.MySqlDbSupportCreator;
-import dev.visdb.seesaw.contrib.dbsupport.samples.oracle.OracleDbSupport;
-import dev.visdb.seesaw.contrib.dbsupport.samples.oracle.OracleDbSupportCreator;
-import dev.visdb.seesaw.contrib.dbsupport.samples.postgresql.PostgreSqlDbSupport;
-import dev.visdb.seesaw.contrib.dbsupport.samples.postgresql.PostgreSqlDbSupportCreator;
 import dev.visdb.seesaw.datasources.DbSupport;
-import dev.visdb.seesaw.datasources.products.DbSupportCreator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The sample creators' "is this my database, which version" rules, with
- * stub metadata and a stub connection; no database. Runs in the normal
- * build.
+ * The built-in creators, except H2's: DbSupportFactory finds each one, and
+ * their "is this my database, which version" rules. Stub metadata and a
+ * stub connection; no database.
  */
-class CreatorsTest {
+class BuiltInCreatorsTest {
   private static final String HSQLDB = "HSQL Database Engine";
   private static final String DERBY = "Apache Derby";
   private static final String PG = "PostgreSQL";
@@ -62,7 +52,7 @@ class CreatorsTest {
   /** Metadata that answers only the product and version questions. */
   private static DatabaseMetaData meta(String product, String version, int major, int minor) {
     return (DatabaseMetaData)Proxy.newProxyInstance(
-        CreatorsTest.class.getClassLoader(), new Class<?>[] {DatabaseMetaData.class},
+        BuiltInCreatorsTest.class.getClassLoader(), new Class<?>[] {DatabaseMetaData.class},
         (p, m, a) -> switch (m.getName()) {
           case "getDatabaseProductName" -> product;
           case "getDatabaseProductVersion" -> version;
@@ -79,7 +69,12 @@ class CreatorsTest {
    * getObject.
    */
   static Connection conn(String text, Object value) {
-    ClassLoader cl = CreatorsTest.class.getClassLoader();
+    return conn(text, value, null);
+  }
+
+  /** The same, with metadata, for DbSupportFactory. */
+  private static Connection conn(String text, Object value, DatabaseMetaData meta) {
+    ClassLoader cl = BuiltInCreatorsTest.class.getClassLoader();
     Statement stmt = (Statement)Proxy.newProxyInstance(
         cl, new Class<?>[] {Statement.class}, (p, m, a) -> switch (m.getName()) {
           case "executeQuery" -> resultSet(text, value);
@@ -89,13 +84,14 @@ class CreatorsTest {
     return (Connection)Proxy.newProxyInstance(
         cl, new Class<?>[] {Connection.class}, (p, m, a) -> switch (m.getName()) {
           case "createStatement" -> stmt;
+          case "getMetaData" -> meta;
           default -> throw new UnsupportedOperationException(m.getName());
         });
   }
 
   /** One row, one column. */
   private static ResultSet resultSet(String text, Object value) {
-    ClassLoader cl = CreatorsTest.class.getClassLoader();
+    ClassLoader cl = BuiltInCreatorsTest.class.getClassLoader();
     return (ResultSet)Proxy.newProxyInstance(
         cl, new Class<?>[] {ResultSet.class}, new java.lang.reflect.InvocationHandler() {
           boolean read;
@@ -134,6 +130,81 @@ class CreatorsTest {
         .hasMessageContaining(README);
   }
 
+  /** The product version that {@link AppCreator} accepts. */
+  private static final String APP_VERSION = "99.0 BuiltInCreatorsTest";
+
+  /** What {@link AppCreator} returns. */
+  static class AppDbSupport extends DbSupportBase {
+    AppDbSupport(Connection conn) {
+      super(conn);
+    }
+  }
+
+  /** An application's creator for each database, at the position it should have. */
+  @ServiceProviders({
+    @ServiceProvider(path = "SS/DbSupport/hsqldb", service = DbSupportCreator.class,
+                     position = 500),
+    @ServiceProvider(path = "SS/DbSupport/postgresql", service = DbSupportCreator.class,
+                     position = 500),
+    @ServiceProvider(path = "SS/DbSupport/mysql", service = DbSupportCreator.class,
+                     position = 500),
+    @ServiceProvider(path = "SS/DbSupport/mariadb", service = DbSupportCreator.class,
+                     position = 500),
+    @ServiceProvider(path = "SS/DbSupport/oracle", service = DbSupportCreator.class,
+                     position = 500)
+  })
+  public static class AppCreator implements DbSupportCreator {
+    @Override
+    public DbSupport create(Connection conn, DatabaseMetaData md) {
+      try {
+        return APP_VERSION.equals(md.getDatabaseProductVersion()) ? new AppDbSupport(conn) : null;
+      } catch (SQLException ex) {
+        return null;
+      }
+    }
+  }
+
+  private static DbSupport fromFactory(String product, String version, int major, int minor) {
+    return DbSupportFactory.createDbSupport(
+        conn("PostgreSQL " + version, TS, meta(product, version, major, minor)));
+  }
+
+  /** The factory finds each built-in class, and an application's creator beats it. */
+  @Test
+  void factoryFindsThem() {
+    record Db(String product, int major, int minor, Class<?> dbSupport) {}
+    for (Db db : List.of(new Db(HSQLDB, 2, 7, HsqldbDbSupport.class),
+                         new Db(PG, 17, 12, PostgreSqlDbSupport.class),
+                         new Db(MYSQL, 8, 4, MySqlDbSupport.class),
+                         new Db(MARIADB, 12, 3, MariaDbDbSupport.class),
+                         new Db(ORACLE, 23, 26, OracleDbSupport.class))) {
+      String version = db.major() + "." + db.minor();
+      assertThat(fromFactory(db.product(), version, db.major(), db.minor()))
+          .as(db.product()).isExactlyInstanceOf(db.dbSupport());
+      assertThat(fromFactory(db.product(), APP_VERSION, db.major(), db.minor()))
+          .as("application's creator for " + db.product())
+          .isExactlyInstanceOf(AppDbSupport.class);
+    }
+  }
+
+  /** A server too old: the factory doesn't fall back, the application stops. */
+  @Test
+  void factoryThrowsForOldServer() {
+    assertThatThrownBy(() -> fromFactory(MARIADB, "10.5.29-MariaDB", 10, 5))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("MINIMUM 10.6")
+        .hasMessageContaining("position below 1000")
+        .hasMessageContaining(README);
+  }
+
+  /** A PostgreSQL look-alike: null from the built-in, so the fallback. */
+  @Test
+  void factoryFallsBackForLookAlike() {
+    DbSupport sup = DbSupportFactory.createDbSupport(
+        conn("CockroachDB CCL v24.1.0", TS, meta(PG, "13.0.0", 13, 0)));
+    assertThat(sup).isExactlyInstanceOf(DbSupportBase.class);
+  }
+
   @Test
   void hsqldb() {
     DbSupportCreator c = new HsqldbDbSupportCreator();
@@ -149,20 +220,6 @@ class CreatorsTest {
     // Not HSQLDB.
     assertThat(create(c, "H2", 2, 7)).isNull();
     assertThat(create(c, DERBY, 10, 16)).isNull();
-  }
-
-  @Test
-  void derby() {
-    DbSupportCreator c = new DerbyDbSupportCreator();
-    assertThat(create(c, DERBY, 10, 16)).isInstanceOf(DerbyDbSupport.class);
-    assertThat(create(c, DERBY, 10, 17)).isInstanceOf(DerbyDbSupport.class);
-    assertThat(create(c, DERBY, 11, 0)).isInstanceOf(DerbyDbSupport.class);
-    assertThat(create(c, DERBY, 10, 15)).isInstanceOf(DerbyDbSupport.class);
-    // MINIMUM to OLDEST: accepted with a WARNING.
-    assertThat(create(c, DERBY, 10, 4)).isInstanceOf(DerbyDbSupport.class);
-    assertThrows(c, DERBY, "10.3.3.0", 10, 3, "MINIMUM 10.4");
-    assertThat(create(c, "H2", 10, 16)).isNull();
-    assertThat(create(c, HSQLDB, 2, 7)).isNull();
   }
 
   @Test
@@ -225,25 +282,23 @@ class CreatorsTest {
     assertThat(create(c, PG, 17, 0)).isNull();
   }
 
-  /** Every saved probe result for a sample's database is a version its creator accepts. */
+  /** Every saved probe result for a built-in database is a version its creator accepts. */
   @Test
   void probedVersionsAccepted() throws Exception {
-    record Sample(String id, DbSupportCreator creator, Class<?> dbSupport) {}
+    record BuiltIn(String id, DbSupportCreator creator, Class<?> dbSupport) {}
     Pattern field = Pattern.compile("\"db\\.(productName|majorVersion|minorVersion)\" : \"?([^\",]+)");
-    for (Sample s : List.of(new Sample("hsqldb", new HsqldbDbSupportCreator(),
+    for (BuiltIn s : List.of(new BuiltIn("hsqldb", new HsqldbDbSupportCreator(),
                                        HsqldbDbSupport.class),
-                            new Sample("derby", new DerbyDbSupportCreator(),
-                                       DerbyDbSupport.class),
-                            new Sample("postgresql", new PostgreSqlDbSupportCreator(),
+                            new BuiltIn("postgresql", new PostgreSqlDbSupportCreator(),
                                        PostgreSqlDbSupport.class),
-                            new Sample("mysql", new MySqlDbSupportCreator(),
+                            new BuiltIn("mysql", new MySqlDbSupportCreator(),
                                        MySqlDbSupport.class),
-                            new Sample("mariadb", new MariaDbDbSupportCreator(),
+                            new BuiltIn("mariadb", new MariaDbDbSupportCreator(),
                                        MariaDbDbSupport.class),
-                            new Sample("oracle", new OracleDbSupportCreator(),
+                            new BuiltIn("oracle", new OracleDbSupportCreator(),
                                        OracleDbSupport.class))) {
       List<Path> results = new ArrayList<>();
-      try (Stream<Path> files = Files.list(Path.of("probe-results", s.id()))) {
+      try (Stream<Path> files = Files.list(Path.of("../contrib/dbsupport/probe-results", s.id()))) {
         files.filter(f -> f.toString().endsWith(".json")).forEach(results::add);
       }
       assertThat(results).as(s.id()).isNotEmpty();

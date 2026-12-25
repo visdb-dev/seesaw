@@ -8,7 +8,7 @@
  *
  * Contributor(s): Ernie Rael <errael@raelity.com>
  * ****************************************************************************/
-package dev.visdb.seesaw.contrib.dbsupport.samples.oracle;
+package dev.visdb.seesaw.datasources.products;
 
 import java.math.RoundingMode;
 import java.sql.Connection;
@@ -24,15 +24,16 @@ import java.time.temporal.Temporal;
 import java.util.Optional;
 
 import dev.visdb.seesaw.datasources.EndOfDay;
-import dev.visdb.seesaw.datasources.products.DbSupportBase;
 
-import static java.lang.System.Logger.Level.ERROR;
 import static java.lang.System.Logger.Level.WARNING;
 
 /**
- * DbSupport for Oracle Database, a sample; see
- * {@link dev.visdb.seesaw.contrib.dbsupport.samples} for what that means and
- * {@link OracleDbSupportCreator} for the versions it accepts.
+ * DbSupport for Oracle Database, built in; {@link OracleDbSupportCreator}
+ * says which versions it accepts. Before relying on it, read the
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#oracle">contrib/dbsupport
+ * README, Watch out for</a>, and run
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
+ * once at each site.
  * <p>
  * <b>The driver setting.</b> With {@code oracle.jdbc.J2EE13Compliant} off,
  * its default, the Oracle driver's {@code getObject} returns
@@ -47,7 +48,7 @@ import static java.lang.System.Logger.Level.WARNING;
  * <p>
  * <b>Status.</b> Probed and verified on Oracle AI Database 26ai Free
  * 23.26.4 with Oracle JDBC driver 23.26.4.0.0, J2EE13Compliant on, JDK 21,
- * 2026-12-12, and on Oracle XE 21 and 18, which gave the same probe facts;
+ * 2026-12-25, and on Oracle XE 21 and 18, which gave the same probe facts;
  * in {@code contrib/dbsupport/probe-results/oracle/}. Before 23 Oracle has
  * no BOOLEAN type.
  * Every method here comes from that probe:
@@ -67,21 +68,19 @@ import static java.lang.System.Logger.Level.WARNING;
  * TIMESTAMP the driver reports and NUMBER columns are NUMERIC;
  * {@code supportsJavaTime}, {@code columnInfo}.
  * <p>
- * Known gaps: none found. Not checked: TIMESTAMP WITH (LOCAL) TIME ZONE,
+ * Known gaps, both in SeeSaw: key columns stay editable
+ * (<a href="https://github.com/visdb-dev/seesaw/issues/141">issue 141</a>),
+ * and after an insert SeeSaw goes to the wrong row
+ * (<a href="https://github.com/visdb-dev/seesaw/issues/142">issue 142</a>).
+ * Not checked: TIMESTAMP WITH (LOCAL) TIME ZONE,
  * Oracle versions before 18.
- * <p>
- * {@code final} because it is a sample: it may be moved to a registered
- * package, and this copy removed; see
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
- * From sample to registered creator</a>.
- * In your own copy, remove {@code final} if you want to extend it.
  */
-public final class OracleDbSupport extends DbSupportBase {
+public class OracleDbSupport extends DbSupportBase {
   private static final System.Logger logger
       = System.getLogger(OracleDbSupport.class.getName());
 
   /** Where the driver setting messages point. */
-  public static final String README
+  private static final String README
       = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md"
         + "#oracle-driver-setting";
 
@@ -105,7 +104,7 @@ public final class OracleDbSupport extends DbSupportBase {
    * @param conn the connection; null skips the check
    * @throws IllegalStateException if the setting is off
    */
-  public static void checkDriverSetting(Connection conn) {
+  private static void checkDriverSetting(Connection conn) {
     if (conn == null)
       return;
     Object value;
@@ -128,9 +127,7 @@ public final class OracleDbSupport extends DbSupportBase {
                  + " it on with -Doracle.jdbc.J2EE13Compliant=true on the java command line,"
                  + " or the connection property oracle.jdbc.J2EE13Compliant=true. See "
                  + README;
-    logger.log(ERROR, msg);
-    System.err.println("ERROR: " + msg);
-    throw new IllegalStateException(msg);
+    throw CreatorChecks.fail(logger, msg);
   }
 
   /**

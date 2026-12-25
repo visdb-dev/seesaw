@@ -21,16 +21,16 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
 
 /**
  * Installs the DbSupport for the demo's connection the way an application
- * does: {@link DbSupportFactory#setDbSupportGlobalOption}. The demo registers
- * the contrib samples in its resources, under
- * {@code META-INF/namedservices/SS/DbSupport/<id>/}, at position 5000, so a
- * registered or built-in creator wins; the contrib jar is an optional
- * dependency. Without a DbSupport for the database the demo stops (E7),
+ * does: {@link DbSupportFactory#setDbSupportGlobalOption}. SeeSaw's
+ * jar has one for each of the demo's databases except Derby; the demo
+ * registers the contrib Derby sample in its resources, under
+ * {@code META-INF/namedservices/SS/DbSupport/derby/}, at position 5000. The
+ * contrib jar is an optional dependency. Without a DbSupport for the database the demo stops (E7),
  * unless {@code --allow-dbsupport-base} is given (E16).
  */
 final class DemoDbSupport {
-  /** The DbSupport samples' README. */
-  static final String SAMPLES_README
+  /** The DbSupport README: what is built in, the samples, how to write one. */
+  static final String DBSUPPORT_README
       = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md";
 
   /** What may go wrong on DbSupportBase; for E7 and E16. */
@@ -59,7 +59,7 @@ final class DemoDbSupport {
     } catch (RuntimeException ex) {
       // E8: the creator logged and printed why
       throw DemoSetupException.error(sf("DbSupport refused this server (%s), see above."
-                                        + " See %s", product, SAMPLES_README), ex);
+                                        + " See %s", product, DBSUPPORT_README), ex);
     }
     if (dbSupport == null)
       throw DemoSetupException.error(sf("Can't read the metadata of the connection to %s",
@@ -67,10 +67,11 @@ final class DemoDbSupport {
     if (dbSupport.getClass() == DbSupportBase.class) {
       String what = sf("No DbSupport for %s (id %s).", product, id == null ? "unknown" : id);
       String how = sf("""
-          The demo uses the contrib DbSupport samples when the contrib jar is on the
+          SeeSaw has one built in for H2, HSQLDB, MySQL, MariaDB, PostgreSQL and Oracle.
+          For Derby the demo uses the contrib sample, when the contrib jar is on the
           classpath: build from a checkout with "mvn install", and run
-          seesaw-demo-runner with the profile for the server, such as -Pmariadb.
-          For a database with no sample, see %s""", SAMPLES_README);
+          seesaw-demo-runner with -Pderby.
+          For another database, see %s""", DBSUPPORT_README);
       if (!allowBase) {
         // E7
         throw DemoSetupException.error(sf("%s%n%s%n%s%nTo run anyway, at your own risk,"

@@ -8,7 +8,7 @@
  *
  * Contributor(s): Ernie Rael <errael@raelity.com>
  * ****************************************************************************/
-package dev.visdb.seesaw.contrib.dbsupport.samples.postgresql;
+package dev.visdb.seesaw.datasources.products;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
@@ -16,17 +16,16 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-import dev.visdb.seesaw.datasources.DbSupport;
-import dev.visdb.seesaw.datasources.products.DbSupportCreator;
-import dev.visdb.seesaw.datasources.products.DbSupportFactory;
+import org.openide.util.lookup.ServiceProvider;
 
-import static java.lang.System.Logger.Level.ERROR;
-import static java.lang.System.Logger.Level.INFO;
+import dev.visdb.seesaw.datasources.DbSupport;
+import dev.visdb.seesaw.datasources.products.CreatorChecks.Version;
+
 import static java.lang.System.Logger.Level.WARNING;
 
 /**
- * Creates a {@link PostgreSqlDbSupport} for PostgreSQL 9.6 and newer; a sample, see
- * {@link dev.visdb.seesaw.contrib.dbsupport.samples}.
+ * Creates a {@link PostgreSqlDbSupport} for PostgreSQL 9.0 and newer.
+ * Built in: {@link DbSupportFactory} finds it.
  * <p>
  * Databases that speak PostgreSQL's protocol and report its product name,
  * such as CockroachDB, Amazon Redshift, YugabyteDB and Greenplum, aren't
@@ -34,18 +33,8 @@ import static java.lang.System.Logger.Level.WARNING;
  * returns null with a WARNING, so the next creator is tried. Probe one of
  * them for a DbSupport of its own.
  * <p>
- * To use it, copy it with {@link PostgreSqlDbSupport} and register it, with a
- * position below 1000 so it is tried before any contrib or built-in creator:
- * {@snippet :
- * @ServiceProvider(path = "SS/DbSupport/postgresql", service = DbSupportCreator.class,
- *                  position = 500)
- * }
- * Then run DbSupportVerify with {@code --creator} against your server; see
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#samples">seesaw-tools
- * README, Samples</a>.
- * <p>
- * <b>Versions.</b> This creator decides which server versions get which
- * class; {@code position} plays no part in that, it only orders creators.
+ * <b>Versions.</b> The creator compares the server's version with three
+ * constants:
  * <ul>
  * <li>From {@link #OLDEST_MAJOR OLDEST} up, with no upper limit, it
  *     returns a PostgreSqlDbSupport. A server newer than {@link #NEWEST_MAJOR NEWEST}
@@ -58,25 +47,17 @@ import static java.lang.System.Logger.Level.WARNING;
  *     the application must not run.
  * </ul>
  * MINIMUM is 9.0; DbSupportVerify passes on 9.6, 14 and 17.
- * If an older version behaves differently, lower the constants to cover it
- * and choose another class for it in step 4, for example
- * {@code if (compare(major, minor, X, Y) < 0) return new OldPostgreSqlDbSupport(conn);}.
- * Each message ends with a link to the samples' README,
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions">Versions</a>.
  * <p>
- * {@code final} because it is a sample: it may be moved to a registered
- * package, and this copy removed; see
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
- * From sample to registered creator</a>.
- * In your own copy, remove {@code final} if you want to extend it.
+ * To use another DbSupport, for this or any version, register a creator of
+ * your own under {@code SS/DbSupport/postgresql} with a position below 1000; it is
+ * tried before this one. See {@link DbSupportCreator} and the
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions">contrib/dbsupport
+ * README, Versions</a>.
  */
-public final class PostgreSqlDbSupportCreator implements DbSupportCreator {
+@ServiceProvider(path = "SS/DbSupport/postgresql", service = DbSupportCreator.class)
+public class PostgreSqlDbSupportCreator implements DbSupportCreator {
   private static final System.Logger logger
       = System.getLogger(PostgreSqlDbSupportCreator.class.getName());
-
-  /** Where the messages point: the samples' README, "Versions". */
-  public static final String README
-      = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions";
 
   /**
    * The oldest version that has what {@link PostgreSqlDbSupport} uses, from the
@@ -87,7 +68,7 @@ public final class PostgreSqlDbSupportCreator implements DbSupportCreator {
   /**
    * The oldest version this class was checked on, major and minor; from
    * MINIMUM up to here it's used with a WARNING. Lower it once
-   * DbSupportVerify {@code --creator} passes on an older server.
+   * DbSupportVerify passes on an older server.
    */
   public static final int OLDEST_MAJOR = 9, OLDEST_MINOR = 6;
 
@@ -110,8 +91,7 @@ public final class PostgreSqlDbSupportCreator implements DbSupportCreator {
   @Override
   public DbSupport create(Connection sharedConnection, DatabaseMetaData dbMeta) {
     String server;
-    int major;
-    int minor;
+    Version version;
     try {
       // 1. Is this my database?
       if (!"postgresql".equals(DbSupportFactory.databaseId(dbMeta.getDatabaseProductName())))
@@ -121,33 +101,19 @@ public final class PostgreSqlDbSupportCreator implements DbSupportCreator {
       if (fork != null) {
         logger.log(WARNING, () -> server + " is " + fork + ", not PostgreSQL, so "
                    + getClass().getSimpleName() + " doesn't accept it and the next creator"
-                   + " is tried. Run DbSupportProbe on it; see " + README);
+                   + " is tried. Run DbSupportProbe on it; see " + CreatorChecks.README);
         return null;
       }
-      major = dbMeta.getDatabaseMajorVersion();
-      minor = dbMeta.getDatabaseMinorVersion();
+      version = new Version(dbMeta.getDatabaseMajorVersion(), dbMeta.getDatabaseMinorVersion());
     } catch (SQLException ex) {
-      logger.log(WARNING, getClass().getSimpleName()
-                 + ": can't read the database metadata; the next creator is tried. See "
-                 + README, ex);
+      CreatorChecks.noMetadata(logger, "PostgreSqlDbSupportCreator", ex);
       return null;
     }
     // 2. Which server versions?
-    if (compare(major, minor, MINIMUM_MAJOR, MINIMUM_MINOR) < 0)
-      throw fail(server + " is older than " + getClass().getSimpleName() + ".MINIMUM "
-                 + MINIMUM_MAJOR + "." + MINIMUM_MINOR + "; PostgreSqlDbSupport needs features it"
-                 + " doesn't have, so SeeSaw won't run. To support it, run DbSupportProbe on"
-                 + " it, finish the draft it writes, check that with DbSupportVerify --draft,"
-                 + " and send the report. See " + README);
-    if (compare(major, minor, OLDEST_MAJOR, OLDEST_MINOR) < 0)
-      logger.log(WARNING, () -> server + " is older than " + getClass().getSimpleName()
-                 + ".OLDEST " + OLDEST_MAJOR + "." + OLDEST_MINOR + ", the oldest version"
-                 + " PostgreSqlDbSupport was checked on; using it anyway. Run DbSupportVerify"
-                 + " --creator on it, then lower OLDEST. See " + README);
-    else if (compare(major, minor, NEWEST_MAJOR, NEWEST_MINOR) > 0)
-      logger.log(INFO, () -> server + " is newer than " + getClass().getSimpleName()
-                 + " was checked on (" + NEWEST_MAJOR + "." + NEWEST_MINOR
-                 + "); run DbSupportVerify --creator on it. See " + README);
+    CreatorChecks.version(logger, "PostgreSqlDbSupportCreator", "PostgreSqlDbSupport",
+                          server, version, new Version(MINIMUM_MAJOR, MINIMUM_MINOR),
+                          new Version(OLDEST_MAJOR, OLDEST_MINOR),
+                          new Version(NEWEST_MAJOR, NEWEST_MINOR));
     // 3. Which driver? Nothing here depends on it.
     // 4. Pick the class.
     return new PostgreSqlDbSupport(sharedConnection);
@@ -172,27 +138,12 @@ public final class PostgreSqlDbSupportCreator implements DbSupportCreator {
       return null;
     } catch (SQLException ex) {
       logger.log(WARNING, "PostgreSqlDbSupportCreator: SELECT version() failed; taking the"
-                 + " server as PostgreSQL. See " + README, ex);
+                 + " server as PostgreSQL. See " + CreatorChecks.README, ex);
       return null;
     }
   }
 
   /** What {@code version()} says for the look-alikes; "-YB-" is YugabyteDB. */
   private static final String[] FORKS = { "CockroachDB", "Redshift", "-YB-", "Greenplum" };
-
-  /**
-   * Log the message as an ERROR, print it to stderr, which a log
-   * configuration can't hide, and return the exception to throw.
-   */
-  private static IllegalStateException fail(String msg) {
-    logger.log(ERROR, msg);
-    System.err.println("ERROR: " + msg);
-    return new IllegalStateException(msg);
-  }
-
-  private static int compare(int major, int minor, int otherMajor, int otherMinor) {
-    return major != otherMajor ? Integer.compare(major, otherMajor)
-                               : Integer.compare(minor, otherMinor);
-  }
 }
 // vi: sw=2 ts=8

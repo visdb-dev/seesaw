@@ -8,22 +8,23 @@
  *
  * Contributor(s): Ernie Rael <errael@raelity.com>
  * ****************************************************************************/
-package dev.visdb.seesaw.contrib.dbsupport.samples.mariadb;
+package dev.visdb.seesaw.datasources.products;
 
 import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.JDBCType;
 import java.util.Optional;
 
-import dev.visdb.seesaw.datasources.products.DbSupportBase;
-
 /**
- * DbSupport for MariaDB, a sample; see
- * {@link dev.visdb.seesaw.contrib.dbsupport.samples} for what that means and
- * {@link MariaDbDbSupportCreator} for the versions it accepts.
+ * DbSupport for MariaDB, built in; {@link MariaDbDbSupportCreator}
+ * says which versions it accepts. Before relying on it, read the
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#mariadb">contrib/dbsupport
+ * README, Watch out for</a>, and run
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
+ * once at each site.
  * <p>
  * <b>Status.</b> Probed and verified on MariaDB 11.4.14 with MariaDB
- * Connector/J 3.5.11, JDK 21, 2026-12-12; on 10.6.28, which gave the
+ * Connector/J 3.5.11, JDK 21, 2026-12-25; on 10.6.28, which gave the
  * same probe facts; and on 12.3.4 (LTS), Connector/J 3.5.11, JDK 27,
  * 2026-12-21, same facts again; in
  * {@code contrib/dbsupport/probe-results/mariadb/}.
@@ -51,14 +52,8 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * "DB holds 0000-00-00", see {@code RowSetOps.unheldText}; nothing is written
  * unless the user enters a date. To keep them out, add
  * {@code NO_ZERO_DATE} and a strict mode to the server's {@code sql_mode}.
- * <p>
- * {@code final} because it is a sample: it may be moved to a registered
- * package, and this copy removed; see
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
- * From sample to registered creator</a>.
- * In your own copy, remove {@code final} if you want to extend it.
  */
-public final class MariaDbDbSupport extends DbSupportBase {
+public class MariaDbDbSupport extends DbSupportBase {
   /**
    * @param sharedConnection the application's shared connection
    */

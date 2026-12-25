@@ -56,8 +56,8 @@ public final class DbSupportVerify {
   /** The program's name. */
   public static final String NAME = "DbSupportVerify";
 
-  /** The DbSupport samples' README: how to use a sample or write one. */
-  private static final String SAMPLES_README
+  /** The DbSupport README: what is built in, the samples, how to write one. */
+  private static final String DBSUPPORT_README
       = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md";
 
   private static final List<Option> OWN_OPTIONS = List.of(
@@ -329,7 +329,7 @@ public final class DbSupportVerify {
           creatorResult = new Result("V0", "creator", Status.FAIL,
               "no creator registered for " + product + ", so DbSupportFactory falls back to "
               + DbSupportBase.class.getName() + "; row numbers, rounding and dates may be"
-              + " wrong. Use a sample or write one, see " + SAMPLES_README
+              + " wrong. Use a sample or write one, see " + DBSUPPORT_README
               + ". To check a sample before registering it, use --creator");
         } else {
           creatorResult = new Result("V0", "creator", Status.PASS,

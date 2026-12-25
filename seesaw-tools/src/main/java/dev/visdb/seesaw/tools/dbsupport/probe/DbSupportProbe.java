@@ -262,6 +262,12 @@ public final class DbSupportProbe {
         String profile = "  mvn -q -P" + (dbId != null ? dbId : "<db>") + " exec:exec@verify -Dargs=\""
                          + connectArgs(cl);
         String sample = Samples.creator(dbId);
+        boolean builtIn = Samples.isBuiltIn(dbId);
+        if (builtIn) {
+          log.progress("");
+          log.progress("To check SeeSaw's built-in DbSupport against the database:");
+          log.progress(profile + "\"");
+        }
         if (sample != null) {
           log.progress("");
           log.progress("To check the contrib/dbsupport sample against the database:");
@@ -273,9 +279,11 @@ public final class DbSupportProbe {
         log.progress("");
         log.progress("Please send the report: open a \"DbSupport report\" issue,");
         log.progress("  " + Report.ISSUE_URL);
-        log.progress("  and paste report.md; then paste facts.json, and the "
-                     + (sample != null ? "--creator" : "--draft") + " run's verify.md,"
-                     + " into comments.");
+        log.progress("  and paste report.md; then paste facts.json, and verify.md from checking"
+                     + (builtIn ? " the built-in DbSupport" : sample != null ? " the sample" : " the draft")
+                     + ", into comments.");
+        if (builtIn)
+          log.progress("  If the built-in DbSupport refuses this server, send the draft's verify.md too.");
       }
       return 0;
     } catch (SQLException ex) {

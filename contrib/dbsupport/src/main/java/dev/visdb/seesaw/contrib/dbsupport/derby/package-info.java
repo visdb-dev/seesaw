@@ -10,7 +10,7 @@
  * ****************************************************************************/
 
 /**
- * MySQL, database id {@code mysql}; see
- * {@link dev.visdb.seesaw.contrib.dbsupport.samples.mysql.MySqlDbSupport}.
+ * Apache Derby, database id {@code derby}; see
+ * {@link dev.visdb.seesaw.contrib.dbsupport.derby.DerbyDbSupport}.
  */
-package dev.visdb.seesaw.contrib.dbsupport.samples.mysql;
+package dev.visdb.seesaw.contrib.dbsupport.derby;

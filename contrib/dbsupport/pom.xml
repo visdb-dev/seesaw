@@ -19,8 +19,7 @@
   <name>${group_abbrev}${project.artifactId}</name>
 
   <properties>
-    <!-- The samples are meant to be copied; publish with the first
-         registered creator. -->
+    <!-- The samples are meant to be copied from GitHub. -->
     <maven.deploy.skip>true</maven.deploy.skip>
     <rowset.exports>--add-exports java.sql.rowset/com.sun.rowset=ALL-UNNAMED</rowset.exports>
     <!-- Tests that run the samples against their databases are left out
@@ -39,11 +38,6 @@
       <groupId>dev.visdb.seesaw</groupId>
       <artifactId>seesaw-tools</artifactId>
       <version>${revision}</version>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.hsqldb</groupId>
-      <artifactId>hsqldb</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

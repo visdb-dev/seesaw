@@ -59,10 +59,10 @@
       <scope>runtime</scope>
     </dependency>
     <!--
-         The DbSupport samples. Only named in the demo's
-         META-INF/namedservices entries, never in code; optional, so the
+         The Derby DbSupport sample. Only named in the demo's
+         META-INF/namedservices entry, never in code; optional, so the
          published demo doesn't pull it. seesaw-demo-runner adds it with
-         the profile for a server.
+         -Pderby.
     -->
     <dependency>
       <groupId>dev.visdb.seesaw.contrib</groupId>

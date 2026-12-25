@@ -8,7 +8,7 @@
  *
  * Contributor(s): Ernie Rael <errael@raelity.com>
  * ****************************************************************************/
-package dev.visdb.seesaw.contrib.dbsupport.samples.derby;
+package dev.visdb.seesaw.contrib.dbsupport.derby;
 
 import java.math.RoundingMode;
 import java.sql.Connection;
@@ -19,11 +19,21 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
 
 /**
  * DbSupport for Apache Derby, a sample; see
- * {@link dev.visdb.seesaw.contrib.dbsupport.samples} for what that means and
+ * {@link dev.visdb.seesaw.contrib.dbsupport} for what that means and
  * {@link DerbyDbSupportCreator} for the versions it accepts.
  * <p>
- * <b>Status.</b> Probed and verified on Apache Derby 10.16.1.1 with its
- * embedded driver 10.16.1.1, JDK 21, 2026-12-12; facts in
+ * <b>Edits can be lost.</b> Derby's driver doesn't commit a row changed
+ * through a result set when SeeSaw expects, and can lose the current row
+ * after another query, so an edit in SeeSaw may not be saved, with no error
+ * (<a href="https://github.com/visdb-dev/seesaw/issues/129">issue 129</a>).
+ * {@link DerbyDbSupportCreator} logs an ERROR that says so. No method of a
+ * DbSupport can fix it; that's why Derby is a sample and not built in.
+ * Read the
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#derby">contrib/dbsupport
+ * README, Watch out for</a>.
+ * <p>
+ * <b>Status.</b> Probed on Apache Derby 10.16.1.1 with its
+ * embedded driver 10.16.1.1, JDK 21, 2026-12-25; facts in
  * {@code contrib/dbsupport/probe-results/derby/10.16.1.1_10.16.1.1.md}.
  * Every method here comes from that probe:
  * <ul>
@@ -40,15 +50,15 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * {@code columnType}, {@code columnInfo}, {@code emptyStringIsNull},
  * {@code parseDateTime}; Derby has no ARRAY type.
  * <p>
- * Known gaps: none found. DbSupportVerify also passes on 10.15.2.0. Not
- * checked: other Derby versions (10.17 needs
- * JDK 21), the network server and client driver (the probe used the
+ * DbSupportVerify's V10 and V11 fail on 10.17.1.0, 10.16.1.1 and 10.15.2.0,
+ * because of issue 129; the other checks pass. Not checked: other Derby
+ * versions (10.17 needs JDK 21), the network server and client driver (the probe used the
  * embedded driver and an in-memory database).
  * <p>
- * {@code final} because it is a sample: it may be moved to a registered
- * package, and this copy removed; see
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
- * From sample to registered creator</a>.
+ * {@code final} because it is a sample: it may be built into the seesaw
+ * jar, and this copy removed; see
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-built-in">CONTRIBUTING.md,
+ * From sample to built in</a>.
  * In your own copy, remove {@code final} if you want to extend it.
  */
 public final class DerbyDbSupport extends DbSupportBase {

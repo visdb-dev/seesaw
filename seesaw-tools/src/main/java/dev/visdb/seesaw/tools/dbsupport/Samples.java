@@ -14,22 +14,21 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The contrib/dbsupport samples' creators, by database id, and what the
- * tools say about sending their output. The probe prints the verify
- * {@code --creator} command for a database that has a sample. A test
- * checks this table against the samples in {@code contrib/dbsupport}.
+ * Which databases have a DbSupport, built in or a contrib/dbsupport sample,
+ * and what the tools say about sending their output. The probe prints the
+ * verify command for it, with {@code --creator} for a sample. A test
+ * checks these tables against {@code contrib/dbsupport} and what is
+ * registered in the seesaw jar.
  */
 public final class Samples {
   /** The samples' package; each sample is in {@code <PACKAGE>.<id>}. */
-  public static final String PACKAGE = "dev.visdb.seesaw.contrib.dbsupport.samples";
+  public static final String PACKAGE = "dev.visdb.seesaw.contrib.dbsupport";
 
   private static final Map<String, String> CREATORS = Map.of(
-      "hsqldb", "HsqldbDbSupportCreator",
-      "derby", "DerbyDbSupportCreator",
-      "postgresql", "PostgreSqlDbSupportCreator",
-      "mysql", "MySqlDbSupportCreator",
-      "mariadb", "MariaDbDbSupportCreator",
-      "oracle", "OracleDbSupportCreator");
+      "derby", "DerbyDbSupportCreator");
+
+  private static final Set<String> BUILT_IN
+      = Set.of("h2", "hsqldb", "postgresql", "mysql", "mariadb", "oracle");
 
   private Samples() {
   }
@@ -42,6 +41,19 @@ public final class Samples {
   public static String creator(String dbId) {
     String simple = dbId == null ? null : CREATORS.get(dbId);
     return simple == null ? null : PACKAGE + "." + dbId + "." + simple;
+  }
+
+  /**
+   * @param dbId a database id, or null
+   * @return true if the seesaw jar has a DbSupport for {@code dbId}
+   */
+  public static boolean isBuiltIn(String dbId) {
+    return dbId != null && BUILT_IN.contains(dbId);
+  }
+
+  /** @return the ids whose DbSupport is built in */
+  public static Set<String> builtInIds() {
+    return BUILT_IN;
   }
 
   /** @return the ids that have a sample */
