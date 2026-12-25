@@ -4,7 +4,7 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-12T23:46:19Z",
+  "date" : "2026-12-25T04:01:50Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
@@ -115,6 +115,8 @@
       "jdbc.minorVersion" : 2,
       "jdk.version" : "21.0.13.1",
       "url" : "jdbc:mariadb://localhost:3309/probe",
+      "driver.properties" : "none",
+      "jvm.args" : "none",
       "identifiers.quote" : "`",
       "identifiers.case" : "unknown",
       "transactions.defaultIsolation" : 4,
@@ -189,11 +191,11 @@
     }, {
       "what" : "ROW_NUMBER() OVER (ORDER BY (SELECT NULL))",
       "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS RN FROM SSPROBE_ROWS t) q ORDER BY NAME",
-      "result" : "wrong: ID->RN [4->4, 2->5, 6->2, 1->3, 5->6, 3->1]"
+      "result" : "wrong: ID->RN [4->1, 2->2, 6->5, 1->6, 5->3, 3->4]"
     }, {
       "what" : "ROW_NUMBER() OVER (ORDER BY (SELECT NULL)), indexed NAME",
       "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS RN FROM SSPROBE_IDX t) q ORDER BY NAME",
-      "result" : "wrong: ID->RN [4->4, 2->1, 6->6, 1->3, 5->2, 3->5]"
+      "result" : "wrong: ID->RN [4->1, 2->4, 6->3, 1->6, 5->5, 3->2]"
     }, {
       "what" : "user variable",
       "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, @ssprobe_rn := @ssprobe_rn + 1 AS RN FROM SSPROBE_ROWS t, (SELECT @ssprobe_rn := 0) r0) q ORDER BY NAME",
@@ -1133,6 +1135,62 @@
       "what" : "case-insensitive =",
       "sql" : "SELECT COUNT(*) FROM SSPROBE_ROWS WHERE NAME = 'D'",
       "result" : 1
+    } ]
+  }, {
+    "id" : "P11",
+    "title" : "Changing rows, auto commit on",
+    "version" : 1,
+    "status" : "ran",
+    "facts" : {
+      "commit.updateRow" : "committed",
+      "commit.insertRow" : "committed",
+      "commit.deleteRow" : "committed",
+      "getRow.afterQuery" : "unchanged",
+      "row.cancel" : "restored",
+      "key.found" : true,
+      "key.lookup" : {
+        "catalog" : "probe",
+        "schema" : "",
+        "table" : "SSPROBE_ROWS",
+        "keys" : [ "ID" ],
+        "keysAnySchema" : [ "ID" ]
+      },
+      "row.inserted" : "last"
+    },
+    "attempts" : [ {
+      "what" : "commit.updateRow",
+      "sql" : "updateRow(), then read the row on another connection",
+      "result" : "committed"
+    }, {
+      "what" : "commit.insertRow",
+      "sql" : "insertRow(), then read the row on another connection",
+      "result" : "committed"
+    }, {
+      "what" : "commit.deleteRow",
+      "sql" : "deleteRow(), then read the row on another connection",
+      "result" : "committed"
+    }, {
+      "what" : "getRow.afterQuery",
+      "sql" : "absolute(2), another query on the connection, getRow()",
+      "result" : "unchanged"
+    }, {
+      "what" : "row.cancel",
+      "sql" : "updateString, cancelRowUpdates(), refreshRow(), getString",
+      "result" : "restored"
+    }, {
+      "what" : "key.lookup",
+      "sql" : "getPrimaryKeys with the result set metadata's catalog, schema and table",
+      "result" : {
+        "catalog" : "probe",
+        "schema" : "",
+        "table" : "SSPROBE_ROWS",
+        "keys" : [ "ID" ],
+        "keysAnySchema" : [ "ID" ]
+      }
+    }, {
+      "what" : "row.inserted",
+      "sql" : "absolute(1), insertRow(), then read every row",
+      "result" : "last"
     } ]
   } ]
 }

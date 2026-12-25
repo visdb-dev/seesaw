@@ -42,12 +42,13 @@ class AttentionTest {
 
   @Test
   void savedResults() throws Exception {
-    assertThat(hints("postgresql")).isEmpty();
+    assertThat(hints("postgresql")).containsExactly("Primary key");
     assertThat(hints("h2")).isEmpty();
     assertThat(hints("sqlserver")).containsExactly("Row numbers", "JdbcRowSet");
     assertThat(hints("mysql")).containsExactly("Column digits");
     // Saved with oracle.jdbc.J2EE13Compliant=true, as OracleDbSupport requires.
-    assertThat(hints("oracle")).containsExactly("Date and time text", "Column types");
+    assertThat(hints("oracle")).containsExactly("Date and time text", "Column types",
+                                                "Primary key", "Inserted row");
   }
 
   /** Oracle with J2EE13Compliant off: getObject returns oracle.sql classes. */
