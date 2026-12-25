@@ -4,7 +4,7 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-12T23:46:55Z",
+  "date" : "2026-12-25T04:01:27Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
@@ -115,6 +115,8 @@
       "jdbc.minorVersion" : 2,
       "jdk.version" : "21.0.13.1",
       "url" : "jdbc:derby:memory:p;create=true",
+      "driver.properties" : "none",
+      "jvm.args" : "none",
       "identifiers.quote" : "\"",
       "identifiers.case" : "upper",
       "transactions.defaultIsolation" : 2,
@@ -1009,6 +1011,66 @@
       "what" : "case-insensitive =",
       "sql" : "SELECT COUNT(*) FROM SSPROBE_ROWS WHERE NAME = 'D'",
       "result" : 0
+    } ]
+  }, {
+    "id" : "P11",
+    "title" : "Changing rows, auto commit on",
+    "version" : 1,
+    "status" : "attention",
+    "facts" : {
+      "commit.updateRow" : "not committed: the row is locked, another connection waited 10 s to read it",
+      "commit.insertRow" : "not committed: the row is locked, another connection waited 10 s to read it",
+      "commit.deleteRow" : "not committed: the row is locked, another connection waited 10 s to read it",
+      "getRow.afterQuery" : "0, on row 2",
+      "row.cancel" : "error: SQLFeatureNotSupportedException: Feature not implemented: No details. [SQLState 0A000]",
+      "key.found" : true,
+      "key.lookup" : {
+        "catalog" : "",
+        "schema" : "APP",
+        "table" : "SSPROBE_ROWS",
+        "keys" : [ "ID" ],
+        "keysAnySchema" : [ "ID" ]
+      },
+      "row.inserted" : "last"
+    },
+    "attempts" : [ {
+      "what" : "commit.updateRow",
+      "sql" : "updateRow(), then read the row on another connection",
+      "result" : "not committed: the row is locked, another connection waited 10 s to read it"
+    }, {
+      "what" : "commit.insertRow",
+      "sql" : "insertRow(), then read the row on another connection",
+      "result" : "not committed: the row is locked, another connection waited 10 s to read it"
+    }, {
+      "what" : "commit.deleteRow",
+      "sql" : "deleteRow(), then read the row on another connection",
+      "result" : "not committed: the row is locked, another connection waited 10 s to read it"
+    }, {
+      "what" : "getRow.afterQuery",
+      "sql" : "absolute(2), another query on the connection, getRow()",
+      "result" : "0, on row 2"
+    }, {
+      "what" : "row.cancel",
+      "sql" : "updateString, cancelRowUpdates(), refreshRow(), getString",
+      "error" : {
+        "message" : "SQLFeatureNotSupportedException: Feature not implemented: No details.",
+        "sqlState" : "0A000",
+        "vendorCode" : 20000
+      }
+    }, {
+      "what" : "key.lookup",
+      "sql" : "getPrimaryKeys with the result set metadata's catalog, schema and table",
+      "result" : {
+        "catalog" : "",
+        "schema" : "APP",
+        "table" : "SSPROBE_ROWS",
+        "keys" : [ "ID" ],
+        "keysAnySchema" : [ "ID" ]
+      }
+    }, {
+      "what" : "row.inserted",
+      "sql" : "absolute(1), insertRow(), then read every row",
+      "result" : "last"
     } ]
   } ]
 }

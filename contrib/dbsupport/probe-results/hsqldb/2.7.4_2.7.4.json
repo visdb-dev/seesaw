@@ -4,7 +4,7 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-12T23:46:49Z",
+  "date" : "2026-12-25T04:00:53Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
@@ -109,6 +109,8 @@
       "jdbc.minorVersion" : 2,
       "jdk.version" : "21.0.13.1",
       "url" : "jdbc:hsqldb:mem:probe",
+      "driver.properties" : "none",
+      "jvm.args" : "none",
       "identifiers.quote" : "\"",
       "identifiers.case" : "upper",
       "transactions.defaultIsolation" : 2,
@@ -1227,6 +1229,62 @@
       "what" : "case-insensitive =",
       "sql" : "SELECT COUNT(*) FROM SSPROBE_ROWS WHERE NAME = 'D'",
       "result" : 0
+    } ]
+  }, {
+    "id" : "P11",
+    "title" : "Changing rows, auto commit on",
+    "version" : 1,
+    "status" : "ran",
+    "facts" : {
+      "commit.updateRow" : "committed",
+      "commit.insertRow" : "committed",
+      "commit.deleteRow" : "committed",
+      "getRow.afterQuery" : "unchanged",
+      "row.cancel" : "restored",
+      "key.found" : true,
+      "key.lookup" : {
+        "catalog" : "PUBLIC",
+        "schema" : "PUBLIC",
+        "table" : "SSPROBE_ROWS",
+        "keys" : [ "ID" ],
+        "keysAnySchema" : [ "ID" ]
+      },
+      "row.inserted" : "not visible"
+    },
+    "attempts" : [ {
+      "what" : "commit.updateRow",
+      "sql" : "updateRow(), then read the row on another connection",
+      "result" : "committed"
+    }, {
+      "what" : "commit.insertRow",
+      "sql" : "insertRow(), then read the row on another connection",
+      "result" : "committed"
+    }, {
+      "what" : "commit.deleteRow",
+      "sql" : "deleteRow(), then read the row on another connection",
+      "result" : "committed"
+    }, {
+      "what" : "getRow.afterQuery",
+      "sql" : "absolute(2), another query on the connection, getRow()",
+      "result" : "unchanged"
+    }, {
+      "what" : "row.cancel",
+      "sql" : "updateString, cancelRowUpdates(), refreshRow(), getString",
+      "result" : "restored"
+    }, {
+      "what" : "key.lookup",
+      "sql" : "getPrimaryKeys with the result set metadata's catalog, schema and table",
+      "result" : {
+        "catalog" : "PUBLIC",
+        "schema" : "PUBLIC",
+        "table" : "SSPROBE_ROWS",
+        "keys" : [ "ID" ],
+        "keysAnySchema" : [ "ID" ]
+      }
+    }, {
+      "what" : "row.inserted",
+      "sql" : "absolute(1), insertRow(), then read every row",
+      "result" : "not visible"
     } ]
   } ]
 }

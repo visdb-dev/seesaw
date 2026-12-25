@@ -4,7 +4,7 @@
     "name" : "DbSupportProbe",
     "seesaw" : "0.5.2"
   },
-  "date" : "2026-12-20T23:00:09Z",
+  "date" : "2026-12-25T04:01:39Z",
   "setup" : {
     "mode" : "auto",
     "tables" : {
@@ -23,7 +23,7 @@
         "NUMERIC" : "created"
       },
       "decfloat10" : {
-        "DECFLOAT(10)" : "SQLException: (conn=70) Unknown data type: 'DECFLOAT' [SQLState HY000]"
+        "DECFLOAT(10)" : "SQLException: (conn=4) Unknown data type: 'DECFLOAT' [SQLState HY000]"
       },
       "smallint" : {
         "SMALLINT" : "created"
@@ -74,25 +74,25 @@
         "BOOLEAN" : "created"
       },
       "intarr" : {
-        "INTEGER ARRAY" : "SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near 'ARRAY)' at line 1 [SQLState 42000]",
-        "INTEGER[]" : "SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
+        "INTEGER ARRAY" : "SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near 'ARRAY)' at line 1 [SQLState 42000]",
+        "INTEGER[]" : "SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
       },
       "vcarr" : {
-        "VARCHAR(10) ARRAY" : "SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near 'ARRAY)' at line 1 [SQLState 42000]",
-        "VARCHAR(10)[]" : "SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]",
-        "VARCHAR[]" : "SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
+        "VARCHAR(10) ARRAY" : "SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near 'ARRAY)' at line 1 [SQLState 42000]",
+        "VARCHAR(10)[]" : "SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]",
+        "VARCHAR[]" : "SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
       },
       "chararr" : {
-        "CHAR(5) ARRAY" : "SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near 'ARRAY)' at line 1 [SQLState 42000]",
-        "CHAR(5)[]" : "SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
+        "CHAR(5) ARRAY" : "SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near 'ARRAY)' at line 1 [SQLState 42000]",
+        "CHAR(5)[]" : "SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
       },
       "decarr" : {
-        "DECIMAL(10,2) ARRAY" : "SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near 'ARRAY)' at line 1 [SQLState 42000]",
-        "DECIMAL(10,2)[]" : "SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
+        "DECIMAL(10,2) ARRAY" : "SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near 'ARRAY)' at line 1 [SQLState 42000]",
+        "DECIMAL(10,2)[]" : "SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
       },
       "tsarr" : {
-        "TIMESTAMP ARRAY" : "SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near 'ARRAY)' at line 1 [SQLState 42000]",
-        "TIMESTAMP[]" : "SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
+        "TIMESTAMP ARRAY" : "SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near 'ARRAY)' at line 1 [SQLState 42000]",
+        "TIMESTAMP[]" : "SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '[])' at line 1 [SQLState 42000]"
       }
     }
   },
@@ -113,8 +113,10 @@
       "driver.minorVersion" : 5,
       "jdbc.majorVersion" : 4,
       "jdbc.minorVersion" : 2,
-      "jdk.version" : "27.0.1.0.3",
-      "url" : "jdbc:mariadb://localhost/probe",
+      "jdk.version" : "21.0.13.1",
+      "url" : "jdbc:mariadb://localhost:3310/probe",
+      "driver.properties" : "none",
+      "jvm.args" : "none",
       "identifiers.quote" : "`",
       "identifiers.case" : "unknown",
       "transactions.defaultIsolation" : 4,
@@ -131,14 +133,14 @@
       "rownum.unorderedRepeatable" : true,
       "rownum.forms" : {
         "ROWNUM()" : "match",
-        "ROWNUM" : "error: SQLSyntaxErrorException: (conn=70) Unknown column 'ROWNUM' in 'SELECT' [SQLState 42S22]",
+        "ROWNUM" : "error: SQLSyntaxErrorException: (conn=4) Unknown column 'ROWNUM' in 'SELECT' [SQLState 42S22]",
         "ROW_NUMBER() OVER ()" : "match",
         "ROW_NUMBER() OVER (ORDER BY (SELECT NULL))" : "wrong",
         "user variable" : "match"
       },
       "rownum.formsIndexed" : {
         "ROWNUM()" : "match",
-        "ROWNUM" : "error: SQLSyntaxErrorException: (conn=70) Unknown column 'ROWNUM' in 'SELECT' [SQLState 42S22]",
+        "ROWNUM" : "error: SQLSyntaxErrorException: (conn=4) Unknown column 'ROWNUM' in 'SELECT' [SQLState 42S22]",
         "ROW_NUMBER() OVER ()" : "match",
         "ROW_NUMBER() OVER (ORDER BY (SELECT NULL))" : "wrong",
         "user variable" : "match"
@@ -166,7 +168,7 @@
       "what" : "ROWNUM",
       "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROWNUM AS RN FROM SSPROBE_ROWS t) q ORDER BY NAME",
       "error" : {
-        "message" : "SQLSyntaxErrorException: (conn=70) Unknown column 'ROWNUM' in 'SELECT'",
+        "message" : "SQLSyntaxErrorException: (conn=4) Unknown column 'ROWNUM' in 'SELECT'",
         "sqlState" : "42S22",
         "vendorCode" : 1054
       }
@@ -174,7 +176,7 @@
       "what" : "ROWNUM, indexed NAME",
       "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROWNUM AS RN FROM SSPROBE_IDX t) q ORDER BY NAME",
       "error" : {
-        "message" : "SQLSyntaxErrorException: (conn=70) Unknown column 'ROWNUM' in 'SELECT'",
+        "message" : "SQLSyntaxErrorException: (conn=4) Unknown column 'ROWNUM' in 'SELECT'",
         "sqlState" : "42S22",
         "vendorCode" : 1054
       }
@@ -189,11 +191,11 @@
     }, {
       "what" : "ROW_NUMBER() OVER (ORDER BY (SELECT NULL))",
       "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS RN FROM SSPROBE_ROWS t) q ORDER BY NAME",
-      "result" : "wrong: ID->RN [4->4, 2->5, 6->2, 1->3, 5->6, 3->1]"
+      "result" : "wrong: ID->RN [4->6, 2->1, 6->4, 1->5, 5->2, 3->3]"
     }, {
       "what" : "ROW_NUMBER() OVER (ORDER BY (SELECT NULL)), indexed NAME",
       "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS RN FROM SSPROBE_IDX t) q ORDER BY NAME",
-      "result" : "wrong: ID->RN [4->3, 2->6, 6->5, 1->2, 5->1, 3->4]"
+      "result" : "wrong: ID->RN [4->6, 2->3, 6->2, 1->5, 5->4, 3->1]"
     }, {
       "what" : "user variable",
       "sql" : "SELECT ID, NAME, RN FROM (SELECT t.*, @ssprobe_rn := @ssprobe_rn + 1 AS RN FROM SSPROBE_ROWS t, (SELECT @ssprobe_rn := 0) r0) q ORDER BY NAME",
@@ -1065,9 +1067,9 @@
     "facts" : {
       "text.emptyStringIsNull" : false,
       "text.emptyStringNotNullColumn" : "accepted",
-      "text.tooLong" : "error: MariaDbDataTruncation: (conn=70) Data too long for column 'V' at row 1 [SQLState 22001]",
-      "number.smallintOverflow" : "error: MariaDbDataTruncation: (conn=70) Out of range value for column 'V' at row 1 [SQLState 22003]",
-      "number.decimalOverflow" : "error: MariaDbDataTruncation: (conn=70) Out of range value for column 'V' at row 1 [SQLState 22003]",
+      "text.tooLong" : "error: MariaDbDataTruncation: (conn=4) Data too long for column 'V' at row 1 [SQLState 22001]",
+      "number.smallintOverflow" : "error: MariaDbDataTruncation: (conn=4) Out of range value for column 'V' at row 1 [SQLState 22003]",
+      "number.decimalOverflow" : "error: MariaDbDataTruncation: (conn=4) Out of range value for column 'V' at row 1 [SQLState 22003]",
       "text.lengthUnit" : "characters",
       "boolean.column" : {
         "declared" : "BOOLEAN",
@@ -1081,7 +1083,7 @@
       "limit.forms" : {
         "FETCH FIRST" : "works",
         "LIMIT" : "works",
-        "TOP" : "error: SQLSyntaxErrorException: (conn=70) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '2 ID FROM SSPROBE_ROWS ORDER BY ID' at line 1 [SQLState 42000]"
+        "TOP" : "error: SQLSyntaxErrorException: (conn=4) You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '2 ID FROM SSPROBE_ROWS ORDER BY ID' at line 1 [SQLState 42000]"
       },
       "resultset.scrollInsensitive" : true
     },
@@ -1093,7 +1095,7 @@
       "what" : "text.tooLong",
       "sql" : "INSERT INTO SSPROBE_VC5 (ID, V) VALUES (1, 'abcdefgh')",
       "error" : {
-        "message" : "MariaDbDataTruncation: (conn=70) Data too long for column 'V' at row 1",
+        "message" : "MariaDbDataTruncation: (conn=4) Data too long for column 'V' at row 1",
         "sqlState" : "22001",
         "vendorCode" : 1406
       }
@@ -1101,7 +1103,7 @@
       "what" : "number.smallintOverflow",
       "sql" : "INSERT INTO SSPROBE_SMALLINT (ID, V) VALUES (1, 40000)",
       "error" : {
-        "message" : "MariaDbDataTruncation: (conn=70) Out of range value for column 'V' at row 1",
+        "message" : "MariaDbDataTruncation: (conn=4) Out of range value for column 'V' at row 1",
         "sqlState" : "22003",
         "vendorCode" : 1264
       }
@@ -1109,7 +1111,7 @@
       "what" : "number.decimalOverflow",
       "sql" : "INSERT INTO SSPROBE_DEC52 (ID, V) VALUES (1, 12345.67)",
       "error" : {
-        "message" : "MariaDbDataTruncation: (conn=70) Out of range value for column 'V' at row 1",
+        "message" : "MariaDbDataTruncation: (conn=4) Out of range value for column 'V' at row 1",
         "sqlState" : "22003",
         "vendorCode" : 1264
       }
@@ -1121,7 +1123,7 @@
       "what" : "updatable without a key",
       "sql" : "SELECT ID, NAME FROM SSPROBE_NOKEY",
       "error" : {
-        "message" : "SQLException: (conn=70) ResultSet cannot be updated. Cannot update rows, since no primary field is present in query",
+        "message" : "SQLException: (conn=4) ResultSet cannot be updated. Cannot update rows, since no primary field is present in query",
         "sqlState" : "HY000",
         "vendorCode" : -1
       }
@@ -1133,6 +1135,62 @@
       "what" : "case-insensitive =",
       "sql" : "SELECT COUNT(*) FROM SSPROBE_ROWS WHERE NAME = 'D'",
       "result" : 1
+    } ]
+  }, {
+    "id" : "P11",
+    "title" : "Changing rows, auto commit on",
+    "version" : 1,
+    "status" : "ran",
+    "facts" : {
+      "commit.updateRow" : "committed",
+      "commit.insertRow" : "committed",
+      "commit.deleteRow" : "committed",
+      "getRow.afterQuery" : "unchanged",
+      "row.cancel" : "restored",
+      "key.found" : true,
+      "key.lookup" : {
+        "catalog" : "probe",
+        "schema" : "",
+        "table" : "SSPROBE_ROWS",
+        "keys" : [ "ID" ],
+        "keysAnySchema" : [ "ID" ]
+      },
+      "row.inserted" : "last"
+    },
+    "attempts" : [ {
+      "what" : "commit.updateRow",
+      "sql" : "updateRow(), then read the row on another connection",
+      "result" : "committed"
+    }, {
+      "what" : "commit.insertRow",
+      "sql" : "insertRow(), then read the row on another connection",
+      "result" : "committed"
+    }, {
+      "what" : "commit.deleteRow",
+      "sql" : "deleteRow(), then read the row on another connection",
+      "result" : "committed"
+    }, {
+      "what" : "getRow.afterQuery",
+      "sql" : "absolute(2), another query on the connection, getRow()",
+      "result" : "unchanged"
+    }, {
+      "what" : "row.cancel",
+      "sql" : "updateString, cancelRowUpdates(), refreshRow(), getString",
+      "result" : "restored"
+    }, {
+      "what" : "key.lookup",
+      "sql" : "getPrimaryKeys with the result set metadata's catalog, schema and table",
+      "result" : {
+        "catalog" : "probe",
+        "schema" : "",
+        "table" : "SSPROBE_ROWS",
+        "keys" : [ "ID" ],
+        "keysAnySchema" : [ "ID" ]
+      }
+    }, {
+      "what" : "row.inserted",
+      "sql" : "absolute(1), insertRow(), then read every row",
+      "result" : "last"
     } ]
   } ]
 }
