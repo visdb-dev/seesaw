@@ -578,3 +578,36 @@ and V11 (#129). Without --creator, verify now has V0 too, and it fails, exit
 status 1, if no creator is registered for the database; before, the checks
 of DbSupportBase could pass. If the registered creator throws, --draft,
 --creator and --dbsupport still work. Tools only; no library change.
+
+SeeSaw has a DbSupport built in for PostgreSQL, MySQL, MariaDB, HSQLDB and
+Oracle, as it does for H2. They were samples in contrib/dbsupport; the
+classes are now in dev.visdb.seesaw.datasources.products, not final, and
+DbSupportFactory finds them with nothing to register. Notes for SwingSet
+and other applications:
+- On these databases DbSupportFactory no longer falls back to DbSupportBase,
+  so row numbers, rounding messages, Oracle's empty strings and MySQL's
+  fraction digits change to what the database does.
+- setDbSupportGlobalOption and createDbSupport throw IllegalStateException,
+  after an ERROR in the log and on stderr that says what to do, for MySQL
+  before 8.0, MariaDB before 10.6, PostgreSQL before 9.0, Oracle before 11
+  and HSQLDB before 2.4; for MySQL's driver on a MariaDB server; and for
+  Oracle's driver without oracle.jdbc.J2EE13Compliant=true. Before, SeeSaw
+  ran on DbSupportBase with an ERROR in the log.
+- An application's own creator for one of these databases is still tried
+  first if it has a position; always give it one below 1000. Without a
+  position it ties with the built-in one. A copy of a sample can be deleted.
+  SwingSet can remove its temporary PostgreSQL registration.
+- A creator in SS/DbSupport/any isn't reached for these databases; register
+  it under the database's id. PostgreSQL look-alikes, such as CockroachDB,
+  still reach it.
+See contrib/dbsupport/README.md, which now says what to watch out for with
+each database.
+
+Derby is not built in: its driver can lose edits (#129). It stays a sample,
+now in dev.visdb.seesaw.contrib.dbsupport.derby (the "samples" level of the
+package name is gone), and its creator logs an ERROR about the edits, also
+on stderr, and runs. DbSupportProbe writes its drafts in
+dev.visdb.seesaw.contrib.dbsupport.<id>.
+
+seesaw-demo-runner has no hsqldb profile any more; HSQLDB needs none. Only
+Derby needs the contrib jar.

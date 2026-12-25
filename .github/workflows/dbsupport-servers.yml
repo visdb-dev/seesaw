@@ -1,14 +1,14 @@
 name: DbSupport servers
 
 # Runs DbSupportProbe against database servers in service containers, then
-# DbSupportVerify --creator with the database's contrib/dbsupport sample,
-# and keeps each run's output (facts.json, report.md, the draft DbSupport,
-# verify.md) as an artifact. The demo job loads the seesaw-demo database on
-# each server. Weekly and on manual dispatch only, never on pull requests:
+# DbSupportVerify with the DbSupport an application gets from
+# DbSupportFactory, and keeps each run's output (facts.json, report.md,
+# the draft DbSupport, verify.md) as an artifact. The demo job loads the
+# seesaw-demo database on each server. Weekly and on manual dispatch only, never on pull requests:
 # the containers take minutes to start.
 #
-# The embedded databases need no container; the samples for them are
-# checked by dbsupport-embedded.yml.
+# The embedded databases need no container: H2 and HSQLDB are checked in
+# every build, the Derby sample by dbsupport-embedded.yml.
 
 on:
   schedule:
@@ -33,20 +33,20 @@ jobs:
             port: 5432
             url: jdbc:postgresql://localhost:5432/postgres
             user: postgres
-            creator: postgresql.PostgreSqlDbSupportCreator
+            verify: true
           - db: mysql
             image: mysql:8.4
             port: 3306
             url: jdbc:mysql://localhost:3306/probe
             user: root
-            creator: mysql.MySqlDbSupportCreator
+            verify: true
           - db: mariadb
             image: mariadb:11.4
             port: 3306
             url: jdbc:mariadb://localhost:3306/probe
             user: root
-            creator: mariadb.MariaDbDbSupportCreator
-          # Both MariaDB LTS lines the sample is checked on; "out" keeps
+            verify: true
+          # Both MariaDB LTS lines MariaDbDbSupport is checked on; "out" keeps
           # their job names, output directories and artifacts apart.
           - db: mariadb
             out: mariadb-12.3
@@ -54,7 +54,7 @@ jobs:
             port: 3306
             url: jdbc:mariadb://localhost:3306/probe
             user: root
-            creator: mariadb.MariaDbDbSupportCreator
+            verify: true
           - db: sqlserver
             image: mcr.microsoft.com/mssql/server:2022-latest
             port: 1433
@@ -65,7 +65,7 @@ jobs:
             port: 1521
             url: jdbc:oracle:thin:@localhost:1521/FREEPDB1
             user: system
-            creator: oracle.OracleDbSupportCreator
+            verify: true
             # The driver setting OracleDbSupport requires; see
             # contrib/dbsupport/README.md, "Oracle driver setting".
             jvm_args: -Doracle.jdbc.J2EE13Compliant=true
@@ -127,14 +127,14 @@ jobs:
           mvn -B -ntp -q -P${{ matrix.db }} exec:exec@probe -Dargs="$CONNECT --out out/${{ matrix.out || matrix.db }}" \
             || grep -q '"database.unsupported"' out/${{ matrix.out || matrix.db }}/facts.json
 
-      - name: Verify the sample
-        if: matrix.creator != ''
+      - name: Verify the built-in DbSupport
+        if: matrix.verify
         working-directory: seesaw-tools/work
-        # The sample's creator, as an application would register it (V0),
-        # then every check against the DbSupport it returns.
+        # As an application on this database: DbSupportFactory picks the
+        # DbSupport (V0), then every check runs against it.
         run: |
           mvn -B -ntp -q -P${{ matrix.db }} exec:exec@verify -Djvm.args="${{ matrix.jvm_args }}" \
-            -Dargs="$CONNECT --creator dev.visdb.seesaw.contrib.dbsupport.samples.${{ matrix.creator }} --out out/verify-${{ matrix.out || matrix.db }}"
+            -Dargs="$CONNECT --out out/verify-${{ matrix.out || matrix.db }}"
 
       - name: Upload the probe's output
         if: always()
@@ -147,7 +147,7 @@ jobs:
   demo:
     # The demo's schema and every dataset, loaded on each server through
     # the demo's loader and its -d scripts, compared row by row with H2;
-    # with the server's DbSupport sample (seesaw-demo DemoServerTest).
+    # with the server's built-in DbSupport (seesaw-demo DemoServerTest).
     name: Demo load ${{ matrix.db }}
     runs-on: ubuntu-latest
     timeout-minutes: 30

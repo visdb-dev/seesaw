@@ -17,18 +17,19 @@ reported by users, quirks seen, driver settings. Today's status table is in
 - **H2**: built in; `ROWNUM()` numbers in index order when only indexed
   columns are selected, fixed with a `t.*` subquery (`H2DbSupport`).
 - **HSQLDB**: DECIMAL rounds HALF_DOWN; 2.3.6 fails java.time, so the
-  sample's minimum is 2.4 (`probe-results/hsqldb/`).
-- **Derby**: no java.time from the driver; numbers rows in primary key
+  creator's minimum is 2.4 (`probe-results/hsqldb/`).
+- **Derby**: edits can be lost, so it stays a sample
+  ([#129](https://github.com/visdb-dev/seesaw/issues/129)); no java.time from the driver; numbers rows in primary key
   index order when only key columns are selected (`probe-results/derby/`).
 - **PostgreSQL**: TIME 24:00:00 reads back as 23:59:59.999999999
   ([#110](https://github.com/visdb-dev/seesaw/issues/110)); look-alikes
   (CockroachDB, Redshift, YugabyteDB, Greenplum) report "PostgreSQL" and
-  are rejected by the sample's creator.
+  are rejected by the built-in creator.
 - **MySQL**: Connector/J reports scale 0 for TIME(n) and DATETIME(n); the
-  sample takes fraction digits from the precision. Numbers rows in index
+  built-in class takes fraction digits from the precision. Numbers rows in index
   order without the `t.*` subquery.
 - **MariaDB**: use MariaDB Connector/J; MySQL's driver on a MariaDB server
-  reports "MySQL" and the MySQL sample throws.
+  reports "MySQL" and the built-in creator throws.
 - **Oracle**: needs `oracle.jdbc.J2EE13Compliant=true`
   ([contrib/dbsupport, Oracle driver setting](../contrib/dbsupport/README.md#oracle-driver-setting));
   before 23 there is no BOOLEAN type.
@@ -56,5 +57,5 @@ Outline, from [seesaw-tools/README.md](../seesaw-tools/README.md) and
   [NOTES/dbsupport-design.md](dbsupport-design.md#what-a-creator-does).)
 - My database isn't listed; can I use SeeSaw? (`DbSupportBase` defaults,
   an ERROR in the log; run the probe.)
-- Why aren't the samples registered? (They're checked only on the
-  versions named; an application adopts one deliberately.)
+- Why isn't Derby built in? (Its driver can lose edits; see
+  [contrib/dbsupport, Derby](../contrib/dbsupport/README.md#derby).)

@@ -40,9 +40,9 @@ mvn verify
 ## DbSupport
 
 SeeSaw asks a [`DbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/DbSupport.html)
-how a database differs from what JDBC promises. H2's is built in. For
-other databases there are samples in
-[contrib/dbsupport](contrib/dbsupport/README.md), written from what
+how a database differs from what JDBC promises. Several are built in, and
+there are samples for others; both are listed in
+[contrib/dbsupport](contrib/dbsupport/README.md). They are written from what
 [DbSupportProbe](seesaw-tools/README.md) found and checked with
 [DbSupportVerify](seesaw-tools/README.md#dbsupportverify). The design and
 its reasons are in [NOTES/dbsupport-design.md](NOTES/dbsupport-design.md).
@@ -59,29 +59,31 @@ form: paste `report.md` there, then paste `facts.json` and the `verify.md`
 of the DbSupportVerify run the probe suggests into comments (see
 [Sending a report](seesaw-tools/README.md#sending-a-report)). Reports are most
 useful for a database or version that the
-[samples table](contrib/dbsupport/README.md) doesn't list, a fork or
-cloud variant, or a sample that fails DbSupportVerify on your version.
+[table](contrib/dbsupport/README.md) doesn't list, a fork or
+cloud variant, or a `DbSupport` that fails DbSupportVerify on your version.
 
-A maintainer adds the `db:<id>` label and turns reports into sample
-updates.
+A maintainer adds the `db:<id>` label and turns reports into updates of
+the built-in classes and samples.
 
-### Send a sample, or a change to one (pull request)
+### Send a sample, or a change to a DbSupport (pull request)
 
-A pull request that adds or changes a sample in
-`contrib/dbsupport/src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/<id>/`
-includes, in its description:
+A new database starts as a sample, in
+`contrib/dbsupport/src/main/java/dev/visdb/seesaw/contrib/dbsupport/<id>/`.
+The built-in classes are in
+`seesaw/src/main/java/dev/visdb/seesaw/datasources/products/`. A pull
+request that adds or changes either includes, in its description:
 
 - the probe report (`report.md`) for each version claimed, and its
   `facts.json` committed under
   [contrib/dbsupport/probe-results/&lt;id&gt;/](contrib/dbsupport/probe-results/)
   (DbSupportProbe `--save-to` writes it there);
-- the output of `DbSupportVerify --creator <your creator>` for each
-  version claimed: every check passes, is an ISSUE or is not applicable;
+- the output of `DbSupportVerify --creator <your creator>`, or without
+  `--creator` for a built-in one, for each version claimed: every check passes, is an ISSUE or is not applicable;
 - the database and driver versions, and any driver settings needed.
 
-Reviewers check the creator against this list. The existing samples
-follow it; [PostgreSqlDbSupportCreator](contrib/dbsupport/src/main/java/dev/visdb/seesaw/contrib/dbsupport/samples/postgresql/PostgreSqlDbSupportCreator.java)
-is a good one to copy.
+Reviewers check the creator against this list. The existing ones
+follow it; [DerbyDbSupportCreator](contrib/dbsupport/src/main/java/dev/visdb/seesaw/contrib/dbsupport/derby/DerbyDbSupportCreator.java)
+is the sample to copy.
 
 1. **Identity.** It checks the product name, and anything else needed
    to tell look-alikes apart (PostgreSQL forks, MySQL's driver on a
@@ -98,43 +100,49 @@ is a good one to copy.
 4. **Messages.** Every ERROR, WARNING or exception it produces says what
    is wrong and how to fix it, and ends with a link to the README section
    that explains it.
-5. **No registration.** Samples have no `@ServiceProvider`; the javadoc
+5. **No registration.** Sample creators have no `@ServiceProvider`; the javadoc
    shows the line an application adds, with a position below 1000.
-6. **Final.** The `DbSupport` and creator classes are `final`; see
-   [From sample to registered creator](#from-sample-to-registered-creator).
+6. **Final.** A sample's `DbSupport` and creator classes are `final`; see
+   [From sample to built in](#from-sample-to-built-in).
 
 The database's row in the table in
 [contrib/dbsupport/README.md](contrib/dbsupport/README.md) and in the
 [contrib.dbsupport package](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/contrib/dbsupport/package-summary.html)
 javadoc is updated in the same pull request.
 
-### From sample to registered creator
+### From sample to built in
 
-No creator is registered yet
-([#123](https://github.com/visdb-dev/seesaw/issues/123)). A registered
-creator lives in `dev.visdb.seesaw.contrib.dbsupport.<id>`, has a
-`@ServiceProvider` position from 5000 to 6999, and is picked by
-DbSupportFactory without the application doing anything. Promoting a
-sample needs:
+H2, HSQLDB, PostgreSQL, MySQL, MariaDB and Oracle are built in: their
+classes are in the seesaw jar, and DbSupportFactory picks them without the
+application doing anything. Building in a sample needs:
 
-- DbSupportVerify passes on at least one named database and driver
-  version, recorded in the class javadoc;
+- DbSupportVerify has no failures on at least one named database and driver
+  version, recorded in the class javadoc. That includes the checks of the
+  driver: Derby stays a sample because its driver can lose edits
+  ([#129](https://github.com/visdb-dev/seesaw/issues/129));
 - CI runs the verifier for that database, embedded or in a container.
   Where CI can't (Db2, licensed servers), two independent probe reports
   that agree;
-- the creator rejects versions and forks it wasn't verified against;
-- a [NOTES/NEXT_RELEASE](NOTES/NEXT_RELEASE) entry, since a registered
+- the creator rejects versions and forks it wasn't written for;
+- a [NOTES/NEXT_RELEASE](NOTES/NEXT_RELEASE) entry, since a built-in
   creator changes behavior for every application on that database.
 
-Promotion moves the classes: the `samples.<id>` package is removed in the
-same pull request, and the samples table lists the database as
-registered. Applications that copied the sample keep working; their copy,
+The classes move to `dev.visdb.seesaw.datasources.products`, in the same
+pull request that removes the sample's package:
+
+- the creator gets `@ServiceProvider(path = "SS/DbSupport/<id>",
+  service = DbSupportCreator.class)`, with no `position`, so it's tried
+  after everyone else's;
+- the classes lose their `final`, and the creator's version checks move to
+  the shared [CreatorChecks](seesaw/src/main/java/dev/visdb/seesaw/datasources/products/CreatorChecks.java);
+- `BuiltInCreatorsTest` checks that DbSupportFactory finds it, and
+  seesaw-tools' `Samples` lists it as built in.
+
+Applications that copied the sample keep working; their copy,
 registered below 1000, is still tried first.
 
-The sample classes are `final`, because they may be moved or removed.
-The registered classes, and an application's own copy, can drop the
-`final` if they are meant to be extended.
+The sample classes are `final` because they may be moved or removed.
 
-After promotion, a report that a new database version fails becomes an
+A report that a new database version fails becomes an
 issue labeled `db:<id>`. The fix widens the creator's version check or
 adds a class for that version.

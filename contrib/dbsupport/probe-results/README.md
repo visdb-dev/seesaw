@@ -4,7 +4,7 @@ Saved results from `DbSupportProbe` (see `seesaw-tools/README.md`), one
 directory per database id: `<id>/<db version>_<driver version>.json` with
 the matching `.md` report.
 
-They are the evidence behind each DbSupport sample; the samples and their
+They are the evidence behind each DbSupport, built in or sample; they and their
 status are listed in [contrib/dbsupport](../README.md). When `DbSupport` gets a
 new method, `DbSupportProbe --emit-from contrib/dbsupport/probe-results
 --method <name>` prints that method's override for every database here.

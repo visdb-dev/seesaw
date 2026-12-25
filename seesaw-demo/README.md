@@ -180,20 +180,21 @@ is the same CSV files for all of them.
 | Server | Argument | Runner profile | Setup |
 | --- | --- | --- | --- |
 | H2 | `h2`, or none | none | none, in memory |
-| HSQLDB | `hsqldb` | `-Phsqldb` | none, in memory |
+| HSQLDB | `hsqldb` | none | none, in memory |
 | Derby | `derby` | `-Pderby` | none, in memory |
 | MySQL | `mysql` | `-Pmysql` | a server, see below |
 | MariaDB | `mariadb` | `-Pmariadb` | a server, see below |
 | PostgreSQL | `postgresql` | `-Ppostgresql` | a server, see below |
 
-The runner profile adds the server's JDBC driver and the DbSupport samples from
-`contrib/dbsupport`. The samples are not on Maven Central, so first `mvn install` a seesaw
-checkout; then, in `seesaw-demo-runner`:
+In `seesaw-demo-runner`:
 
-    mvn -Phsqldb exec:exec -Dargs="hsqldb"
+    mvn exec:exec -Dargs="hsqldb"
     mvn -Pmariadb exec:exec -Dargs="mariadb"
 
-From a checkout, in `seesaw-demo`, the samples and the embedded drivers are already on the
+A server's runner profile adds its JDBC driver. Derby's adds the DbSupport sample from
+`contrib/dbsupport`, which is not on Maven Central, so first `mvn install` a seesaw checkout.
+
+From a checkout, in `seesaw-demo`, the Derby sample and the embedded drivers are already on the
 classpath: `mvn exec:exec -Dargs="hsqldb"`. A server's driver is added with
 `-Dxcp=:/path/to/driver.jar`.
 
@@ -236,12 +237,13 @@ name one, it must be what the URL connects to.
 ### DbSupport
 
 The demo uses the DbSupport an application would: `DbSupportFactory` picks the creator
-registered for the database. The demo registers the contrib samples for HSQLDB, Derby, MySQL,
-MariaDB and PostgreSQL; H2's is built into SeeSaw. If there is no DbSupport for the database,
-for example because the samples are not on the classpath, the demo stops and says what may go
+registered for the database. They are built into SeeSaw, except Derby's: the demo registers the
+contrib sample, which logs an `ERROR` at startup that edits can be lost, see
+[contrib/dbsupport, Derby](../contrib/dbsupport/README.md#derby). If there is no DbSupport for the database,
+for example because the Derby sample is not on the classpath, the demo stops and says what may go
 wrong with the defaults of `DbSupportBase`. `--allow-dbsupport-base` runs anyway, with a warning,
 a warning strip at the top of the main window, and `[DbSupportBase]` at the start of every
-window's title. Without the samples, `cd seesaw-demo-runner; mvn exec:exec -Dargs=hsqldb` shows
+window's title. Without the sample, `cd seesaw-demo-runner; mvn exec:exec -Dargs=derby` shows
 the stop, and adding `--allow-dbsupport-base` to the args shows the run.
 
 ### A database the demo doesn't know

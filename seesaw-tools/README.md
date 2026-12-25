@@ -259,8 +259,8 @@ to find a row again. Number the rows in a subquery that selects every
 column, `SELECT cols, rn FROM (SELECT t.*, <number> AS rn FROM table t) q
 ORDER BY ...`: a query that selects only indexed columns, such as a combo
 box's key and name, may be read from the index, in the index's order,
-while the main query reads the table. The probe's forms and the samples
-do this. P1 tried several forms; "SQL tried" shows, for each,
+while the main query reads the table. The probe's forms and the built-in
+classes do this. P1 tried several forms; "SQL tried" shows, for each,
 which number each ID got. If the database has another way to number rows
 in their unordered order, use it. If it has none, the method returns null;
 see its javadoc for what that means.
@@ -501,7 +501,7 @@ V8 and V10 to V13 check the driver, not the `DbSupport`.
 ### Samples
 
 `contrib/dbsupport` has sample `DbSupport` classes, with their creators,
-for databases SeeSaw doesn't support out of the box; see its
+for databases that aren't built in, today Derby; see its
 [README](../contrib/dbsupport/README.md). The work directory depends on
 them, so the verifier can check a sample's creator against your server
 and version:
@@ -509,34 +509,21 @@ and version:
 ```bash
 cd seesaw-tools/work
 mvn -q -Pderby exec:exec@verify -Dargs="--url jdbc:derby:memory:v;create=true --user sa \
-    --no-password --creator dev.visdb.seesaw.contrib.dbsupport.samples.derby.DerbyDbSupportCreator"
+    --no-password --creator dev.visdb.seesaw.contrib.dbsupport.derby.DerbyDbSupportCreator"
 ```
 
-For a server sample, start the server and name its creator; Oracle
-needs its [driver setting](#driver-settings):
+The creators are `dev.visdb.seesaw.contrib.dbsupport.<id>.<Name>DbSupportCreator`.
+Derby fails V10 and V11; see [Seeing a failure](#seeing-a-failure). A
+built-in database needs no `--creator`.
 
-```bash
-docker run -d --name ss-pg -e POSTGRES_PASSWORD=probe -p 5432:5432 postgres:17
-export SEESAW_DB_PASSWORD=probe
-mvn -q -Ppostgresql exec:exec@verify -Dargs="--url jdbc:postgresql://localhost:5432/postgres \
-    --user postgres --creator dev.visdb.seesaw.contrib.dbsupport.samples.postgresql.PostgreSqlDbSupportCreator"
-mvn -q -Poracle exec:exec@verify -Djvm.args="-Doracle.jdbc.J2EE13Compliant=true" \
-    -Dargs="--url jdbc:oracle:thin:@//localhost:1521/FREEPDB1 --user system \
-    --creator dev.visdb.seesaw.contrib.dbsupport.samples.oracle.OracleDbSupportCreator"
-```
-
-The creators are `samples.<id>.<Name>DbSupportCreator` for `postgresql`
-(`PostgreSql`), `mysql` (`MySql`), `mariadb` (`MariaDb`) and `oracle`
-(`Oracle`).
-
-V0 fails if the creator returns null, for example for a database it
+V0, for a sample or a built-in database, fails if the creator returns null, for example for a database it
 doesn't handle, or throws, for example for a server older than its
 `MINIMUM` or Oracle without the driver setting; the creator's message
 says why and links to the fix. After a throw the other checks don't
-run: an application stops there too. If a registered creator throws,
+run: an application stops there too. If a built-in or registered creator throws,
 `--draft`, `--creator` and `--dbsupport` still check what you name, and the
 report says that the factory would throw. To see a creator throw, leave out the Oracle
-`-Djvm.args`, or point the MySQL creator at a MariaDB server
+`-Djvm.args`, or point MySQL's driver at a MariaDB server
 (`-Pmysql`, `jdbc:mysql://...`).
 
 ### Seeing a failure
@@ -558,7 +545,7 @@ seconds, waiting for locked rows. Leave out `--creator` to see V0 fail too:
 
 ```bash
 mvn -q -Pderby exec:exec@verify -Dargs="--url jdbc:derby:memory:v;create=true --user sa \
-    --no-password --creator dev.visdb.seesaw.contrib.dbsupport.samples.derby.DerbyDbSupportCreator"
+    --no-password --creator dev.visdb.seesaw.contrib.dbsupport.derby.DerbyDbSupportCreator"
 ```
 
 Each failure prints what was compared, expected and actual; the exit
@@ -580,23 +567,38 @@ The verifier needs to create its `SSPROBE_` tables. If the account can't,
 a DBA runs the `--print-setup` SQL, and the verifier runs with
 `--no-setup`; `--cleanup` (or the DBA) drops the tables afterward.
 
+To try it on a server in Docker; Oracle needs its
+[driver setting](#driver-settings):
+
+```bash
+cd seesaw-tools/work
+docker run -d --name ss-pg -e POSTGRES_PASSWORD=probe -p 5432:5432 postgres:17
+export SEESAW_DB_PASSWORD=probe
+mvn -q -Ppostgresql exec:exec@verify \
+    -Dargs="--url jdbc:postgresql://localhost:5432/postgres --user postgres"
+docker run -d --name ss-ora -e ORACLE_PASSWORD=probe -p 1521:1521 gvenzl/oracle-free:23-slim-faststart
+mvn -q -Poracle exec:exec@verify -Djvm.args="-Doracle.jdbc.J2EE13Compliant=true" \
+    -Dargs="--url jdbc:oracle:thin:@//localhost:1521/FREEPDB1 --user system"
+```
+
 From a test, [`Verifier.run(connection, dbSupport)`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/tools/dbsupport/verify/Verifier.html#run%28java.sql.Connection,dev.visdb.seesaw.datasources.DbSupport%29) runs the same checks
-and returns the results; the H2 contract test, `VerifierH2ContractTest`,
-uses it.
+and returns the results; the contract tests, `VerifierH2ContractTest` and
+`VerifierHsqldbContractTest`, use it.
 
 ## CI
 
-The H2 contract test runs with every build. The workflow
+The H2 and HSQLDB contract tests run with every build. The workflow
 `dbsupport-servers.yml` runs the probe against PostgreSQL, MySQL,
 MariaDB, SQL Server and Oracle in service containers, weekly and on manual
 dispatch, never on pull requests, and keeps each run's output as an
-artifact. For each database with a sample it then runs DbSupportVerify
-`--creator` with that sample's creator; a failure fails the job.
+artifact. For each one that is built in it then runs DbSupportVerify, with
+the `DbSupport` that `DbSupportFactory` picks, as an application gets it; a
+failure fails the job.
 
 The workflow `dbsupport-embedded.yml` checks the `contrib/dbsupport`
-samples against HSQLDB and Derby (JUnit tag `dbsupport-embedded`, left out
+sample for Derby (JUnit tag `dbsupport-embedded`, left out
 of the normal build): weekly, on manual dispatch, and on pushes and pull
-requests that change the samples, these tools, or the library's
+requests that change the sample, these tools, or the library's
 `datasources` package. Locally, after `mvn install -DskipTests`:
 `mvn -pl contrib/dbsupport verify -Pdbsupport-embedded`.
 
@@ -609,8 +611,9 @@ and the `verify.md` of a DbSupportVerify run, into comments.
 An issue's text is limited to 65,536 characters, too few for both files.
 Pasted text, not attachments, so anyone can read and quote it.
 
-Which verify run: if `contrib/dbsupport` has a sample for the database,
-the probe prints a `--creator` command that checks the sample; send that
+Which verify run: the probe prints the command. For a built-in database it
+checks the built-in `DbSupport`; for one with a sample in
+`contrib/dbsupport` it has `--creator`, which checks the sample; send that
 run's `verify.md`. Otherwise send the `--draft` run's. If a check failed,
 paste `verify.log` too. Both `report.md` and `verify.md` start with the
 date and time they were generated, the tool, and the SeeSaw and JDK
@@ -621,4 +624,4 @@ name contains `pass`, `pwd`, `secret`, `token` or `credential` or ends
 with `key`, and the password in a URL's `//user:password@host` or
 Oracle's `user/password@`. A secret with any other name is shown, so look
 before you paste. JVM
-options from the environment, such as `JAVA_TOOL_OPTIONS`, aren't listed. A maintainer turns reports into sample updates.
+options from the environment, such as `JAVA_TOOL_OPTIONS`, aren't listed. A maintainer turns reports into updates of the built-in classes and samples.
