@@ -612,3 +612,10 @@ dev.visdb.seesaw.contrib.dbsupport.<id>.
 
 seesaw-demo-runner has no hsqldb profile any more; HSQLDB needs none. Only
 Derby needs the contrib jar.
+
+The seesaw jar's DbSupports are checked with MariaDB Connector/J 4.0.0 and
+H2 2.6.260 too; no library change. For an application that moves to
+Connector/J 4.0.0 (note for SwingSet): it needs Java 17, and it encrypts the
+connection by default, so a server without TLS refuses it until
+sslMode=disable is added to the URL; see contrib/dbsupport/README.md,
+"Watch out for", MariaDB. The demo and its runner use both new versions.

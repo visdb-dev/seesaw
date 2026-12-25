@@ -20,7 +20,7 @@ New samples appear here between releases of SeeSaw.
 
 | Database | Id | Status | Checked on | Source | Probe results |
 |---|---|---|---|---|---|
-| H2 | `h2` | built in | 2.5.252 | [H2DbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/H2DbSupport.java) | [h2](probe-results/h2/) |
+| H2 | `h2` | built in | 2.6.260, 2.5.252 | [H2DbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/H2DbSupport.java) | [h2](probe-results/h2/) |
 | HSQLDB | `hsqldb` | built in; [watch out](#hsqldb) | 2.7.4, 2.5.2, 2.4.1 | [HsqldbDbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/HsqldbDbSupport.java) | [hsqldb](probe-results/hsqldb/) |
 | PostgreSQL | `postgresql` | built in; [watch out](#postgresql) | 18.7, 17.12, 14.25, 9.6.24 | [PostgreSqlDbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/PostgreSqlDbSupport.java) | [postgresql](probe-results/postgresql/) |
 | MySQL | `mysql` | built in; [watch out](#mysql) | 8.4.13, 8.0.46 | [MySqlDbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/MySqlDbSupport.java) | [mysql](probe-results/mysql/) |
@@ -101,6 +101,12 @@ upward; see [Versions](#versions).
 
 ### MariaDB
 
+- MariaDB Connector/J 4.0.0 encrypts the connection by default, and refuses a
+  server without TLS: "Trying to connect with ssl, but ssl not enabled in the
+  server". Turn TLS on in the server, or, if an unencrypted connection is
+  acceptable, add `sslMode=disable` to the JDBC URL. Checked: 11.4 and 12.3
+  connect with no setting, 10.6 without TLS needs one. 3.5.11 doesn't
+  encrypt by default.
 - The default `sql_mode` accepts zero dates, `0000-00-00`. SeeSaw reads one
   as null and the field warns "DB holds 0000-00-00". To keep them out, add
   `NO_ZERO_DATE` and a strict mode to the server's `sql_mode`.
