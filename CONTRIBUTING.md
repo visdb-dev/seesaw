@@ -106,9 +106,13 @@ is the sample to copy.
    [From sample to built in](#from-sample-to-built-in).
 
 The database's row in the table in
-[contrib/dbsupport/README.md](contrib/dbsupport/README.md) and in the
-[contrib.dbsupport package](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/contrib/dbsupport/package-summary.html)
-javadoc is updated in the same pull request.
+[contrib/dbsupport/README.md](contrib/dbsupport/README.md) is updated in the
+same pull request, and so is its row in the package javadoc: a sample's in
+[contrib.dbsupport](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/contrib/dbsupport/package-summary.html),
+any other database's in
+[datasources.products](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/package-summary.html).
+There a built-in database's versions come from its creator's constants;
+the driver version is text.
 
 ### From sample to built in
 
@@ -135,6 +139,8 @@ pull request that removes the sample's package:
   after everyone else's;
 - the classes lose their `final`, and the creator's version checks move to
   the shared [CreatorChecks](seesaw/src/main/java/dev/visdb/seesaw/datasources/products/CreatorChecks.java);
+- its row moves to the built-in table in the `datasources.products` package
+  javadoc;
 - `BuiltInCreatorsTest` checks that DbSupportFactory finds it, and
   seesaw-tools' `Samples` lists it as built in.
 

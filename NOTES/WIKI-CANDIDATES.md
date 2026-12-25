@@ -16,21 +16,21 @@ reported by users, quirks seen, driver settings. Today's status table is in
 
 - **H2**: built in; `ROWNUM()` numbers in index order when only indexed
   columns are selected, fixed with a `t.*` subquery (`H2DbSupport`).
-- **HSQLDB**: DECIMAL rounds HALF_DOWN; 2.3.6 fails java.time, so the
+- **HSQLDB**: built in; DECIMAL rounds HALF_DOWN; 2.3.6 fails java.time, so the
   creator's minimum is 2.4 (`probe-results/hsqldb/`).
 - **Derby**: edits can be lost, so it stays a sample
   ([#129](https://github.com/visdb-dev/seesaw/issues/129)); no java.time from the driver; numbers rows in primary key
   index order when only key columns are selected (`probe-results/derby/`).
-- **PostgreSQL**: TIME 24:00:00 reads back as 23:59:59.999999999
+- **PostgreSQL**: built in; TIME 24:00:00 reads as null, and the field warns
   ([#110](https://github.com/visdb-dev/seesaw/issues/110)); look-alikes
   (CockroachDB, Redshift, YugabyteDB, Greenplum) report "PostgreSQL" and
   are rejected by the built-in creator.
-- **MySQL**: Connector/J reports scale 0 for TIME(n) and DATETIME(n); the
+- **MySQL**: built in; Connector/J reports scale 0 for TIME(n) and DATETIME(n); the
   built-in class takes fraction digits from the precision. Numbers rows in index
   order without the `t.*` subquery.
-- **MariaDB**: use MariaDB Connector/J; MySQL's driver on a MariaDB server
+- **MariaDB**: built in; use MariaDB Connector/J; MySQL's driver on a MariaDB server
   reports "MySQL" and the built-in creator throws.
-- **Oracle**: needs `oracle.jdbc.J2EE13Compliant=true`
+- **Oracle**: built in; needs `oracle.jdbc.J2EE13Compliant=true`
   ([contrib/dbsupport, Oracle driver setting](../contrib/dbsupport/README.md#oracle-driver-setting));
   before 23 there is no BOOLEAN type.
 - **SQL Server, SQLite, DuckDB**: unsupported, no scroll-insensitive

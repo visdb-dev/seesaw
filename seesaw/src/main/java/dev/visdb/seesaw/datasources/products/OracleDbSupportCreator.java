@@ -39,7 +39,9 @@ import dev.visdb.seesaw.datasources.products.CreatorChecks.Version;
  *     IllegalStateException: SeeSaw would knowingly give wrong results, so
  *     the application must not run.
  * </ul>
- * MINIMUM is 11; DbSupportVerify passes on 18, 21 and 23.
+ * MINIMUM is Oracle 11. DbSupportVerify passes on Oracle Database 18c XE
+ * (18.4), 21c XE (21.3) and 26ai Free (23.26.4). The driver reports 18.4 as
+ * version 18.0, so OLDEST is 18.0.
  * <p>
  * To use another DbSupport, for this or any version, register a creator of
  * your own under {@code SS/DbSupport/oracle} with a position below 1000; it is

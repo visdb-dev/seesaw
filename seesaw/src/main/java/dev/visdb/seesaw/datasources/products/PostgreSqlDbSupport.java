@@ -25,9 +25,9 @@ import dev.visdb.seesaw.datasources.EndOfDay;
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
  * once at each site.
  * <p>
- * <b>Status.</b> Probed and verified on PostgreSQL 17.12 with PostgreSQL
- * JDBC Driver 42.7.15, JDK 21, 2026-12-25, and on 14.25 and 9.6.24, which
- * gave the same probe facts; in
+ * <b>Status.</b> Probed and verified on PostgreSQL 18.7 with PostgreSQL
+ * JDBC Driver 42.7.15, JDK 21, 2026-12-25, and on 17.12, 14.25 and 9.6.24,
+ * which gave the same probe facts; in
  * {@code contrib/dbsupport/probe-results/postgresql/}.
  * Every method here comes from that probe:
  * <ul>

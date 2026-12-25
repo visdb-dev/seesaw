@@ -600,8 +600,9 @@ and other applications:
 - A creator in SS/DbSupport/any isn't reached for these databases; register
   it under the database's id. PostgreSQL look-alikes, such as CockroachDB,
   still reach it.
-See contrib/dbsupport/README.md, which now says what to watch out for with
-each database.
+The javadoc of the package dev.visdb.seesaw.datasources.products has a table
+of the databases and versions; contrib/dbsupport/README.md says what to watch
+out for with each.
 
 Derby is not built in: its driver can lose edits (#129). It stays a sample,
 now in dev.visdb.seesaw.contrib.dbsupport.derby (the "samples" level of the

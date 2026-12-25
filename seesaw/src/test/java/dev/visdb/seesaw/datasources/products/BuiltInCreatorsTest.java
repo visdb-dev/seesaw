@@ -319,5 +319,42 @@ class BuiltInCreatorsTest {
       }
     }
   }
+
+  /**
+   * The "Checked on" column of the contrib/dbsupport README, newest version
+   * first, starts at NEWEST and ends at OLDEST. The table in the package
+   * javadoc uses the constants themselves.
+   */
+  @Test
+  void readmeVersions() throws Exception {
+    record Checked(String id, int oldestMajor, int oldestMinor, int newestMajor, int newestMinor) {}
+    List<String> readme = Files.readAllLines(Path.of("../contrib/dbsupport/README.md"));
+    for (Checked c : List.of(
+        new Checked("hsqldb", HsqldbDbSupportCreator.OLDEST_MAJOR,
+                    HsqldbDbSupportCreator.OLDEST_MINOR, HsqldbDbSupportCreator.NEWEST_MAJOR,
+                    HsqldbDbSupportCreator.NEWEST_MINOR),
+        new Checked("postgresql", PostgreSqlDbSupportCreator.OLDEST_MAJOR,
+                    PostgreSqlDbSupportCreator.OLDEST_MINOR,
+                    PostgreSqlDbSupportCreator.NEWEST_MAJOR,
+                    PostgreSqlDbSupportCreator.NEWEST_MINOR),
+        new Checked("mysql", MySqlDbSupportCreator.OLDEST_MAJOR,
+                    MySqlDbSupportCreator.OLDEST_MINOR, MySqlDbSupportCreator.NEWEST_MAJOR,
+                    MySqlDbSupportCreator.NEWEST_MINOR),
+        new Checked("mariadb", MariaDbDbSupportCreator.OLDEST_MAJOR,
+                    MariaDbDbSupportCreator.OLDEST_MINOR, MariaDbDbSupportCreator.NEWEST_MAJOR,
+                    MariaDbDbSupportCreator.NEWEST_MINOR),
+        // The driver reports 18.4 as 18.0.
+        new Checked("oracle", OracleDbSupportCreator.OLDEST_MAJOR, 4,
+                    OracleDbSupportCreator.NEWEST_MAJOR, OracleDbSupportCreator.NEWEST_MINOR))) {
+      String row = readme.stream().filter(l -> l.contains("| `" + c.id() + "` |"))
+          .findFirst().orElseThrow();
+      List<String> versions = Pattern.compile("\\d+\\.\\d+").matcher(row.split("\\|")[4])
+          .results().map(r -> r.group()).toList();
+      assertThat(versions.get(0)).as(row).isEqualTo(c.newestMajor() + "." + c.newestMinor());
+      String oldest = c.oldestMajor() + "." + c.oldestMinor();
+      assertThat(row.split("\\|")[4]).as(row).containsPattern(
+          "(^|[ (])" + Pattern.quote(oldest) + "[.0-9]*\\)? *$");
+    }
+  }
 }
 // vi: sw=2 ts=8

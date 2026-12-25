@@ -13,6 +13,8 @@ what [`DbSupportProbe`](../../seesaw-tools/README.md) found and checked with
 [`DbSupportVerify`](../../seesaw-tools/README.md#dbsupportverify). Samples are
 not registered, so SeeSaw never picks one by itself. They are provided as is; see the
 [contrib.dbsupport package](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/contrib/dbsupport/package-summary.html).
+The javadoc of the built-in classes, with a table of their versions, is in the
+[datasources.products package](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/package-summary.html).
 The contrib jar isn't on Maven Central: copy a sample from here, on GitHub.
 New samples appear here between releases of SeeSaw.
 
@@ -20,10 +22,10 @@ New samples appear here between releases of SeeSaw.
 |---|---|---|---|---|---|
 | H2 | `h2` | built in | 2.5.252 | [H2DbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/H2DbSupport.java) | [h2](probe-results/h2/) |
 | HSQLDB | `hsqldb` | built in; [watch out](#hsqldb) | 2.7.4, 2.5.2, 2.4.1 | [HsqldbDbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/HsqldbDbSupport.java) | [hsqldb](probe-results/hsqldb/) |
-| PostgreSQL | `postgresql` | built in; [watch out](#postgresql) | 17.12, 14.25, 9.6.24 | [PostgreSqlDbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/PostgreSqlDbSupport.java) | [postgresql](probe-results/postgresql/) |
+| PostgreSQL | `postgresql` | built in; [watch out](#postgresql) | 18.7, 17.12, 14.25, 9.6.24 | [PostgreSqlDbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/PostgreSqlDbSupport.java) | [postgresql](probe-results/postgresql/) |
 | MySQL | `mysql` | built in; [watch out](#mysql) | 8.4.13, 8.0.46 | [MySqlDbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/MySqlDbSupport.java) | [mysql](probe-results/mysql/) |
 | MariaDB | `mariadb` | built in; [watch out](#mariadb) | 12.3.4, 11.4.14, 10.6.28 | [MariaDbDbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/MariaDbDbSupport.java) | [mariadb](probe-results/mariadb/) |
-| Oracle | `oracle` | built in; needs a [driver setting](#oracle-driver-setting); [watch out](#oracle) | 23.26, 21, 18 | [OracleDbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/OracleDbSupport.java) | [oracle](probe-results/oracle/) |
+| Oracle | `oracle` | built in; needs a [driver setting](#oracle-driver-setting); [watch out](#oracle) | 26ai Free (23.26.4), 21c XE (21.3), 18c XE (18.4) | [OracleDbSupport](../../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/OracleDbSupport.java) | [oracle](probe-results/oracle/) |
 | Apache Derby | `derby` | sample; [edits can be lost](#derby) | 10.17.1.0, 10.16.1.1, 10.15.2.0 | [derby](src/main/java/dev/visdb/seesaw/contrib/dbsupport/derby/) | [derby](probe-results/derby/) |
 | SQLite | `sqlite` | not supported, [#113](https://github.com/visdb-dev/seesaw/issues/113) | | | [sqlite](probe-results/sqlite/) |
 | DuckDB | `duckdb` | not supported, [#114](https://github.com/visdb-dev/seesaw/issues/114) | | | [duckdb](probe-results/duckdb/) |
@@ -46,8 +48,8 @@ against the production database and driver. Run it again after upgrading the
 database, the driver or SeeSaw.
 
 To change an answer, extend the built-in class, and register a creator for
-yours, under the same id, with a position below 1000; it's tried before the
-built-in one:
+yours, under the same id (`H2` in capitals for H2), with a position below
+1000; it's tried before the built-in one:
 
 ```java
 @ServiceProvider(path = "SS/DbSupport/postgresql", service = DbSupportCreator.class,

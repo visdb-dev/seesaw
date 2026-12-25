@@ -9,5 +9,8 @@ status are listed in [contrib/dbsupport](../README.md). When `DbSupport` gets a
 new method, `DbSupportProbe --emit-from contrib/dbsupport/probe-results
 --method <name>` prints that method's override for every database here.
 
+A report's "DbSupport chosen today" is the one SeeSaw picked on the day of the
+run; some runs are from before that database was built in.
+
 Add a result with `--save-to contrib/dbsupport/probe-results`. These are
 source files only; nothing here is packaged.

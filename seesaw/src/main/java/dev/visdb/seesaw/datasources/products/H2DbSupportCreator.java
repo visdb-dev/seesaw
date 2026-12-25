@@ -18,7 +18,14 @@ import org.openide.util.lookup.ServiceProvider;
 import dev.visdb.seesaw.datasources.DbSupport;
 
 /**
- * For H2.
+ * Creates an {@link H2DbSupport} for H2, any version. Built in:
+ * {@link DbSupportFactory} finds it. Unlike the other built-in creators it
+ * has no minimum version, and says nothing about a version that wasn't
+ * checked.
+ * <p>
+ * To use another DbSupport, register a creator of your own under
+ * {@code SS/DbSupport/H2} with a position below 1000; it is tried before this
+ * one. See {@link DbSupportCreator}.
  */
 @ServiceProvider(path = "SS/DbSupport/H2", service = DbSupportCreator.class)
 public class H2DbSupportCreator implements DbSupportCreator {

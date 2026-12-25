@@ -46,7 +46,8 @@ import static java.lang.System.Logger.Level.WARNING;
  *     IllegalStateException: SeeSaw would knowingly give wrong results, so
  *     the application must not run.
  * </ul>
- * MINIMUM is 9.0; DbSupportVerify passes on 9.6, 14 and 17.
+ * MINIMUM is 9.0. DbSupportVerify passes on PostgreSQL 9.6.24, 14.25, 17.12
+ * and 18.7.
  * <p>
  * To use another DbSupport, for this or any version, register a creator of
  * your own under {@code SS/DbSupport/postgresql} with a position below 1000; it is
@@ -77,7 +78,7 @@ public class PostgreSqlDbSupportCreator implements DbSupportCreator {
    * accepted; raise this once DbSupportVerify passes there, which also
    * stops the INFO line.
    */
-  public static final int NEWEST_MAJOR = 17, NEWEST_MINOR = 12;
+  public static final int NEWEST_MAJOR = 18, NEWEST_MINOR = 7;
 
   /** A public no-argument constructor, for the service loader. */
   public PostgreSqlDbSupportCreator() {

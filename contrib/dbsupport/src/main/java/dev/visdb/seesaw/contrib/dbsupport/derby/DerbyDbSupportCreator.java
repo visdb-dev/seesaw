@@ -61,8 +61,8 @@ import static java.lang.System.Logger.Level.WARNING;
  * Each message ends with a link to the contrib/dbsupport README,
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions">Versions</a>.
  * <p>
- * {@code final} because it is a sample: it may be built into the seesaw
- * jar, and this copy removed; see
+ * {@code final} because it is a sample: if issue 129 is fixed it may be built
+ * into the seesaw jar, and this copy removed; see
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-built-in">CONTRIBUTING.md,
  * From sample to built in</a>.
  * In your own copy, remove {@code final} if you want to extend it.
