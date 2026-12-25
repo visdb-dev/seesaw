@@ -184,7 +184,26 @@ final class DemoDatabase {
                                          + " Use -i to run without them.");
       }
     }
+    reportNewConnection();
     setCollectionModel();
+  }
+
+  /** Report anything interesting about the connection. */
+  private void reportNewConnection() {
+    // TODO: create a DbSupport method "reportNewConnection"?
+    if (server == DbServer.MARIADB)
+      try (Statement s = conn.createStatement()) {
+        // For mariadb, check if connected with unix domain socket.
+        ResultSet rs = s.executeQuery(
+            "SELECT host FROM information_schema.processlist WHERE id = CONNECTION_ID()");
+        rs.next();
+        // "localhost" (no port number) means unix domain socket.
+        Object host = rs.getObject("host");
+        String uds = "localhost".equals(host) ? " (Unix domain socket)" : "";
+        logger.log(INFO, () -> sf("Connection host: %s%s", host, uds));
+      } catch(SQLException ex) {
+        logger.log(ERROR, (String)null, ex);
+      }
   }
 
   /** @return the schema to run: {@code --schema}, else the server's; null if neither */
