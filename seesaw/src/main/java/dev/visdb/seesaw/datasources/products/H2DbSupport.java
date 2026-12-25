@@ -18,7 +18,14 @@ import java.util.Optional;
 import dev.visdb.seesaw.datasources.EndOfDay;
 
 /**
- * For H2 metadata DatabaseProductName.
+ * DbSupport for H2, built in; {@link H2DbSupportCreator} accepts any version.
+ * <p>
+ * <b>Status.</b> Probed and verified on H2 2.5.252 with its own driver, the
+ * version SeeSaw's tests use; facts in
+ * {@code contrib/dbsupport/probe-results/h2/2.5.252_2.5.252.md}. Other versions
+ * aren't checked; run
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
+ * once at each site.
  */
 public class H2DbSupport extends DbSupportBase {
   /**

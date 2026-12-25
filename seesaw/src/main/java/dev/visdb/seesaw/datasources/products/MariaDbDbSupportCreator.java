@@ -40,7 +40,8 @@ import dev.visdb.seesaw.datasources.products.CreatorChecks.Version;
  *     IllegalStateException: SeeSaw would knowingly give wrong results, so
  *     the application must not run.
  * </ul>
- * MINIMUM is 10.6, which added {@code ROWNUM()}.
+ * MINIMUM is 10.6, which added {@code ROWNUM()}. DbSupportVerify passes on
+ * MariaDB 10.6.28, 11.4.14 and 12.3.4.
  * <p>
  * To use another DbSupport, for this or any version, register a creator of
  * your own under {@code SS/DbSupport/mariadb} with a position below 1000; it is

@@ -32,9 +32,9 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#derby">contrib/dbsupport
  * README, Watch out for</a>.
  * <p>
- * <b>Status.</b> Probed on Apache Derby 10.16.1.1 with its
- * embedded driver 10.16.1.1, JDK 21, 2026-12-25; facts in
- * {@code contrib/dbsupport/probe-results/derby/10.16.1.1_10.16.1.1.md}.
+ * <b>Status.</b> Probed on Apache Derby 10.17.1.0 and 10.16.1.1 with their
+ * embedded drivers, JDK 21, 2026-12-25, with the same facts; in
+ * {@code contrib/dbsupport/probe-results/derby/}.
  * Every method here comes from that probe:
  * <ul>
  * <li>{@link #createRownumQuery createRownumQuery}: {@code ROW_NUMBER() OVER ()}
@@ -55,8 +55,8 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * versions (10.17 needs JDK 21), the network server and client driver (the probe used the
  * embedded driver and an in-memory database).
  * <p>
- * {@code final} because it is a sample: it may be built into the seesaw
- * jar, and this copy removed; see
+ * {@code final} because it is a sample: if issue 129 is fixed it may be built
+ * into the seesaw jar, and this copy removed; see
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-built-in">CONTRIBUTING.md,
  * From sample to built in</a>.
  * In your own copy, remove {@code final} if you want to extend it.

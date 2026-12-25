@@ -48,7 +48,8 @@ import static java.lang.System.Logger.Level.WARNING;
  * <p>
  * <b>Status.</b> Probed and verified on Oracle AI Database 26ai Free
  * 23.26.4 with Oracle JDBC driver 23.26.4.0.0, J2EE13Compliant on, JDK 21,
- * 2026-12-25, and on Oracle XE 21 and 18, which gave the same probe facts;
+ * 2026-12-25, and on Oracle Database 21c XE (21.3) and 18c XE (18.4), which
+ * gave the same probe facts;
  * in {@code contrib/dbsupport/probe-results/oracle/}. Before 23 Oracle has
  * no BOOLEAN type.
  * Every method here comes from that probe:

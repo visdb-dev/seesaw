@@ -70,7 +70,8 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
  * {@link dev.visdb.seesaw.datasources.products.DbSupportFactory} picks one by the
  * database's product name; see {@link dev.visdb.seesaw.datasources.products}.
  * Those for H2, HSQLDB, PostgreSQL, MySQL, MariaDB and Oracle are built in.
- * For their versions, what to watch out for, and other databases see the
+ * That package lists their versions and the other databases; for what to
+ * watch out for with each, see the
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md">contrib/dbsupport
  * README</a>, and check an installation with
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>.
@@ -125,17 +126,19 @@ public interface DbSupport {
    * The number must be assigned <em>before</em> the ORDER BY. H2's
    * {@code ROWNUM()}, MariaDB's {@code ROWNUM()} and Oracle's {@code ROWNUM}
    * do that; the {@code H2} {@code DbSupport} returns {@snippet :
-   * SELECT part_id, part_name, ROWNUM() AS rown
-   * FROM part_data
+   * SELECT part_id, part_name, rown
+   * FROM (SELECT t.*, ROWNUM() AS rown FROM part_data t) q
    * ORDER BY part_name;
    * }
+   * The subquery selects every column, because a database may answer a query
+   * whose columns are all in one index in that index's order, not the main
+   * query's.
    * {@code ROW_NUMBER() OVER (ORDER BY ...)} gives the sorted
    * position, which is wrong here. A portable form numbers rows in an
    * unordered subquery and sorts outside it: {@snippet :
-   * SELECT * FROM (
-   *     SELECT part_id, part_name, ROW_NUMBER() OVER () AS rown FROM part_data
-   *   ) q
-   * ORDER BY part_name
+   * SELECT part_id, part_name, rown
+   * FROM (SELECT t.*, ROW_NUMBER() OVER () AS rown FROM part_data t) q
+   * ORDER BY part_name;
    * }
    * SQL Server needs {@code OVER (ORDER BY (SELECT NULL))}.
    * <p>

@@ -37,7 +37,8 @@ import dev.visdb.seesaw.datasources.products.CreatorChecks.Version;
  *     the application must not run.
  * </ul>
  * HSQLDB 2.3 and older fail java.time (DbSupportVerify V4), so
- * MINIMUM is the oldest version checked, 2.4.1.
+ * MINIMUM is the oldest version checked. DbSupportVerify passes on HSQLDB
+ * 2.4.1, 2.5.2 and 2.7.4.
  * <p>
  * To use another DbSupport, for this or any version, register a creator of
  * your own under {@code SS/DbSupport/hsqldb} with a position below 1000; it is

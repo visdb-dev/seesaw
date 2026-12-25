@@ -42,7 +42,8 @@ import dev.visdb.seesaw.datasources.products.CreatorChecks.Version;
  *     IllegalStateException: SeeSaw would knowingly give wrong results, so
  *     the application must not run.
  * </ul>
- * MINIMUM is 8.0, which added {@code ROW_NUMBER() OVER ()}.
+ * MINIMUM is 8.0, which added {@code ROW_NUMBER() OVER ()}. DbSupportVerify
+ * passes on MySQL 8.0.46 and 8.4.13.
  * <p>
  * To use another DbSupport, for this or any version, register a creator of
  * your own under {@code SS/DbSupport/mysql} with a position below 1000; it is

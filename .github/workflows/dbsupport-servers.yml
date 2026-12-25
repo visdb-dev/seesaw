@@ -34,6 +34,15 @@ jobs:
             url: jdbc:postgresql://localhost:5432/postgres
             user: postgres
             verify: true
+          # The newest version PostgreSqlDbSupport is checked on; "out" as for
+          # MariaDB below.
+          - db: postgresql
+            out: postgresql-18
+            image: postgres:18
+            port: 5432
+            url: jdbc:postgresql://localhost:5432/postgres
+            user: postgres
+            verify: true
           - db: mysql
             image: mysql:8.4
             port: 3306
