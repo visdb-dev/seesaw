@@ -11,14 +11,18 @@ use them is in the javadoc and the READMEs:
 - **Library** (`dev.visdb.seesaw.datasources`, `.products`):
   `DbSupport` answers how a database differs from what JDBC promises;
   `DbSupportFactory` picks one by the connection's product name;
-  `DbSupportBase` holds the defaults; `H2DbSupport` is built in.
+  `DbSupportBase` holds the defaults; H2, HSQLDB, PostgreSQL, MySQL,
+  MariaDB and Oracle are built in, a `DbSupport` and its creator each.
 - **Tools** (`seesaw-tools`, checkout only): `DbSupportProbe` runs a fixed
   list of checks against a live database and writes `facts.json`, a
   Markdown report and a draft `DbSupport`. `DbSupportVerify` checks a
   `DbSupport`, or a creator, against a live database.
 - **Samples** (`contrib/dbsupport`, not published): a `DbSupport` and its
-  creator per database, unregistered, plus the saved probe results that
-  are their evidence.
+  creator for a database that isn't built in, unregistered, to copy from
+  GitHub, where one can appear between releases. Today only Derby, whose
+  driver can lose edits
+  ([#129](https://github.com/visdb-dev/seesaw/issues/129)). Also the saved
+  probe results, the evidence for the built-in classes and the samples.
 
 ## Database ids
 
@@ -34,27 +38,31 @@ the name varies by platform.
 `DbSupportFactory` looks in `SS/DbSupport/<exact product name>`, then
 `SS/DbSupport/<id>`, then `SS/DbSupport/any`. If no creator returns a
 `DbSupport`, it uses `DbSupportBase` and logs an ERROR that links to the
-samples README. The exact name comes first so an application can target
-one product precisely; the id catches the usual case; `any` lets an
-application handle everything itself. Whether the fallback should throw
+contrib/dbsupport README. The exact name comes first so an application can target
+one product precisely; the id catches the usual case; `any` is for
+a creator that reads the metadata itself, such as for a fork. A built-in
+creator returns null only for a database that isn't its own, so `any` isn't
+reached for a built-in database: an application replaces a built-in creator
+under `SS/DbSupport/<id>`, not under `any`. Whether the fallback should throw
 instead is [#116](https://github.com/visdb-dev/seesaw/issues/116).
 
 `position` only orders creators; the creator itself decides which
-versions it accepts. Ranges: an application below 1000, registered
-contrib creators 5000 to 6999, the built-in H2 creator unpositioned (so
-last).
+versions it accepts. Ranges: an application below 1000, creators from
+another jar 5000 to 6999, the built-in creators unpositioned (so
+last). A creator someone publishes in a jar of its own then beats the
+built-in one, and the application still beats both.
 
 ## What a creator does
 
 In order: identity (product, plus whatever tells look-alikes apart),
-version, driver, then return a `DbSupport` or null. Each sample has
+version, driver, then return a `DbSupport` or null. Each creator but H2's has
 `MINIMUM` (the vendor's documented floor), `OLDEST` and `NEWEST` (the
 range DbSupportVerify passed on). From `OLDEST` up it is used; between
 `MINIMUM` and `OLDEST` with a WARNING; below `MINIMUM` it throws.
 
 **SeeSaw doesn't run when it knows the results will be wrong.** A
 misconfigured driver (Oracle with `J2EE13Compliant` off) or a server
-too old for the sample is an ERROR, printed to stderr too, and an
+too old is an ERROR, printed to stderr too, and an
 `IllegalStateException`. SeeSaw never changes an application's driver
 settings and never works around them. Every such message says how to
 fix it and ends with a link to the README section that explains the fix.
@@ -104,9 +112,9 @@ probed yet ([#117](https://github.com/visdb-dev/seesaw/issues/117)).
 
 ## CI
 
-H2's contract test runs in every build. The embedded samples (HSQLDB,
-Derby) run in `dbsupport-embedded.yml`, weekly and on changes to the
-samples, tools or `datasources`. Server databases run in Docker in
+H2's and HSQLDB's contract tests run in every build. The Derby sample runs
+in `dbsupport-embedded.yml`, weekly and on changes to the
+sample, tools or `datasources`. Server databases run in Docker in
 `dbsupport-servers.yml`, weekly and on manual dispatch, never on pull
 requests, because they are slow.
 
@@ -118,7 +126,6 @@ Issues labeled `later`:
 - [#120](https://github.com/visdb-dev/seesaw/issues/120) DbSupport: a column's collation
 - [#121](https://github.com/visdb-dev/seesaw/issues/121) Application-side configuration for installation facts
 - [#122](https://github.com/visdb-dev/seesaw/issues/122) Publish seesaw-tools and contrib/dbsupport to Maven Central
-- [#123](https://github.com/visdb-dev/seesaw/issues/123) Registered creators in contrib/dbsupport
 - [#124](https://github.com/visdb-dev/seesaw/issues/124) DbSupport: type map hook
 - [#125](https://github.com/visdb-dev/seesaw/issues/125) INTERVAL and JSON columns
 - [#116](https://github.com/visdb-dev/seesaw/issues/116) DbSupportFactory: throw instead of falling back

@@ -11,7 +11,7 @@ body:
         run the probe suggests, into comments; an issue's text is limited to
         65,536 characters, too few for both files. How to run the tools:
         [seesaw-tools README](https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#sending-a-report).
-        A maintainer adds the `db:<id>` label and turns reports into sample updates.
+        A maintainer adds the `db:<id>` label and turns reports into updates of the built-in classes and samples.
   - type: dropdown
     id: database
     attributes:

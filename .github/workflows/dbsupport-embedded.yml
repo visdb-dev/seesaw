@@ -1,8 +1,8 @@
 name: DbSupport embedded samples
 
-# Runs DbSupportVerify's checks for the contrib/dbsupport samples against
-# their embedded databases (EmbeddedSamplesVerifyTest, DerbyRownumOrderTest;
-# JUnit tag dbsupport-embedded, left out of the normal build). Weekly, on
+# Runs DbSupportVerify's checks for the contrib/dbsupport Derby sample
+# against an embedded database (DerbyVerifyTest, DerbyRownumOrderTest; JUnit
+# tag dbsupport-embedded, left out of the normal build). Weekly, on
 # manual dispatch, and when a change touches the samples, the verifier, or
 # the library's DbSupport and ColumnInfo, any of which can break a sample.
 # Locally: mvn install -DskipTests; mvn -pl contrib/dbsupport verify -Pdbsupport-embedded
