@@ -41,6 +41,9 @@ import dev.visdb.seesaw.datasources.DbSupport;
  *     from the metadata itself, such as a fork that reports another product's
  *     name (CockroachDB reports "PostgreSQL").
  * </ol>
+ * To replace a built-in creator, register yours in its {@code <id>} folder;
+ * {@code any} isn't reached unless the built-in returns null.
+ * <p>
  * If no creator matches, the factory uses a plain {@link DbSupportBase}.
  * <p>
  * Register under the id. Use the exact product name only when it is plain
@@ -64,8 +67,11 @@ import dev.visdb.seesaw.datasources.DbSupport;
  *     A difference of a method or two is a constructor flag; a larger one is
  *     a subclass.
  * </ol>
- * A creator only selects; it does not run queries or set global state.
- * Returning null is always safe. The DbSupport may keep the version numbers
+ * A creator only selects; it does not set global state, or run queries
+ * other than one that tells a fork from its original, or checks a driver
+ * setting. Return null for a database it wasn't written for; throw
+ * IllegalStateException, after logging an ERROR that says what to do, for a
+ * server or driver setting SeeSaw would give wrong results with. The DbSupport may keep the version numbers
  * it was built for, but not the DatabaseMetaData, which belongs to the
  * connection.
  *
@@ -77,9 +83,9 @@ import dev.visdb.seesaw.datasources.DbSupport;
  * <thead><tr><th>Who<th>position</thead>
  * <tbody>
  * <tr><td>An application's own creator<td>below 1000
- * <tr><td>Contributed creators, version specific<td>5000 to 5999
- * <tr><td>Contributed creators, general<td>6000 to 6999
- * <tr><td>Built in, such as {@code H2DbSupportCreator}<td>none
+ * <tr><td>A creator from another jar, version specific<td>5000 to 5999
+ * <tr><td>A creator from another jar, general<td>6000 to 6999
+ * <tr><td>Built in, in the seesaw jar<td>none
  * </tbody>
  * </table>
  * Always give your creator a position below 1000; without one it ties with

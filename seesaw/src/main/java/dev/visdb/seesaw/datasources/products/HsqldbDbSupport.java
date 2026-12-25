@@ -8,22 +8,23 @@
  *
  * Contributor(s): Ernie Rael <errael@raelity.com>
  * ****************************************************************************/
-package dev.visdb.seesaw.contrib.dbsupport.samples.hsqldb;
+package dev.visdb.seesaw.datasources.products;
 
 import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.JDBCType;
 import java.util.Optional;
 
-import dev.visdb.seesaw.datasources.products.DbSupportBase;
-
 /**
- * DbSupport for HSQLDB, a sample; see
- * {@link dev.visdb.seesaw.contrib.dbsupport.samples} for what that means and
- * {@link HsqldbDbSupportCreator} for the versions it accepts.
+ * DbSupport for HSQLDB, built in; {@link HsqldbDbSupportCreator}
+ * says which versions it accepts. Before relying on it, read the
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#hsqldb">contrib/dbsupport
+ * README, Watch out for</a>, and run
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
+ * once at each site.
  * <p>
  * <b>Status.</b> Probed and verified on HSQL Database Engine 2.7.4 with its
- * own driver 2.7.4, JDK 21, 2026-12-12; facts in
+ * own driver 2.7.4, JDK 21, 2026-12-25; facts in
  * {@code contrib/dbsupport/probe-results/hsqldb/2.7.4_2.7.4.md}.
  * Every method here comes from that probe:
  * <ul>
@@ -40,18 +41,15 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * {@code columnInfo}, {@code emptyStringIsNull}, {@code parseDateTime} and
  * {@code resolveArrayElementType} (types such as "INTEGER ARRAY").
  * <p>
- * Known gaps: none found. DbSupportVerify also passes on 2.4.1 and 2.5.2,
+ * Known gaps: before 2.7.0, scrolling fails after an insert until the rows
+ * are read again; {@link DbOpsBase} does that
+ * (<a href="https://github.com/visdb-dev/seesaw/issues/142">issue 142</a>).
+ * DbSupportVerify also passes on 2.4.1 and 2.5.2,
  * with these facts; 2.3.6 fails java.time. Not checked: file and
  * server modes (the probe used an in-memory database), compatibility modes
  * such as {@code sql.syntax_ora}.
- * <p>
- * {@code final} because it is a sample: it may be moved to a registered
- * package, and this copy removed; see
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
- * From sample to registered creator</a>.
- * In your own copy, remove {@code final} if you want to extend it.
  */
-public final class HsqldbDbSupport extends DbSupportBase {
+public class HsqldbDbSupport extends DbSupportBase {
   /**
    * @param sharedConnection the application's shared connection
    */

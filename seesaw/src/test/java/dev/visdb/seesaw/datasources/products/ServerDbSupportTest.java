@@ -8,7 +8,7 @@
  *
  * Contributor(s): Ernie Rael <errael@raelity.com>
  * ****************************************************************************/
-package dev.visdb.seesaw.contrib.dbsupport.samples;
+package dev.visdb.seesaw.datasources.products;
 
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
@@ -21,27 +21,23 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import dev.visdb.seesaw.contrib.dbsupport.samples.mariadb.MariaDbDbSupport;
-import dev.visdb.seesaw.contrib.dbsupport.samples.mysql.MySqlDbSupport;
-import dev.visdb.seesaw.contrib.dbsupport.samples.oracle.OracleDbSupport;
-import dev.visdb.seesaw.contrib.dbsupport.samples.postgresql.PostgreSqlDbSupport;
 import dev.visdb.seesaw.datasources.ColumnInfo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The server samples' methods that need no server: MySQL column digits,
+ * The server databases' DbSupport methods that need no server: MySQL column digits,
  * Oracle date text, the row number queries. The servers themselves are
  * checked by DbSupportVerify in the weekly servers workflow.
  */
-class ServerSamplesUnitTest {
+class ServerDbSupportTest {
   /** OracleDbSupport's constructor checks the driver; this one passes. */
-  private static final Connection CONN = CreatorsTest.conn(null, CreatorsTest.TS);
+  private static final Connection CONN = BuiltInCreatorsTest.conn(null, BuiltInCreatorsTest.TS);
 
   /** Metadata for one column, as MySQL Connector/J reports it. */
   private static ResultSetMetaData column(int type, int precision, int scale) {
     return (ResultSetMetaData)Proxy.newProxyInstance(
-        ServerSamplesUnitTest.class.getClassLoader(),
+        ServerDbSupportTest.class.getClassLoader(),
         new Class<?>[] {ResultSetMetaData.class},
         (p, m, a) -> switch (m.getName()) {
           case "getColumnType" -> type;

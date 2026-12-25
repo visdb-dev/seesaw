@@ -55,7 +55,7 @@
       <artifactId>seesaw-tools</artifactId>
       <version>${revision}</version>
     </dependency>
-    <!-- The DbSupport samples, for verify -\-creator; see the README. -->
+    <!-- The DbSupport sample (Derby), for verify -\-creator; see the README. -->
     <dependency>
       <groupId>dev.visdb.seesaw.contrib</groupId>
       <artifactId>dbsupport</artifactId>

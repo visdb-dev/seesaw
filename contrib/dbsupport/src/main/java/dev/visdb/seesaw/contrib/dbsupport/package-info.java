@@ -11,20 +11,34 @@
 
 /**
  * Sample {@link dev.visdb.seesaw.datasources.DbSupport} classes for databases
- * SeeSaw doesn't support out of the box; start with the
+ * SeeSaw doesn't support out of the box, one package per database id; start
+ * with the
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md">contrib/dbsupport
- * README</a>, which lists each database and its status.
+ * README</a>, which lists each database, its status and what to watch out for.
  * <p>
- * <b>Registered and samples.</b> A registered DbSupport would live in
- * {@code dev.visdb.seesaw.contrib.dbsupport.<id>} with a
- * {@code @ServiceProvider} creator, so DbSupportFactory finds it. None is
- * registered yet. The samples, in
- * {@link dev.visdb.seesaw.contrib.dbsupport.samples
- * dev.visdb.seesaw.contrib.dbsupport.samples}{@code .<id>}, are not
- * registered; an application copies one, see below. {@code <id>} is the
- * database id from
+ * <b>The samples are provided as is, without warranty of any kind.</b>
+ * Each is checked only against the database and driver versions its class
+ * javadoc names, with
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#dbsupportverify">DbSupportVerify</a>;
+ * nothing else about them is tested. If one is wrong or untested for your
+ * version, send a DbSupportProbe report; see
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#sending-a-report">seesaw-tools
+ * README, Sending a report</a>.
+ * <p>
+ * The sample creators have no {@code @ServiceProvider}, so DbSupportFactory
+ * never picks them; an application copies one from
+ * <a href="https://github.com/visdb-dev/seesaw/tree/main/contrib/dbsupport/src/main/java/dev/visdb/seesaw/contrib/dbsupport">GitHub</a>
+ * and registers it. This jar isn't on Maven Central. New samples appear on
+ * GitHub, between releases of SeeSaw.
+ * <p>
+ * The sample classes are {@code final}: once a sample has proven itself it
+ * moves into the seesaw jar and is removed from here. In a copy,
+ * remove {@code final} if you want to extend it.
+ * <p>
+ * A sample for database id {@code <id>}, see
  * {@link dev.visdb.seesaw.datasources.products.DbSupportFactory#databaseId(String)
- * DbSupportFactory.databaseId}.
+ * DbSupportFactory.databaseId}, is in
+ * {@code dev.visdb.seesaw.contrib.dbsupport.<id>}.
  *
  * <table class="striped">
  * <caption>Embedded databases</caption>
@@ -34,10 +48,11 @@
  * <tbody>
  * <tr><td>H2</td><td>h2</td><td>built in:
  *     {@link dev.visdb.seesaw.datasources.products.H2DbSupport}</td></tr>
- * <tr><td>HSQLDB</td><td>hsqldb</td><td>sample:
- *     {@link dev.visdb.seesaw.contrib.dbsupport.samples.hsqldb.HsqldbDbSupport}</td></tr>
- * <tr><td>Apache Derby</td><td>derby</td><td>sample:
- *     {@link dev.visdb.seesaw.contrib.dbsupport.samples.derby.DerbyDbSupport}</td></tr>
+ * <tr><td>HSQLDB</td><td>hsqldb</td><td>built in:
+ *     {@link dev.visdb.seesaw.datasources.products.HsqldbDbSupport}</td></tr>
+ * <tr><td>Apache Derby</td><td>derby</td><td>sample, edits can be lost,
+ *     <a href="https://github.com/visdb-dev/seesaw/issues/129">issue 129</a>:
+ *     {@link dev.visdb.seesaw.contrib.dbsupport.derby.DerbyDbSupport}</td></tr>
  * <tr><td>SQLite</td><td>sqlite</td><td>not supported, the driver has no
  *     updatable result sets;
  *     <a href="https://github.com/visdb-dev/seesaw/issues/113">issue 113</a></td></tr>
@@ -53,15 +68,15 @@
  * <tr><th>Database</th><th>Id</th><th>Status</th></tr>
  * </thead>
  * <tbody>
- * <tr><td>PostgreSQL</td><td>postgresql</td><td>sample:
- *     {@link dev.visdb.seesaw.contrib.dbsupport.samples.postgresql.PostgreSqlDbSupport}</td></tr>
- * <tr><td>MySQL</td><td>mysql</td><td>sample:
- *     {@link dev.visdb.seesaw.contrib.dbsupport.samples.mysql.MySqlDbSupport}</td></tr>
- * <tr><td>MariaDB</td><td>mariadb</td><td>sample:
- *     {@link dev.visdb.seesaw.contrib.dbsupport.samples.mariadb.MariaDbDbSupport}</td></tr>
- * <tr><td>Oracle</td><td>oracle</td><td>sample, needs the driver setting
+ * <tr><td>PostgreSQL</td><td>postgresql</td><td>built in:
+ *     {@link dev.visdb.seesaw.datasources.products.PostgreSqlDbSupport}</td></tr>
+ * <tr><td>MySQL</td><td>mysql</td><td>built in:
+ *     {@link dev.visdb.seesaw.datasources.products.MySqlDbSupport}</td></tr>
+ * <tr><td>MariaDB</td><td>mariadb</td><td>built in:
+ *     {@link dev.visdb.seesaw.datasources.products.MariaDbDbSupport}</td></tr>
+ * <tr><td>Oracle</td><td>oracle</td><td>built in, needs the driver setting
  *     {@code oracle.jdbc.J2EE13Compliant=true}:
- *     {@link dev.visdb.seesaw.contrib.dbsupport.samples.oracle.OracleDbSupport}</td></tr>
+ *     {@link dev.visdb.seesaw.datasources.products.OracleDbSupport}</td></tr>
  * <tr><td>SQL Server</td><td>sqlserver</td><td>not supported, the driver
  *     refuses a scroll-insensitive updatable result set;
  *     <a href="https://github.com/visdb-dev/seesaw/issues/105">issue 105</a></td></tr>
@@ -76,18 +91,21 @@
  * <li>Copy the DbSupport class and its creator into the application.</li>
  * <li>Add the {@code @ServiceProvider} line that the creator's javadoc
  *     shows, with a position below 1000, so it is tried before any
- *     contrib or built-in creator.</li>
+ *     other creator.</li>
  * <li>Run DbSupportVerify with {@code --creator} once at each site, against
  *     the production database and driver; see
  *     <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#samples">seesaw-tools
  *     README, Samples</a>.</li>
  * </ol>
- * Each creator accepts its database from a minimum version upward, and
- * throws below it; see the
+ * To give other answers than a built-in class does, extend that class and
+ * register a creator for yours the same way.
+ * <p>
+ * Each creator, built in or sample, accepts its database from a minimum
+ * version upward, and throws below it; see the
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions">README,
  * Versions</a>.
  * <p>
- * <b>Evidence.</b> Each sample implements what
+ * <b>Evidence.</b> Each DbSupport, built in or sample, implements what
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md">DbSupportProbe</a>
  * found;
  * the saved results are in

@@ -104,7 +104,7 @@
     <!--        Demo -->
     <log4j.version>2.26.1</log4j.version>
     <h2.version>2.5.252</h2.version>
-    <!--        DbSupport samples and tools tests; seesaw-tools/work uses these too -->
+    <!--        DbSupport and tools tests; seesaw-tools/work uses these too -->
     <hsqldb.version>2.7.4</hsqldb.version>
     <!--        Derby 10.17 needs Java 21; see profile derby-jdk17 -->
     <derby.version>10.17.1.0</derby.version>

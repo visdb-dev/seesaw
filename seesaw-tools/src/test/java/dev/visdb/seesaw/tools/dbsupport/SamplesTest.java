@@ -18,12 +18,16 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.openide.util.lookup.Lookups;
+
+import dev.visdb.seesaw.datasources.products.DbSupportCreator;
+import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@link Samples} names every contrib/dbsupport sample's creator, and only
- * those.
+ * those; and the databases with a creator in the seesaw jar.
  */
 class SamplesTest {
   /** seesaw-tools runs its tests in its own directory. */
@@ -45,6 +49,20 @@ class SamplesTest {
     }
     assertThat(Samples.creator("h2")).isNull();
     assertThat(Samples.creator(null)).isNull();
+  }
+
+  /** H2's creator is registered under its product name, the others under their id. */
+  @Test
+  void matchesSeesawJar() {
+    for (String id : Samples.builtInIds()) {
+      assertThat(Samples.isBuiltIn(id)).as(id).isTrue();
+      assertThat(Lookups.forPath(DbSupportFactory.DBSUPPORT_PATH + (id.equals("h2") ? "H2" : id))
+                     .lookupAll(DbSupportCreator.class))
+          .as(id).anyMatch(c -> c.getClass().getPackage() == DbSupportFactory.class.getPackage());
+    }
+    for (String id : Samples.ids())
+      assertThat(Samples.isBuiltIn(id)).as(id).isFalse();
+    assertThat(Samples.isBuiltIn(null)).isFalse();
   }
 }
 // vi: sw=2 ts=8

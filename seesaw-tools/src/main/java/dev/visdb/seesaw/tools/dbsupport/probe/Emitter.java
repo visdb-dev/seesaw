@@ -426,7 +426,7 @@ public final class Emitter {
       body.append('\n').append(s.code());
     }
     StringBuilder sb = new StringBuilder();
-    sb.append("package dev.visdb.seesaw.contrib.dbsupport.samples.").append(id).append(";\n\n");
+    sb.append("package dev.visdb.seesaw.contrib.dbsupport.").append(id).append(";\n\n");
     String last = null;
     for (String imp : imports) {
       String group = imp.startsWith("java.") ? "java" : "other";
@@ -498,7 +498,7 @@ public final class Emitter {
         ? "\"" + id + "\".equals(DbSupportFactory.databaseId(dbMeta.getDatabaseProductName()))"
         : "\"" + product.replace("\"", "\\\"") + "\".equals(dbMeta.getDatabaseProductName())";
     return """
-        package dev.visdb.seesaw.contrib.dbsupport.samples.%1$s;
+        package dev.visdb.seesaw.contrib.dbsupport.%1$s;
 
         import java.sql.Connection;
         import java.sql.DatabaseMetaData;

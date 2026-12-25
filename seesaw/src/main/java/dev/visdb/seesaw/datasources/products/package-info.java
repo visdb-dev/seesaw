@@ -24,8 +24,12 @@
  * {@code DbSupportBase} with default behavior is used and an ERROR is logged
  * (issue <a href="https://github.com/visdb-dev/seesaw/issues/116">116</a> asks
  * whether that should throw instead).
- * H2 is supported out of the box ({@code H2DbSupport}). For PostgreSQL, MySQL,
- * MariaDB, Oracle, HSQLDB and Derby there are samples to copy; see the
+ * H2, HSQLDB, PostgreSQL, MySQL, MariaDB and Oracle are supported out of the
+ * box, from a minimum version upward; an older server, MySQL's driver on a
+ * MariaDB server, or Oracle's driver without a setting SeeSaw needs throws
+ * {@code IllegalStateException}, with a message that says what to do. For
+ * Derby there is a sample to copy. For versions, driver settings and what to
+ * watch out for with each database, see the
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md">contrib/dbsupport
  * README</a>.
  * <h2>Checking an installation</h2>
@@ -42,8 +46,8 @@
  * and register the creator with
  * {@code @ServiceProvider(path = "SS/DbSupport/<id>",
  * service = DbSupportCreator.class, position = 500)}; an application's creator
- * always takes a position below 1000. {@code H2DbSupportCreator} is the model to
- * copy, along with the samples. To write one for a new database, start with
+ * always takes a position below 1000. {@code PostgreSqlDbSupportCreator} is a
+ * good model. To write one for a new database, start with
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md">DbSupportProbe</a>,
  * which drafts it.
  * See {@code DbSupportCreator} for the lookup order, what a creator checks

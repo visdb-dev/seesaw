@@ -238,7 +238,7 @@ class DbSupportVerifyTest {
     assertThat(run(cat(conn, "--draft", probed.toString(), "--draft-unfinished", "--out",
                        v2.toString()))).isEqualTo(1);
     assertThat(Files.readString(v2.resolve("verify.md")))
-        .contains("Checking **dev.visdb.seesaw.contrib.dbsupport.samples.h2.H2DbSupport**",
+        .contains("Checking **dev.visdb.seesaw.contrib.dbsupport.h2.H2DbSupport**",
                   "UNFINISHED: [resolveArrayElementType]",
                   "| V2.intarr | resolveArrayElementType | FAIL |",
                   "| V1 | createRownumQuery | PASS |",

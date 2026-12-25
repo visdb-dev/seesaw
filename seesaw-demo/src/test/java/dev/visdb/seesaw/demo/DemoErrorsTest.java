@@ -206,7 +206,7 @@ class DemoErrorsTest {
           .hasMessageContaining("No DbSupport for NoSuchDB (id unknown)")
           .hasMessageContaining("row numbers")
           .hasMessageContaining("--allow-dbsupport-base")
-          .hasMessageContaining(DemoDbSupport.SAMPLES_README);
+          .hasMessageContaining(DemoDbSupport.DBSUPPORT_README);
     } finally {
       DbSupportFactory.setDbSupportGlobalOption(DriverManager.getConnection("jdbc:h2:mem:e7x"));
     }

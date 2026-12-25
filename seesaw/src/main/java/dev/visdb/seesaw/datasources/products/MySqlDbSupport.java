@@ -8,7 +8,7 @@
  *
  * Contributor(s): Ernie Rael <errael@raelity.com>
  * ****************************************************************************/
-package dev.visdb.seesaw.contrib.dbsupport.samples.mysql;
+package dev.visdb.seesaw.datasources.products;
 
 import java.math.RoundingMode;
 import java.sql.Connection;
@@ -21,17 +21,19 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import dev.visdb.seesaw.datasources.ColumnInfo;
 import dev.visdb.seesaw.datasources.EndOfDay;
-import dev.visdb.seesaw.datasources.products.DbSupportBase;
 
 import static java.lang.System.Logger.Level.WARNING;
 
 /**
- * DbSupport for MySQL, a sample; see
- * {@link dev.visdb.seesaw.contrib.dbsupport.samples} for what that means and
- * {@link MySqlDbSupportCreator} for the versions it accepts.
+ * DbSupport for MySQL, built in; {@link MySqlDbSupportCreator}
+ * says which versions it accepts. Before relying on it, read the
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#mysql">contrib/dbsupport
+ * README, Watch out for</a>, and run
+ * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
+ * once at each site.
  * <p>
  * <b>Status.</b> Probed and verified on MySQL 8.4.13 with MySQL Connector/J
- * 26.10.0, JDK 21, 2026-12-12, and on 8.0.46, which gave the same probe
+ * 26.10.0, JDK 21, 2026-12-25, and on 8.0.46, which gave the same probe
  * facts; in {@code contrib/dbsupport/probe-results/mysql/}.
  * Every method here comes from that probe:
  * <ul>
@@ -60,14 +62,8 @@ import static java.lang.System.Logger.Level.WARNING;
  * see {@code RowSetOps.unheldText}. To read zero dates as plain nulls
  * instead, add {@code zeroDateTimeBehavior=CONVERT_TO_NULL} to the JDBC URL;
  * then SeeSaw can't tell them from NULL.
- * <p>
- * {@code final} because it is a sample: it may be moved to a registered
- * package, and this copy removed; see
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/CONTRIBUTING.md#from-sample-to-registered-creator">CONTRIBUTING.md,
- * From sample to registered creator</a>.
- * In your own copy, remove {@code final} if you want to extend it.
  */
-public final class MySqlDbSupport extends DbSupportBase {
+public class MySqlDbSupport extends DbSupportBase {
   private static final System.Logger logger
       = System.getLogger(MySqlDbSupport.class.getName());
 
