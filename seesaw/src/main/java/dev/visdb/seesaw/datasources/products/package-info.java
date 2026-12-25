@@ -35,7 +35,7 @@
  * </thead>
  * <tbody>
  * <tr><td>H2</td><td>h2</td><td>{@link H2DbSupport}</td>
- *     <td>any</td><td>2.5.252</td><td>its own, 2.5.252</td><td></td></tr>
+ *     <td>any</td><td>2.5.252 and 2.6.260</td><td>its own</td><td></td></tr>
  * <tr><td>HSQLDB</td><td>hsqldb</td><td>{@link HsqldbDbSupport}</td>
  *     <td>{@value HsqldbDbSupportCreator#MINIMUM_MAJOR}.{@value HsqldbDbSupportCreator#MINIMUM_MINOR}</td>
  *     <td>{@value HsqldbDbSupportCreator#OLDEST_MAJOR}.{@value HsqldbDbSupportCreator#OLDEST_MINOR}
@@ -58,7 +58,7 @@
  *     <td>{@value MariaDbDbSupportCreator#MINIMUM_MAJOR}.{@value MariaDbDbSupportCreator#MINIMUM_MINOR}</td>
  *     <td>{@value MariaDbDbSupportCreator#OLDEST_MAJOR}.{@value MariaDbDbSupportCreator#OLDEST_MINOR}
  *     to {@value MariaDbDbSupportCreator#NEWEST_MAJOR}.{@value MariaDbDbSupportCreator#NEWEST_MINOR}</td>
- *     <td>MariaDB Connector/J 3.5.11</td>
+ *     <td>MariaDB Connector/J 4.0.0, 3.5.11</td>
  *     <td><a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#mariadb">what to watch out for</a></td></tr>
  * <tr><td>Oracle</td><td>oracle</td><td>{@link OracleDbSupport}</td>
  *     <td>{@value OracleDbSupportCreator#MINIMUM_MAJOR}.{@value OracleDbSupportCreator#MINIMUM_MINOR}</td>

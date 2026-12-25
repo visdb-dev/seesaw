@@ -28,7 +28,7 @@ class AttentionTest {
 
   /** The saved result for the database's newest version, as the README table lists. */
   private static final Map<String, String> NEWEST = Map.of(
-      "postgresql", "17.12_42.7.15", "h2", "2.5.252_2.5.252",
+      "postgresql", "18.7_42.7.15", "h2", "2.6.260_2.6.260",
       "sqlserver", "16.00.4335_13.6.3.0", "mysql", "8.4.13_26.10.0",
       "oracle", "23.26.4.0.0_23.26.4.0.0");
 

@@ -23,10 +23,9 @@ import java.util.Optional;
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
  * once at each site.
  * <p>
- * <b>Status.</b> Probed and verified on MariaDB 11.4.14 with MariaDB
- * Connector/J 3.5.11, JDK 21, 2026-12-25; on 10.6.28, which gave the
- * same probe facts; and on 12.3.4 (LTS), Connector/J 3.5.11, JDK 27,
- * 2026-12-21, same facts again; in
+ * <b>Status.</b> Probed and verified on MariaDB 12.3.4, 11.4.14 and 10.6.28,
+ * each with MariaDB Connector/J 4.0.0 and 3.5.11, 2026-12-25 (12.3.4 with
+ * 3.5.11: 2026-12-21), with the same probe facts; in
  * {@code contrib/dbsupport/probe-results/mariadb/}.
  * Every method here comes from that probe:
  * <ul>

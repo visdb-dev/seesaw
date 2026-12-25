@@ -20,9 +20,9 @@ import dev.visdb.seesaw.datasources.EndOfDay;
 /**
  * DbSupport for H2, built in; {@link H2DbSupportCreator} accepts any version.
  * <p>
- * <b>Status.</b> Probed and verified on H2 2.5.252 with its own driver, the
- * version SeeSaw's tests use; facts in
- * {@code contrib/dbsupport/probe-results/h2/2.5.252_2.5.252.md}. Other versions
+ * <b>Status.</b> Probed and verified on H2 2.6.260, the version SeeSaw's
+ * tests use, and 2.5.252, each with its own driver; the facts are the same, in
+ * {@code contrib/dbsupport/probe-results/h2/}. Other versions
  * aren't checked; run
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
  * once at each site.
@@ -79,7 +79,7 @@ public class H2DbSupport extends DbSupportBase {
 
   /**
    * H2 rounds half up: DECIMAL, NUMERIC, TIME and TIMESTAMP; probed on
-   * H2 2.5.252. At the end of the day, see
+   * H2 2.5.252 and 2.6.260. At the end of the day, see
    * {@link #endOfDayRounding(JDBCType)}.
    */
   @Override
@@ -93,7 +93,7 @@ public class H2DbSupport extends DbSupportBase {
   /**
    * A TIME that would round up to the next day is clamped, 23:59:59.96 in
    * a TIME(1) is 23:59:59.9; a TIMESTAMP carries into the next day.
-   * Probed on H2 2.5.252.
+   * Probed on H2 2.5.252 and 2.6.260.
    */
   @Override
   public Optional<EndOfDay> endOfDayRounding(JDBCType type) {
