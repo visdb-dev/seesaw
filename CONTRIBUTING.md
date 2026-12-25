@@ -76,7 +76,7 @@ includes, in its description:
   [contrib/dbsupport/probe-results/&lt;id&gt;/](contrib/dbsupport/probe-results/)
   (DbSupportProbe `--save-to` writes it there);
 - the output of `DbSupportVerify --creator <your creator>` for each
-  version claimed: every check passes, or is not applicable;
+  version claimed: every check passes, is an ISSUE or is not applicable;
 - the database and driver versions, and any driver settings needed.
 
 Reviewers check the creator against this list. The existing samples

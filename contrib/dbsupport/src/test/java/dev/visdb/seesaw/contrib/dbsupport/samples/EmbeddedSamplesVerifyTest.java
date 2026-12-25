@@ -13,6 +13,7 @@ package dev.visdb.seesaw.contrib.dbsupport.samples;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import dev.visdb.seesaw.contrib.dbsupport.samples.derby.DerbyDbSupportCreator;
 import dev.visdb.seesaw.contrib.dbsupport.samples.hsqldb.HsqldbDbSupportCreator;
 import dev.visdb.seesaw.datasources.DbSupport;
 import dev.visdb.seesaw.datasources.products.DbSupportCreator;
+import dev.visdb.seesaw.tools.dbsupport.Connect;
 import dev.visdb.seesaw.tools.dbsupport.verify.Verifier;
 import dev.visdb.seesaw.tools.dbsupport.verify.Verifier.Result;
 import dev.visdb.seesaw.tools.dbsupport.verify.Verifier.Status;
@@ -34,13 +36,19 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @Tag("dbsupport-embedded")
 class EmbeddedSamplesVerifyTest {
-  private static List<Result> verify(String url, DbSupportCreator creator) throws Exception {
+  private static List<Result> verify(String url, DbSupportCreator creator,
+                                     Set<String> knownFailures) throws Exception {
     try (Connection conn = DriverManager.getConnection(url)) {
       DbSupport sup = creator.create(conn, conn.getMetaData());
       assertThat(sup).as(creator.getClass().getSimpleName() + " accepts " + url).isNotNull();
-      List<Result> results = Verifier.run(conn, sup);
-      for (Result r : results)
-        assertThat(r.status()).as(r.toString()).isIn(Status.PASS, Status.NA);
+      List<Result> results = Verifier.run(conn, sup, Connect.of(url, null, null));
+      for (Result r : results) {
+        if (knownFailures.contains(r.id()))
+          assertThat(r.status()).as("known failure fixed? remove it: " + r)
+              .isEqualTo(Status.FAIL);
+        else
+          assertThat(r.status()).as(r.toString()).isIn(Status.PASS, Status.NA);
+      }
       return results;
     }
   }
@@ -53,15 +61,23 @@ class EmbeddedSamplesVerifyTest {
 
   @Test
   void hsqldb() throws Exception {
-    List<Result> results = verify("jdbc:hsqldb:mem:samples", new HsqldbDbSupportCreator());
-    passes(results, "V1", "V3.DECIMAL", "V3.TIME", "V3.TIMESTAMP", "V4", "V2.intarr");
+    List<Result> results = verify("jdbc:hsqldb:mem:samples", new HsqldbDbSupportCreator(), Set.of());
+    passes(results, "V1", "V3.DECIMAL", "V3.TIME", "V3.TIMESTAMP", "V4", "V2.intarr",
+           "V10.updateRow", "V10.insertRow", "V10.deleteRow", "V10.getRow", "V11", "V12", "V13");
   }
 
+  /**
+   * Derby doesn't commit a row changed through a result set, getRow is 0
+   * after another query, and refreshRow isn't implemented; see
+   * https://github.com/visdb-dev/seesaw/issues/129.
+   */
   @Test
   void derby() throws Exception {
     List<Result> results = verify("jdbc:derby:memory:samples;create=true",
-                                  new DerbyDbSupportCreator());
-    passes(results, "V1", "V3.DECIMAL");
+                                  new DerbyDbSupportCreator(),
+                                  Set.of("V10.updateRow", "V10.insertRow", "V10.deleteRow",
+                                         "V10.getRow", "V11"));
+    passes(results, "V1", "V3.DECIMAL", "V12", "V13");
   }
 }
 // vi: sw=2 ts=8

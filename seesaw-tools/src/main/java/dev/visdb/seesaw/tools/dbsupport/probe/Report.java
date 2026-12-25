@@ -29,6 +29,11 @@ public final class Report {
 
   /** What a check's facts mean, where the ids don't say it. */
   private static final Map<String, String> EXPLAIN = Map.of(
+      "P11", "What the driver does when a row is changed through a result set with auto"
+             + " commit on. `commit.*`: does another connection see the change at once?"
+             + " `key.lookup`: the names the result set's metadata gives, the key columns"
+             + " getPrimaryKeys finds with them, as SeeSaw looks, and with a null catalog and"
+             + " schema. `row.inserted`: where the new row is before the query runs again.",
       "P9", "`metadata.reported`: what the driver's DatabaseMetaData methods return, at"
             + " run time, for a scroll insensitive result set. `metadata.observed`: what"
             + " such a result set did when the probe updated, inserted and deleted rows.");
@@ -57,6 +62,13 @@ public final class Report {
     {"rowset.updatableWithoutKey", "Updatable without a primary key"},
     {"resultset.scrollInsensitiveUpdatable", "Scroll insensitive, updatable result sets"},
     {"rowset.jdbcRowSetWorks", "JdbcRowSet works with this driver"},
+    {"commit.updateRow", "updateRow() with auto commit on"},
+    {"commit.insertRow", "insertRow() with auto commit on"},
+    {"commit.deleteRow", "deleteRow() with auto commit on"},
+    {"getRow.afterQuery", "getRow() after another query on the connection"},
+    {"row.cancel", "Canceling an edit"},
+    {"key.found", "Primary key found as SeeSaw looks it up"},
+    {"row.inserted", "An inserted row is"},
     {"rownum.unorderedRepeatable", "Unordered query repeats its order"},
     {"seesaw.dbSupport", "DbSupport chosen today"},
   };

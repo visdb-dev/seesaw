@@ -19,6 +19,7 @@ import dev.visdb.seesaw.tools.dbsupport.DriverAdvice;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables.ArrayCase;
 import dev.visdb.seesaw.tools.dbsupport.Unsupported;
+import dev.visdb.seesaw.tools.dbsupport.probe.checks.RowUpdates;
 
 /**
  * What a probe found that needs a person: a DbSupport method the probe
@@ -123,7 +124,41 @@ public final class Attention {
                      "getObject returns vendor classes, such as " + first
                      + (advice != null ? "; " + advice : "")));
     }
+    rowUpdates(f, l);
     return l;
+  }
+
+  /** P11's items; a file from before P11 has none of its facts. */
+  private static void rowUpdates(Facts f, List<Item> l) {
+    List<String> bad = new ArrayList<>();
+    for (RowUpdates.Change c : RowUpdates.Change.values()) {
+      String s = f.str("commit." + c.method());
+      if (s != null && !s.equals(RowUpdates.COMMITTED) && !s.startsWith("n/a"))
+        bad.add(c.method() + "() " + s);
+    }
+    if (!bad.isEmpty())
+      l.add(new Item("P11", "Changes not committed",
+                     "with auto commit on, " + String.join("; ", bad)
+                     + "; edits can be lost, as in " + RowUpdates.COMMIT_ISSUE));
+    String row = f.str("getRow.afterQuery");
+    if (row != null && !row.equals(RowUpdates.UNCHANGED))
+      l.add(new Item("P11", "Changes not committed",
+                     "after another query on the connection getRow() is " + row
+                     + "; SeeSaw takes 0 for no row, " + RowUpdates.COMMIT_ISSUE));
+    String cancel = f.str("row.cancel");
+    if (cancel != null && !cancel.equals(RowUpdates.RESTORED))
+      l.add(new Item("P11", "Cancel an edit",
+                     "cancelRowUpdates() and refreshRow() don't restore the row: " + cancel));
+    if (Boolean.FALSE.equals(f.get("key.found")))
+      l.add(new Item("P11", "Primary key",
+                     "SeeSaw doesn't find a table's primary key, so key fields can be edited; "
+                     + RowUpdates.KEY_ISSUE));
+    String inserted = f.str("row.inserted");
+    if (inserted != null && !inserted.equals(RowUpdates.LAST)
+        && !inserted.equals(RowUpdates.NOT_VISIBLE))
+      l.add(new Item("P11", "Inserted row",
+                     "an inserted row is " + inserted + ", not last, where SeeSaw looks; "
+                     + RowUpdates.INSERT_ISSUE));
   }
 
   /**

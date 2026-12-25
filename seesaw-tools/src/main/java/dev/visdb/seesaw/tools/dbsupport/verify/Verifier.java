@@ -34,13 +34,17 @@ import dev.visdb.seesaw.datasources.ColumnInfo;
 import dev.visdb.seesaw.datasources.DbSupport;
 import dev.visdb.seesaw.datasources.EndOfDay;
 import dev.visdb.seesaw.datasources.products.DbSupportFactory;
+import dev.visdb.seesaw.tools.dbsupport.Connect;
 import dev.visdb.seesaw.tools.dbsupport.DriverAdvice;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables;
 import dev.visdb.seesaw.tools.dbsupport.ProbeTables.ArrayCase;
 import dev.visdb.seesaw.tools.dbsupport.SqlErrors;
 import dev.visdb.seesaw.tools.dbsupport.ToolLog;
+import dev.visdb.seesaw.tools.dbsupport.probe.Attention;
 import dev.visdb.seesaw.tools.dbsupport.probe.ProbeContext;
 import dev.visdb.seesaw.tools.dbsupport.probe.checks.Midnight;
+import dev.visdb.seesaw.tools.dbsupport.probe.checks.RowUpdates;
+import dev.visdb.seesaw.tools.dbsupport.probe.checks.RowUpdates.Change;
 
 /**
  * Check a DbSupport's answers against the database. Every check runs; a
@@ -57,6 +61,11 @@ public final class Verifier {
     PASS,
     /** it doesn't */
     FAIL,
+    /**
+     * a known problem in SeeSaw itself, with an open issue; the
+     * DbSupport can't fix it, so it doesn't count as a failure
+     */
+    ISSUE,
     /** the database can't run the check, or the DbSupport doesn't answer */
     NA
   }
@@ -81,19 +90,35 @@ public final class Verifier {
   }
 
   /**
-   * Create the tables, run every check, drop the tables.
+   * Create the tables, run every check, drop the tables. V10's commit
+   * checks need a second connection, so they're n/a; see
+   * {@link #run(Connection, DbSupport, Connect)}.
    * @param conn connection, in auto commit mode
    * @param dbSupport the DbSupport to check
    * @return the results
    * @throws SQLException if the metadata can't be read
    */
   public static List<Result> run(Connection conn, DbSupport dbSupport) throws SQLException {
+    return run(conn, dbSupport, (Connect)null);
+  }
+
+  /**
+   * Create the tables, run every check, drop the tables.
+   * @param conn connection, in auto commit mode
+   * @param dbSupport the DbSupport to check
+   * @param connect how to open a second connection to the same database,
+   *        or null
+   * @return the results
+   * @throws SQLException if the metadata can't be read
+   */
+  public static List<Result> run(Connection conn, DbSupport dbSupport, Connect connect)
+      throws SQLException {
     String dbId = DbSupportFactory.databaseId(conn.getMetaData().getDatabaseProductName());
     try (ToolLog log = new ToolLog(null, null, false)) {
       ProbeTables tables = new ProbeTables(conn, dbId, log);
       tables.create();
       try {
-        return run(conn, dbSupport, tables, log);
+        return run(conn, dbSupport, connect, tables, log);
       } finally {
         tables.dropAll(false);
       }
@@ -106,19 +131,20 @@ public final class Verifier {
    * Run every check with tables that are ready.
    * @param conn connection, in auto commit mode
    * @param dbSupport the DbSupport to check
+   * @param connect how to open a second connection, or null
    * @param tables the tables
    * @param log the log
    * @return the results
    */
-  public static List<Result> run(Connection conn, DbSupport dbSupport, ProbeTables tables,
-                                 ToolLog log) {
+  public static List<Result> run(Connection conn, DbSupport dbSupport, Connect connect,
+                                 ProbeTables tables, ToolLog log) {
     String dbId = null;
     try {
       dbId = DbSupportFactory.databaseId(conn.getMetaData().getDatabaseProductName());
     } catch (SQLException ex) {
       // no id
     }
-    Verifier v = new Verifier(new ProbeContext(conn, null, dbId, tables, log), dbSupport);
+    Verifier v = new Verifier(new ProbeContext(conn, connect, dbId, tables, log), dbSupport);
     v.check("V1", "createRownumQuery", v::rownum);
     v.check("V2", "resolveArrayElementType", v::arrays);
     v.check("V3", "fractionRounding", v::rounding);
@@ -128,6 +154,11 @@ public final class Verifier {
     v.check("V7", "columnInfo", v::columnInfo);
     v.check("V8", "getObject", v::standardClasses);
     v.check("V9", "endOfDayRounding", v::endOfDay);
+    v.check("V10", "commit", v::commit);
+    v.check("V11", "cancelRowUpdates", v::cancel);
+    v.check("V12", "getPrimaryKeys", v::primaryKey);
+    v.check("V13", "insertRow", v::insertedRow);
+    tables.fillRows();
     return v.results;
   }
 
@@ -603,6 +634,118 @@ public final class Verifier {
     EndOfDay stored = Midnight.endOfDay(fact);
     add(id, method, stored == claim.get() ? Status.PASS : Status.FAIL,
         "claims " + claim.get() + "; " + value + " " + fact);
+  }
+
+  // ---------------------------------------------------------------- V10
+
+  /** True, and an n/a result, if the driver's result sets can't do V10 to V13. */
+  private boolean cantUpdateRows(String id, String method) throws SQLException {
+    String why = RowUpdates.notApplicable(ctx);
+    if (why != null)
+      add(id, method, Status.NA, why);
+    return why != null;
+  }
+
+  /**
+   * With auto commit on, another connection sees a change made through a
+   * result set at once; and getRow survives another query. This checks the
+   * driver, not the DbSupport.
+   */
+  private void commit(String id, String method) throws SQLException {
+    if (cantUpdateRows(id, method))
+      return;
+    String noOther = null;
+    try {
+      RowUpdates.other(ctx).close();
+    } catch (SQLException ex) {
+      ctx.log().error("second connection", ex);
+      noOther = "no second connection that sees the tables: " + SqlErrors.oneLine(ex);
+    }
+    for (Change c : Change.values()) {
+      if (noOther != null) {
+        add(id + "." + c.method(), c.method(), Status.NA, noOther);
+        continue;
+      }
+      driverCase(id + "." + c.method(), c.method(), "auto commit on: ", RowUpdates.COMMITTED,
+                 "; edits can be lost, see " + RowUpdates.COMMIT_ISSUE,
+                 () -> RowUpdates.commit(ctx, c));
+    }
+    driverCase(id + ".getRow", "getRow", "auto commit on, after another query: ",
+               RowUpdates.UNCHANGED,
+               "; SeeSaw takes 0 for no row and writes nothing, see " + RowUpdates.COMMIT_ISSUE,
+               () -> RowUpdates.getRowAfterQuery(ctx));
+  }
+
+  private interface DriverFact {
+    String get() throws SQLException;
+  }
+
+  /** Pass if the fact is the right one; an exception fails this case only. */
+  private void driverCase(String id, String method, String label, String right, String advice,
+                          DriverFact fact) {
+    String got;
+    try {
+      got = fact.get();
+    } catch (SQLException | RuntimeException ex) {
+      ctx.log().error(id + " " + method, ex);
+      got = SqlErrors.oneLine(ex);
+    }
+    boolean ok = right.equals(got);
+    add(id, method, ok ? Status.PASS : Status.FAIL, label + got + (ok ? "" : advice));
+  }
+
+  // ---------------------------------------------------------------- V11
+
+  /** SeeSaw's undo: cancelRowUpdates and refreshRow give the stored value. */
+  private void cancel(String id, String method) throws SQLException {
+    if (cantUpdateRows(id, method))
+      return;
+    driverCase(id, method, "then refreshRow: ", RowUpdates.RESTORED,
+               "; SeeSaw's undo doesn't work, see " + Attention.README_URL + "#fix-cancel-an-edit",
+               () -> RowUpdates.cancel(ctx));
+  }
+
+  // ---------------------------------------------------------------- V12
+
+  /**
+   * The primary key, looked up as SeeSaw does. An ISSUE, not a failure:
+   * SeeSaw's lookup is what needs work.
+   */
+  private void primaryKey(String id, String method) throws SQLException {
+    if (cantUpdateRows(id, method))
+      return;
+    RowUpdates.Key key = RowUpdates.primaryKey(ctx);
+    if (key.found())
+      add(id, method, Status.PASS, key.names() + ": " + key.columns());
+    else
+      add(id, method, Status.ISSUE, "the driver gives " + key.names() + "; with those SeeSaw"
+          + " finds " + (key.columns().isEmpty() ? "no key" : key.columns())
+          + ", so key fields can be edited, see " + RowUpdates.KEY_ISSUE);
+  }
+
+  // ---------------------------------------------------------------- V13
+
+  /**
+   * Where an inserted row is before the query runs again; SeeSaw goes to
+   * the last row. Not visible passes if the metadata says so, because
+   * DbOpsBase then runs the query again. An ISSUE, not a failure: SeeSaw
+   * should look for the row.
+   */
+  private void insertedRow(String id, String method) throws SQLException {
+    if (cantUpdateRows(id, method))
+      return;
+    String where = RowUpdates.insertedRow(ctx);
+    boolean claimsVisible = ctx.conn().getMetaData()
+        .ownInsertsAreVisible(ResultSet.TYPE_SCROLL_INSENSITIVE);
+    String detail = "an inserted row is " + where + "; ownInsertsAreVisible is " + claimsVisible;
+    if (where.equals(RowUpdates.LAST))
+      add(id, method, Status.PASS, detail);
+    else if (where.equals(RowUpdates.NOT_VISIBLE) && !claimsVisible)
+      add(id, method, Status.PASS, detail + ", so DbOpsBase runs the query again");
+    else
+      add(id, method, Status.ISSUE, detail + "; SeeSaw goes to the last row"
+          + (claimsVisible ? "" : ", which goes wrong unless DbOps runs the query again")
+          + ", see " + RowUpdates.INSERT_ISSUE);
   }
 }
 // vi: sw=2 ts=8
