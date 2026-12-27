@@ -287,6 +287,45 @@ public interface DbSupport {
   }
 
   /**
+   * The table and column in the database that a result set's column comes
+   * from; used to find primary key columns.
+   * <p>
+   * This default uses the standard metadata. Override it if the driver's
+   * standard metadata leaves something out that the driver can give in
+   * another way, as with PostgreSQL. If the driver can't give the table at
+   * all, override {@link #reportsTableNames()} instead.
+   *
+   * @param md metadata
+   * @param column column, starting at 1
+   * @return the table and column; empty if the column doesn't come from a
+   *         table, such as {@code COUNT(*)}
+   * @throws SQLException
+   */
+  default Optional<TableColumn> tableColumn(ResultSetMetaData md, int column)
+      throws SQLException {
+    String table = md.getTableName(column);
+    if (table == null || table.isEmpty())
+      return Optional.empty();
+    String catalog = md.getCatalogName(column);
+    String schema = md.getSchemaName(column);
+    return Optional.of(new TableColumn(catalog == null || catalog.isEmpty() ? null : catalog,
+                                       schema == null || schema.isEmpty() ? null : schema,
+                                       table, md.getColumnName(column)));
+  }
+
+  /**
+   * Whether {@link #tableColumn(ResultSetMetaData, int)} can say which table
+   * a column comes from. If false, an application must give the table's name to
+   * {@link dev.visdb.seesaw.navigate.RowsModel#create(javax.sql.RowSet, DbOps, String)
+   * RowsModel.create}.
+   *
+   * @return this default is true
+   */
+  default boolean reportsTableNames() {
+    return true;
+  }
+
+  /**
    * Whether the driver handles java.time, JDBC 4.2: LocalDate, LocalTime
    * and LocalDateTime in {@code getObject(int, Class)} and
    * {@code updateObject}. If false, SeeSaw writes java.sql Date, Time and

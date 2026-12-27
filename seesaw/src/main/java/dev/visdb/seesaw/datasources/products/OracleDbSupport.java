@@ -64,14 +64,42 @@ import static java.lang.System.Logger.Level.WARNING;
  *     as NULL.</li>
  * <li>{@link #parseDateTime parseDateTime}: a DATE's text has a time,
  *     {@code 2026-11-23 00:00:00}.</li>
+ * <li>{@link #reportsTableNames reportsTableNames}: false, see below.</li>
  * </ul>
  * Defaults: {@code columnType}, so a DATE, which holds a time, is the
  * TIMESTAMP the driver reports and NUMBER columns are NUMERIC;
  * {@code supportsJavaTime}, {@code columnInfo}.
  * <p>
- * Known gaps, both in SeeSaw: key columns stay editable
- * (<a href="https://github.com/visdb-dev/seesaw/issues/141">issue 141</a>),
- * and after an insert SeeSaw goes to the wrong row
+ * <b>Table names.</b> Oracle's driver doesn't report which table a column
+ * comes from, see {@link #reportsTableNames()}, so SeeSaw can't find the
+ * primary key by itself. An application must give the table's name:
+ * {@snippet lang="java":
+ * RowsModel.create(rowSet, dbOps, "part_data");
+ * }
+ * The {@code create} and {@code setRowSet} without a table name throw. With
+ * the name, SeeSaw finds the key's columns in the query by their names, and
+ * that can go wrong, see
+ * <a href="https://github.com/visdb-dev/seesaw/issues/153">issue 153</a>:
+ * <ul>
+ * <li>A key column renamed with {@code AS} is missed, and its field can be
+ *     edited. Don't rename it.</li>
+ * <li>In a join, only the given table's key is found. The other tables' key
+ *     columns can be edited; don't bind them to fields that can be
+ *     edited.</li>
+ * <li>In a join, a column of the other table with the same name as a key
+ *     column is taken for a key column, and its field is disabled. In
+ *     {@snippet :
+ *     SELECT o.order_id, l.order_id, l.quantity
+ *     FROM orders o JOIN order_line l ON l.order_id = o.order_id
+ *     }
+ *     with the table name {@code "orders"}, both {@code order_id} columns are
+ *     disabled. Rename the other column, {@code l.order_id AS line_order}.</li>
+ * <li>The name can't be a synonym; give the table, {@code "OWNER.TABLE"}.</li>
+ * </ul>
+ * See {@link dev.visdb.seesaw.navigate.RowsModel#create(javax.sql.RowSet,
+ * dev.visdb.seesaw.datasources.DbOps, String) RowsModel.create}.
+ * <p>
+ * Known gap, in SeeSaw: after an insert SeeSaw goes to the wrong row
  * (<a href="https://github.com/visdb-dev/seesaw/issues/142">issue 142</a>).
  * Not checked: TIMESTAMP WITH (LOCAL) TIME ZONE,
  * Oracle versions before 18.
@@ -129,6 +157,16 @@ public class OracleDbSupport extends DbSupportBase {
                  + " or the connection property oracle.jdbc.J2EE13Compliant=true. See "
                  + README;
     throw CreatorChecks.fail(logger, msg);
+  }
+
+  /**
+   * The driver's metadata has an empty catalog, schema and table for every
+   * column, and no other way to get them.
+   * @return false
+   */
+  @Override
+  public boolean reportsTableNames() {
+    return false;
   }
 
   /**

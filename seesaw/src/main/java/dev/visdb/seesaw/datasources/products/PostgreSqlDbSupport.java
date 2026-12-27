@@ -10,12 +10,16 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.datasources.products;
 
+import java.lang.reflect.InvocationTargetException;
 import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.JDBCType;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
 import java.util.Optional;
 
 import dev.visdb.seesaw.datasources.EndOfDay;
+import dev.visdb.seesaw.datasources.TableColumn;
 
 /**
  * DbSupport for PostgreSQL, built in; {@link PostgreSqlDbSupportCreator}
@@ -38,6 +42,9 @@ import dev.visdb.seesaw.datasources.EndOfDay;
  * <li>{@link #endOfDayRounding endOfDayRounding}: a TIME that rounds up
  *     past 23:59:59 becomes 24:00:00; a TIMESTAMP becomes midnight of the
  *     next day.</li>
+ * <li>{@link #tableColumn tableColumn}: the schema, table and column come
+ *     from the driver's own metadata; the standard metadata has no schema,
+ *     and the column's label in place of its name.</li>
  * </ul>
  * Defaults, because the probe found nothing to change:
  * {@code supportsJavaTime}, {@code columnType}, {@code columnInfo},
@@ -45,9 +52,7 @@ import dev.visdb.seesaw.datasources.EndOfDay;
  * {@code resolveArrayElementType}.
  * <p>
  * Known gaps: a TIME of 24:00:00, which java.time can't hold, reads as null,
- * with a warning in the field (<a href="https://github.com/visdb-dev/seesaw/issues/110">issue 110</a>);
- * key columns stay editable, a problem in SeeSaw
- * (<a href="https://github.com/visdb-dev/seesaw/issues/141">issue 141</a>).
+ * with a warning in the field (<a href="https://github.com/visdb-dev/seesaw/issues/110">issue 110</a>).
  * Not checked: TIME and TIMESTAMP WITH TIME ZONE,
  * PostgreSQL look-alikes (the creator refuses them).
  */
@@ -93,6 +98,65 @@ public class PostgreSqlDbSupport extends DbSupportBase {
       case DECIMAL, NUMERIC, TIME, TIMESTAMP -> Optional.of(RoundingMode.HALF_UP);
       default -> Optional.empty();
     };
+  }
+
+  /** The driver's own metadata interface. */
+  private static final String PG_METADATA = "org.postgresql.PGResultSetMetaData";
+
+  /**
+   * Use the driver's {@code PGResultSetMetaData}, which has the schema, table
+   * and column in the database, also in a join, with aliases, and with the
+   * same table name in several schemas. The standard metadata has no schema,
+   * and has the column's label in place of its name.
+   * <p>
+   * The standard metadata is used if there's no such object, as with a
+   * {@code CachedRowSet}, which copies only the standard metadata.
+   */
+  // Reflection, so that the library doesn't depend on the driver.
+  @Override
+  public Optional<TableColumn> tableColumn(ResultSetMetaData md, int column)
+      throws SQLException {
+    Class<?> pgClass;
+    Object pgMetaData;
+    try {
+      pgClass = Class.forName(PG_METADATA, false, driverClassLoader(md));
+      pgMetaData = pgClass.isInstance(md) ? md : md.isWrapperFor(pgClass) ? md.unwrap(pgClass)
+                                                                         : null;
+    } catch (ClassNotFoundException | LinkageError ex) {
+      return super.tableColumn(md, column);
+    }
+    if (pgMetaData == null)
+      return super.tableColumn(md, column);
+    String table = pgBaseName(pgClass, pgMetaData, "getBaseTableName", column);
+    if (table.isEmpty())
+      return Optional.empty();
+    String schema = pgBaseName(pgClass, pgMetaData, "getBaseSchemaName", column);
+    return Optional.of(new TableColumn(null, schema.isEmpty() ? null : schema, table,
+                                       pgBaseName(pgClass, pgMetaData, "getBaseColumnName",
+                                                  column)));
+  }
+
+  /** The class loader that has the driver. */
+  private ClassLoader driverClassLoader(ResultSetMetaData md) throws SQLException {
+    ClassLoader loader = md.getClass().getClassLoader();
+    if (loader != null)
+      return loader;
+    // The JDK's metadata, for example a CachedRowSet's.
+    return getSharedConnection().getClass().getClassLoader();
+  }
+
+  private static String pgBaseName(Class<?> pgClass, Object pgMetaData, String method, int column)
+      throws SQLException {
+    try {
+      String name = (String) pgClass.getMethod(method, int.class).invoke(pgMetaData, column);
+      return name == null ? "" : name;
+    } catch (InvocationTargetException ex) {
+      if (ex.getCause() instanceof SQLException sqlEx)
+        throw sqlEx;
+      throw new SQLException("PostgreSQL driver: " + method + " failed", ex.getCause());
+    } catch (ReflectiveOperationException ex) {
+      throw new SQLException("PostgreSQL driver: can't use " + method, ex);
+    }
   }
 
   /**

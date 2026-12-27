@@ -686,17 +686,8 @@ public class RowSetOps {
     }
   }
 
-  /** The DbSupport, or null if none is set. */
-  private static DbSupport dbSupportOrNull() {
-    try {
-      return SsUtils.dbSupport();
-    } catch (IllegalStateException ex) {
-      return null;
-    }
-  }
-
   private static boolean supportsJavaTime() {
-    DbSupport dbSupport = dbSupportOrNull();
+    DbSupport dbSupport = SsUtils.dbSupportOrNull();
     return dbSupport == null || dbSupport.supportsJavaTime();
   }
 
@@ -736,7 +727,7 @@ public class RowSetOps {
     if (info == null) {
       try {
         ResultSetMetaData md = resultSet.getMetaData();
-        DbSupport dbSupport = dbSupportOrNull();
+        DbSupport dbSupport = SsUtils.dbSupportOrNull();
         info = dbSupport != null ? dbSupport.columnInfo(md, column)
                : ColumnInfo.fromMetaData(md, column, JDBCType.valueOf(md.getColumnType(column)),
                                          Optional.empty(), Optional.empty());
@@ -763,7 +754,7 @@ public class RowSetOps {
       = Collections.synchronizedMap(new WeakHashMap<>());
 
   private static Temporal parseDateTime(String text, JDBCType jdbcType) {
-    DbSupport dbSupport = dbSupportOrNull();
+    DbSupport dbSupport = SsUtils.dbSupportOrNull();
     return dbSupport != null ? dbSupport.parseDateTime(text, jdbcType)
                              : DbSupport.parseIsoDateTime(text, jdbcType);
   }
@@ -1220,7 +1211,7 @@ public class RowSetOps {
         //		 SSFormattedTextField, SSCommon
         // NOTE: in following should mention column name
         throw new SqlNullException("Null values are not allowed for this field.");
-      } else if (updatedValue.isEmpty() && dbSupportOrNull() instanceof DbSupport dbs
+      } else if (updatedValue.isEmpty() && SsUtils.dbSupportOrNull() instanceof DbSupport dbs
                  && dbs.emptyStringIsNull()) {
         // The database would store null, and reject it on save.
         throw new SqlNullException(

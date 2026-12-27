@@ -54,7 +54,6 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.JDBCType;
 import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,9 +75,11 @@ import javax.swing.JTabbedPane;
 import org.openide.util.lookup.Lookups;
 
 import dev.visdb.seesaw.datasources.DbSupport;
+import dev.visdb.seesaw.datasources.KeyLookup;
 import dev.visdb.seesaw.decorators.Decorator;
 import dev.visdb.seesaw.decorators.Decorator.DecoratorStyle;
 import dev.visdb.seesaw.decorators.DecoratorFactory;
+import dev.visdb.seesaw.navigate.RowSetState;
 import dev.visdb.seesaw.navigate.RowsModel;
 
 import static dev.visdb.seesaw.utils.JStuff.sf;
@@ -319,67 +320,70 @@ public class SsUtils {
    * Returns the lookup's current DbSupport.
    * Very fast; it listens.
    * @return DbSupport
+   * @throws IllegalStateException if none is set; this is also logged, and
+   *         shown in a dialog, see {@link LookupDefaults#PROP_NO_INIT_DIALOG}
    */
   public static DbSupport dbSupport() {
-    if (dbSupport == null) {
+    DbSupport result = dbSupportOrNull();
+    if (result == null)
+      throw new IllegalStateException(LookupDefaults.reportNoDbSupport());
+    return result;
+  }
+
+  /**
+   * Returns the lookup's current DbSupport, or null if none is set; for
+   * use where the library can do without.
+   * @return DbSupport or null
+   */
+  public static DbSupport dbSupportOrNull() {
+    if (dbSupport == null && !dbSupportMonitored) {
+      dbSupportMonitored = true;
       Globals.notifyOptionChange(DbSupport.class, (optionValue -> {
         if (optionValue != null) // typically two events, one for remove, one for add.
           dbSupport = optionValue;
       }));
-      if (dbSupport == null)
-        throw new IllegalStateException("SsDBSupport not found");
     }
     return dbSupport;
   }
+  private static boolean dbSupportMonitored;
   private static DbSupport dbSupport;
 
   /**
-   * Setup a {@linkplain CachedRowSet}'s primary keys, use the component's
-   * row set to get the database table's keys.
-   * If not a CachedRowSet or the key is already set, do nothing.
-   * Note a JoinRowSet is skipped; only want to set keys for single table.
+   * Setup a {@linkplain CachedRowSet}'s key columns from the primary key of
+   * the database table, see {@link RowSetState#getPrimaryKeyColumns(RowSet)}.
+   * Do nothing if the key columns are already set. If there's no key, or
+   * it isn't all in the query, set an empty list.
    * @param comp component
+   * @throws IllegalArgumentException if the component's RowSet is null, is
+   *         not a CachedRowSet, or is a JoinRowSet, which doesn't have
+   *         one table
+   * @throws IllegalStateException if the database refuses the key lookup
    */
   // TODO: Could have an array of primary keys, one entry per column.
   //		 Could this be needed for joins?
   public static void setupDefaultPrimaryKeys(SsComponent comp) {
     RowSet rs = comp.getRowSet();
-    if (rs instanceof JoinRowSet)
-      return;
-    if (!(rs instanceof CachedRowSet crs))
-      return;
-    try {
-      if (crs.getKeyColumns() != null)
-        return;
-      int[] keys = getPrimaryKeyColumns(SsUtils.dbSupport().getSharedConnection(), crs);
-      crs.setKeyColumns(keys);
-    } catch (SQLException ex) {
+    if (!(rs instanceof CachedRowSet crs) || rs instanceof JoinRowSet) {
+      String msg = KeyLookup.message(
+          sf("setupDefaultPrimaryKeys is only for a CachedRowSet that is not a JoinRowSet;"
+             + " this RowSet is %s.", rs == null ? "null" : rs.getClass().getName()),
+          rs == null ? null : rs.getCommand());
+      logger.log(Level.ERROR, msg);
+      throw new IllegalArgumentException(msg);
     }
-  }
-  private static int[] getPrimaryKeyColumns(Connection connection, CachedRowSet crs)
-      throws SQLException {
-    return getPrimaryKeyColumns(connection.getMetaData(), crs);
-  }
-
-  private static int[] getPrimaryKeyColumns(DatabaseMetaData dbMetaData, CachedRowSet crs)
-      throws SQLException {
-    ResultSetMetaData rsMetaData = crs.getMetaData();
-
-    int colIdx = 1; // columns from same CachedRowSet; should have same stuff. TRUE?
-    String catalog = rsMetaData.getCatalogName(colIdx);
-    String schema = rsMetaData.getSchemaName(colIdx);
-    String table = rsMetaData.getTableName(colIdx);
-    List<KeyInfo> kinfo = getPrimaryKeyInfoForTable(dbMetaData, catalog, schema, table);
-
-    int[] keyCols = new int[kinfo.size()];
-    for (KeyInfo ki : kinfo) keyCols[ki.keySeq - 1] = crs.findColumn(ki.columnName);
-    return keyCols;
+    try {
+      if (crs.getKeyColumns() == null)
+        crs.setKeyColumns(RowSetState.getPrimaryKeyColumns(crs));
+    } catch (SQLException ex) {
+      throw new IllegalStateException(
+          KeyLookup.message("Can't set the key columns.", crs.getCommand()), ex);
+    }
   }
 
   public record KeyInfo(int keySeq, String columnName) {}
 
-  // TODO: keys: should spec catalog/schema?
   /**
+   * The table's primary key, from the database's metadata.
    * @param dbMetaData
    * @param catalog
    * @param schema
@@ -390,9 +394,6 @@ public class SsUtils {
   public static List<KeyInfo> getPrimaryKeyInfoForTable(DatabaseMetaData dbMetaData, String catalog,
                                                         String schema, String tableName)
       throws SQLException {
-    // TODO: some versions of Postgress require null catalog. But in this file
-    //       catalog comes from rsMetaData.getCatalogName() which I'm guessing
-    //       returns null.
     try (ResultSet pKeys = dbMetaData.getPrimaryKeys(catalog, schema, tableName);) {
       List<KeyInfo> keyInfo = new ArrayList<>(3);
       while (pKeys.next()) {
@@ -400,56 +401,6 @@ public class SsUtils {
       }
       return keyInfo;
     }
-  }
-
-  // NOTES on isKey
-  // TODO: isKey: Use a wrapper for the value, to represent no table, sql error, ...
-  // TODO: isKey: How to get tableName/columnName for result set column consider joins...
-  // TODO: isKey: How to set if automatic detection not wanted.
-  // TODO: isKey: Should this be in RowSetOps
-  // TODO: isKey: columnName/columnLabel
-  // dbMetaData.getDatabaseProductName()
-
-  /**
-   *
-   * @param rs
-   * @param columnName
-   * @return
-   * @throws SQLException
-   */
-
-  public static List<KeyInfo> getPrimaryKeyInfoForTable(RowSet rs, String columnName)
-      throws SQLException {
-    return getPrimaryKeyInfoForTable(rs, rs.findColumn(columnName));
-  }
-  /**
-   * Find {@link KeyInfo} for table associated with the specified column.
-   * Starting with the column's RowSet, get the dbMetaData, determine keys.
-   * @param rs
-   * @param colIdx
-   * @return
-   * @throws SQLException
-   */
-  // TODO: isKey: lookup specializations for databases to access special result set info.
-  //public static List<KeyInfo> getPrimaryKeyInfoForTable(RSC comp)
-  public static List<KeyInfo> getPrimaryKeyInfoForTable(RowSet rs, int colIdx) throws SQLException {
-    // TODO: isKey: this doesn't seem reliable. Consider join...
-    // TODO: isKey: For now assume column names match
-
-    ResultSetMetaData rsMetaData = rs.getMetaData();
-
-    String catalog = rsMetaData.getCatalogName(colIdx);
-    String schema = rsMetaData.getSchemaName(colIdx);
-    String table = rsMetaData.getTableName(colIdx);
-
-    // TODO: just call all the names keys. Buggy if join ...
-    List<KeyInfo> ki = SsUtils.dbSupport().runWithConnection(conn -> {
-      // Note: can not use database cache because this is specifically for table.
-      DatabaseMetaData dbMetaData = conn.getMetaData();
-      // TODO: some versions of Postgress require null catalog
-      return getPrimaryKeyInfoForTable(dbMetaData, catalog, schema, table);
-    });
-    return ki;
   }
 
   // https://stackoverflow.com/questions/21328371/get-primary-key-column-from-resultset-java
@@ -605,11 +556,16 @@ public class SsUtils {
   }
 
   /**
-   * Return the name of the table where column 1 came from.
+   * Return the table name that was given for the RowSet, see
+   * {@link RowSetState#getTableName(RowSet)}; if none, the name of the table
+   * where column 1 came from.
    * @param rs
    * @return
    */
   public static String tableName(RowSet rs) {
+    String name = RowSetState.getTableName(rs);
+    if (name != null)
+      return name;
     try {
       return rs.getMetaData().getTableName(1);
     } catch (SQLException ex) {

@@ -39,6 +39,7 @@ import com.raelity.lib.eventbus.WeakEventBus;
 
 import dev.visdb.seesaw.SsDbComboBox2;
 import dev.visdb.seesaw.datasources.DbOps;
+import dev.visdb.seesaw.datasources.KeyLookup;
 import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.datasources.SqlRunnable;
 import dev.visdb.seesaw.datasources.products.DbOpsCreator;
@@ -103,7 +104,8 @@ public final class RowsModel {
    * Note the RowSet, if not null, must have a query to execute.
    * @param rs
    * @return
-   * @deprecated use {@link #create(RowSet, DbOps) }
+   * @deprecated use {@link #create(RowSet, DbOps) }, or
+   *             {@link #create(RowSet, DbOps, String)}, needed with Oracle
    */
   // TODO: Is it ok to require a query?
   //       Previously, the query was executed by SSDataNavigator.
@@ -120,13 +122,121 @@ public final class RowsModel {
    * <p>
    * Note the RowSet, if not null, must have a query to execute.
    * If the RowSet is null then dbOps is ignored/discarded.
+   * <p>
+   * The primary key is looked up here, see
+   * {@link #create(RowSet, DbOps, String)}, which must be used with Oracle.
    * @param rs
    * @param dbOps navigator for the RowSet
    * @return
+   * @throws IllegalArgumentException if this database needs a table name
+   * @throws IllegalStateException if DbSupport is not set, or the database
+   *         refuses the key lookup
    */
   public static RowsModel create(RowSet rs, DbOps dbOps) {
-    RowsModel rowsModel = new RowsModel(rs, dbOps == null ? findDbOps(rs, null) : dbOps);
-    return rowsModel;
+    return new RowsModel(rs, dbOps == null ? findDbOps(rs, null) : dbOps, null);
+  }
+
+  /**
+   * Give this in place of a table name to {@link #create(RowSet, DbOps, String)}
+   * or {@link #setRowSet(RowSet, DbOps, String)}, with any database, to say
+   * that there's no table, for example {@code SELECT COUNT(*)}, or no
+   * primary key to protect. SeeSaw doesn't look for a key, and every field
+   * can be edited.
+   */
+  public static final String NO_KEY_LOOKUP = "<no key lookup>";
+
+  /**
+   * Create and return a new RowsModel for the specified RowSet, and say which
+   * table it edits. This is {@link #create(RowSet, DbOps)} with the table's
+   * name. SeeSaw finds the primary key, and fields bound to key columns are
+   * disabled.
+   * <p>
+   * <b>When the name is required.</b> Only with Oracle, because its driver
+   * doesn't report which table a column comes from; the methods without a
+   * name throw. With other databases the name changes nothing; if it's given,
+   * SeeSaw only checks that it's a table in the query.
+   * <p>
+   * <b>A join.</b> The key columns of every table in the query are key
+   * columns. <b>Known problem with Oracle:</b> only the given table's key is
+   * found, and the other tables' key columns can be edited; see
+   * <a href="https://github.com/visdb-dev/seesaw/issues/153">issue 153</a>.
+   * <p>
+   * <b>The name</b> is {@code "part_data"}, or {@code "app.part_data"} with a
+   * schema. It's not SQL, so a mixed case name doesn't need quotes. SeeSaw
+   * looks for it in the case that the database stores, then exactly as given,
+   * for example {@code "PartData"}. The name belongs to the RowSet: if the
+   * RowSet is used again, it doesn't have to be given again, and it can't be
+   * changed.
+   * <p>
+   * <b>The key</b> is looked up here, so DbSupport must be set before this is
+   * called, see {@link dev.visdb.seesaw.SeeSaw SeeSaw}. It's logged at level
+   * INFO. A RowSet doesn't need a key; without one, no field is disabled.
+   * If the RowSet's command changes, the key is looked up again when it's
+   * next needed.
+   * <p>
+   * The lookup can be wrong; usually a key column is missed, and its
+   * field can be edited:
+   * <table class="striped">
+   * <caption>Where the key lookup can be wrong</caption>
+   * <thead><tr><th>Case</th><th>Result</th><th>What to do</th></tr></thead>
+   * <tbody>
+   * <tr><td>Oracle, a key column renamed with {@code AS}</td>
+   *     <td>Key missed</td><td>Don't rename it</td></tr>
+   * <tr><td>Oracle, a join</td>
+   *     <td>The other tables' keys missed</td>
+   *     <td>Don't bind their key columns to fields that can be edited</td></tr>
+   * <tr><td>Oracle, a join with the same column name in both tables</td>
+   *     <td>The other table's field is disabled too</td>
+   *     <td>Rename the other column</td></tr>
+   * <tr><td>PostgreSQL, a {@code CachedRowSet} with a renamed key column</td>
+   *     <td>Key missed</td><td>Don't rename it</td></tr>
+   * <tr><td>PostgreSQL, a {@code CachedRowSet}, and several schemas have the
+   *     table</td>
+   *     <td>The current schema's key is used, or none if it doesn't have the
+   *     table; a WARNING is logged</td>
+   *     <td>Give {@code "schema.table"}</td></tr>
+   * <tr><td>A view</td><td>No key; views don't have one</td><td></td></tr>
+   * <tr><td>The RowSet is from another database than DbSupport's shared
+   *     connection</td>
+   *     <td>Key missed, or the key of a table with the same name is used</td>
+   *     <td>See <a href="https://github.com/visdb-dev/seesaw/discussions/150">discussion
+   *     150</a></td></tr>
+   * <tr><td>A {@code JoinRowSet}'s matched column</td><td>Key missed</td>
+   *     <td>See <a href="https://github.com/visdb-dev/seesaw/issues/151">issue
+   *     151</a></td></tr>
+   * </tbody>
+   * </table>
+   *
+   * @param rs not null, must have a query to execute
+   * @param dbOps navigator for the RowSet; if null, uses
+   *        {@code findDbOps(rowSet, null)}
+   * @param tableName the table, or {@link #NO_KEY_LOOKUP}
+   * @return the model
+   * @throws IllegalArgumentException if the RowSet is null; or the name is
+   *         null or blank, is not a table in the query, is not found in the
+   *         database, is a synonym, or is not the name that the RowSet
+   *         already has
+   * @throws IllegalStateException if DbSupport is not set, or the database
+   *         refuses the lookup
+   */
+  public static RowsModel create(RowSet rs, DbOps dbOps, String tableName) {
+    checkTableName(rs, tableName);
+    return new RowsModel(rs, dbOps == null ? findDbOps(rs, null) : dbOps, tableName);
+  }
+
+  private static void checkTableName(RowSet rs, String tableName) {
+    String msg = null;
+    if (rs == null)
+      msg = sf("The table name \"%s\" was given without a RowSet. Use the method without a"
+               + " table name.", tableName);
+    else if (tableName == null || tableName.isBlank())
+      msg = "The table name is null or blank. Give a name, or use the method without a"
+            + " table name.";
+    if (msg == null)
+      return;
+    msg = KeyLookup.message(msg, rs == null ? null : rs.getCommand());
+    logger.log(Level.ERROR, msg);
+    throw new IllegalArgumentException(msg);
   }
 
   /**
@@ -184,11 +294,14 @@ public final class RowsModel {
    */
   // TODO: handle null RowSet; important, consider empty DataNavigator, build UI first.
   @SuppressWarnings("LeakingThisInConstructor")
-  private RowsModel(RowSet rs, DbOps dbOps) {
+  private RowsModel(RowSet rs, DbOps dbOps, String tableName) {
     Objects.requireNonNull(dbOps);
     // TODO: get rid of junit test after tests are fully RowsModel ported.
     if (!SsUtils.isJunit() && rs != null && !verifyExecuted(rs))
       logger.log(Level.ERROR, "RowSet not executed", new Exception());
+    // Before this model is registered, because it may throw.
+    if (rs != null)
+      RowSetState.setupKeys(rs, tableName);
     logger.log(Level.INFO, () -> sf("new RowsModel %s for %s", objectID(this), objectID(rs)));
 
     activeRowModels.putIfAbsent(this, true);
@@ -272,9 +385,30 @@ public final class RowsModel {
    * @param rs new RowSet for this model
    * @param _dbOps
    * @return false if abort and rowSet not set/changed
+   * @throws IllegalArgumentException if this database needs a table name, see
+   *         {@link #setRowSet(RowSet, DbOps, String)}
    */
   // TODO: need programatic disable dialog if discarding uncommited changes? quiet flag.
   public boolean setRowSet(RowSet rs, DbOps _dbOps) {
+    return changeRowSet(rs, _dbOps, null);
+  }
+
+  /**
+   * Change the RowSet associated with this model, and say which table it
+   * edits; see {@link #create(RowSet, DbOps, String)} for the table name and
+   * the exceptions. If there's an exception, the model keeps its RowSet.
+   * @param rs new RowSet for this model, not null
+   * @param _dbOps if null, uses
+   *        {@link #findDbOps(javax.sql.RowSet, dev.visdb.seesaw.navigate.RowsModel) }
+   * @param tableName the table, or {@link #NO_KEY_LOOKUP}
+   * @return false if abort and rowSet not set/changed
+   */
+  public boolean setRowSet(RowSet rs, DbOps _dbOps, String tableName) {
+    checkTableName(rs, tableName);
+    return changeRowSet(rs, _dbOps, tableName);
+  }
+
+  private boolean changeRowSet(RowSet rs, DbOps _dbOps, String tableName) {
     DbOps dbOps = _dbOps == null ? findDbOps(rs, this) : _dbOps;
     logger.log(Level.INFO,
                () -> sf("RowsModel %s change rowSet from %s to %s", objectID(this),
@@ -336,6 +470,8 @@ public final class RowsModel {
         if (oldVal != newVal)
           throw new IllegalArgumentException(NullabilityMismatch(oldVal, newVal));
       }
+      // Before anything is changed, because it may throw.
+      RowSetState.setupKeys(rs, tableName);
     }
 
     RowSet oldRowSet = getRowSet();
@@ -844,6 +980,7 @@ public final class RowsModel {
     public void rowSetChanged(RowSetEvent event) {
       // The metadata may have changed, for example a new command.
       RowSetOps.clearColumnInfo((RowSet) event.getSource());
+      RowSetState.rowSetChanged((RowSet) event.getSource());
       addRowSetEvent(RowSetEventType.ROW_SET_CHANGED, (RowSet) event.getSource());
     }
 

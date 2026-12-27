@@ -42,12 +42,12 @@
  * ****************************************************************************/
 package dev.visdb.seesaw.navigate;
 
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.lang.ref.WeakReference;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 import javax.sql.RowSet;
 import javax.sql.RowSetEvent;
@@ -59,9 +59,12 @@ import org.openide.util.WeakListeners;
 
 import com.google.common.collect.MapMaker;
 
+import dev.visdb.seesaw.datasources.DbSupport;
+import dev.visdb.seesaw.datasources.KeyLookup;
 import dev.visdb.seesaw.datasources.RSC;
 import dev.visdb.seesaw.datasources.SqlException;
 import dev.visdb.seesaw.utils.Globals;
+import dev.visdb.seesaw.utils.JStuff;
 import dev.visdb.seesaw.utils.SsUtils;
 import dev.visdb.seesaw.utils.SsUtils.DebugRowSetListenerFlag;
 
@@ -74,6 +77,8 @@ import static dev.visdb.seesaw.utils.SsUtils.objectID;
  * Access to some of this state is delegate to other classes in this package.
  */
 public class RowSetState {
+  private static final Logger logger = JStuff.getLogger();
+
   private boolean inserting;
   private boolean acceptingCachedRowSetChanges;
   private boolean preInsertOps;
@@ -84,49 +89,132 @@ public class RowSetState {
     rsRef = new WeakReference<>(rs);
     debugRowSetListener = DebugRowSetListener.create(rs); // May be null.
   }
-  // TODO: fix when case sensitivity handled in plugin.
-  // Ignore case for column names as key.
-  private final Map<String, Boolean> keys = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+
+  /** The table name the application gave, or NO_KEY_LOOKUP; null if none. */
+  private String tableName;
+  /** The key columns; null if not looked up since the command changed. */
+  private KeyLookup keys;
+  /** The RowSet's command when the keys were looked up. */
+  private String keysCommand;
+
   /**
-   * Determine if the column in our rowset is a primary key.
-   * Throw an exception if problem is encountered.
-   *
-   * @param columnName Must be a column in associated RowSet.
-   * @return true if primary key else false
+   * Give the RowSet its table name, and look up its primary key.
+   * Nothing is changed if there's an exception.
+   * @param rs the RowSet, executed; if it isn't, the key is looked up when
+   *        it's first needed
+   * @param tableName the table's name or {@link RowsModel#NO_KEY_LOOKUP};
+   *        null to use the name that the RowSet already has, if any
+   * @throws IllegalArgumentException if the name is missing or wrong
+   * @throws IllegalStateException if the database refuses the lookup
    */
-  // TODO: isKey: base this on labelName, not columnName?
-  private boolean isKey(String columnName) {
-    if (columnName == null) // POSSIBLE? If possible, why can't it be a key?
-      throw new IllegalArgumentException("null column name");
+  static void setupKeys(RowSet rs, String tableName) {
+    RowSetState state = getRowSetState(rs);
+    String newName = state.tableName;
+    if (tableName != null && !tableName.equals(newName)) {
+      if (newName != null) {
+        throw logged(new IllegalArgumentException(KeyLookup.message(
+            sf("The RowSet already has the table name \"%s\", so it can't get \"%s\"."
+               + " Use one name for a RowSet.", newName, tableName), rs.getCommand())));
+      }
+      newName = tableName;
+      state.setKeys(rs, state.findKeys(rs, newName));
+      state.tableName = newName;
+    } else if (state.keys == null) {
+      state.setKeys(rs, state.findKeys(rs, newName));
+    }
+  }
+
+  private void setKeys(RowSet rs, KeyLookup newKeys) {
+    keys = newKeys;
+    keysCommand = rs.getCommand();
+  }
+
+  /**
+   * @return the key columns; null if the RowSet has no metadata
+   */
+  private KeyLookup findKeys(RowSet rs, String name) {
+    if (RowsModel.NO_KEY_LOOKUP.equals(name))
+      return KeyLookup.none();
+    DbSupport dbSupport = SsUtils.dbSupport();
+    try {
+      ResultSetMetaData md = metaData(rs);
+      if (md == null && (name != null || dbSupport.reportsTableNames()))
+        return null;
+      KeyLookup found = KeyLookup.find(dbSupport, md, name, rs.getCommand());
+      for (String warning : found.warnings())
+        logger.log(Level.WARNING, warning);
+      logger.log(Level.INFO,
+                 () -> sf("Primary key for %s: %s", objectID(rs), found.description()));
+      return found;
+    } catch (IllegalArgumentException ex) {
+      throw logged(ex);
+    } catch (SQLException ex) {
+      throw logged(new IllegalStateException(KeyLookup.message(
+          sf("The primary key lookup failed: %s.", ex.getMessage()), rs.getCommand()), ex));
+    }
+  }
+
+  /** @return null if the RowSet is not executed */
+  private static ResultSetMetaData metaData(RowSet rs) {
+    try {
+      ResultSetMetaData md = rs.getMetaData();
+      return md != null && md.getColumnCount() > 0 ? md : null;
+    } catch (SQLException ex) {
+      return null;
+    }
+  }
+
+  private static <T extends RuntimeException> T logged(T ex) {
+    logger.log(Level.ERROR, ex.getMessage(), ex);
+    return ex;
+  }
+
+  /** The key columns; look them up if needed. */
+  private KeyLookup getKeys() {
     RowSet rs = rsRef.get();
     if (rs == null)
       throw new IllegalStateException("must be a rowset");
+    if (keys == null)
+      setKeys(rs, findKeys(rs, tableName));
+    if (keys == null)
+      throw new IllegalStateException(sf("%s: no metadata, not executed", objectID(rs)));
+    return keys;
+  }
 
-    Boolean rv = keys.get(columnName);
-    if (rv != null)
-      return rv;
-    // This method is frequently used, create a map entry for each column
-    // Saving each RowSets column minimizes metadata access.
-    // May want to cache more metadata info in the future.
-    try {
-      List<String> names = SsUtils.getPrimaryKeyInfoForTable(rs, columnName)
-                               .stream()
-                               .map((ki) -> ki.columnName())
-                               .toList();
-      ResultSetMetaData rsMetaData = rs.getMetaData();
-      for (int i = 1; i <= rsMetaData.getColumnCount(); i++) {
-        String name = rsMetaData.getColumnName(i);
-        keys.put(name, names.contains(name));
-      }
+  /**
+   * The RowSet may have a new query; if so, forget the key columns.
+   * They're looked up again when needed.
+   * @param rs
+   */
+  static void rowSetChanged(RowSet rs) {
+    RowSetState state = getExistingRowSetState(rs);
+    // No command, for example a populated CachedRowSet: can't tell.
+    if (state != null
+        && (rs.getCommand() == null || !rs.getCommand().equals(state.keysCommand)))
+      state.keys = null;
+  }
 
-    } catch (SQLException ex) {
-      // TODO: isKey: random SQLEX report. No exception?
-      throw new IllegalStateException(ex);
-    }
-    rv = keys.get(columnName);
-    if (rv == null)
-      throw new IllegalArgumentException(sf("Column not in RowSet: %s", columnName));
-    return rv;
+  /**
+   * The table name that was given for this RowSet, see
+   * {@link RowsModel#create(RowSet, dev.visdb.seesaw.datasources.DbOps, String)}.
+   * @param rs
+   * @return the name as given; null if none, or {@link RowsModel#NO_KEY_LOOKUP}
+   */
+  public static String getTableName(RowSet rs) {
+    RowSetState state = rs == null ? null : getExistingRowSetState(rs);
+    return state == null || RowsModel.NO_KEY_LOOKUP.equals(state.tableName) ? null
+                                                                          : state.tableName;
+  }
+
+  /**
+   * The primary key of the RowSet's table: the one that was given, or else
+   * the first in the query.
+   * @param rs
+   * @return the key's columns, starting at 1, in the key's order; empty if
+   *         there's no key, or the query doesn't have all of it
+   */
+  public static int[] getPrimaryKeyColumns(RowSet rs) {
+    return getRowSetState(rs).getKeys().tableKey();
   }
 
   /**
@@ -261,13 +349,16 @@ public class RowSetState {
   // }
 
   /**
-   * Determine if the column in our rowset is a primary key.
-   * Return false if problem is encountered.
+   * Determine if the column in our rowset is a primary key column of the
+   * table it comes from. If a table name was given for the RowSet, only that
+   * table's key counts.
    * @param comp
    * @return true if primary key else false
+   * @throws IllegalArgumentException if the table name is missing or wrong
+   * @throws IllegalStateException if the database refuses the lookup
    */
   public static boolean isKey(RSC comp) {
-    return getRowSetState(comp.getRowSet()).isKey(comp.getColumnName());
+    return getRowSetState(comp.getRowSet()).getKeys().isKey(comp.getColumnIndex());
   }
 
   /**

@@ -57,6 +57,7 @@ import java.util.function.Supplier;
 
 import javax.sql.RowSet;
 import javax.sql.rowset.CachedRowSet;
+import javax.sql.rowset.JoinRowSet;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.text.JTextComponent;
@@ -336,13 +337,13 @@ public interface SsComponent extends RSC {
 
   /**
    * Invoked by the infrastructure at the end of bind;
-   * default sets up primary keys for CachedRowSet.
+   * default sets up primary keys for CachedRowSet, except a JoinRowSet.
    * Invoke super if override.
    */
   // TODO: currently called once per column, only needed once per RowSet?
   default void finishBind() {
     // Primary keys for SyncResolver, joins
-    if (getRowSet() instanceof CachedRowSet)
+    if (getRowSet() instanceof CachedRowSet && !(getRowSet() instanceof JoinRowSet))
       SsUtils.setupDefaultPrimaryKeys(this);
   }
 

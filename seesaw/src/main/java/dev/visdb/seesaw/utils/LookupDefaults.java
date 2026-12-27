@@ -53,18 +53,7 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
  * initialize CentralLookup defaults and text style defaults.
  * For CentralLookup, only elements that are not already set are initialized.
  * <p>
- * An application starts this with {@link SeeSaw#init() }; for example
- * {@snippet lang="java":
- *     public static void main(String[] args) {
- *         // Add application defaults to CentralLookup.
- *         CentralLookup lkup = CentralLookup.getDefault();
- *         // lkup.add(anInstanceofSomething);
- *         // keep adding stuff as needed
- *         SeeSaw.init();
- *         // ...
- *         DbSupport supp = DbSupportFactory.setupLookup(dbConnection);
- *     }
- * }
+ * An application starts this with {@link SeeSaw#init() }, which has an example.
  * If that was not done then the initialization happens, and that is
  * reported as an error, when either SSComponent/SSCommon or RowsModel is
  * first referenced, see {@link #checkInit() }. Some access to the library
@@ -133,7 +122,8 @@ public class LookupDefaults {
 
   /**
    * System property; if "true" then there is no dialog when the library is
-   * used and {@link SeeSaw#init() } has not been called. It is still logged.
+   * used and {@link SeeSaw#init() } has not been called, or a DbSupport is
+   * needed and has not been set. It is still logged.
    * There is never a dialog if the JVM is headless.
    */
   public static final String PROP_NO_INIT_DIALOG = "seesaw.init.noDialog";
@@ -152,18 +142,53 @@ public class LookupDefaults {
         + " before using the library. Initializing now.";
     logger.log(Level.ERROR, msg, new Throwable(msg));
 
-    if (GraphicsEnvironment.isHeadless() || Boolean.getBoolean(PROP_NO_INIT_DIALOG))
-      return;
-    EventQueue.invokeLater(() -> JOptionPane.showMessageDialog(
-        null,
+    showDialog("SeeSaw is not initialized",
         sf("""
            SeeSaw.init() was not called before the library was used.
            The application must call SeeSaw.init() during startup.
 
            The library has now been initialized; the log shows where
            it was first used. This dialog can be turned off with
-           -D%s=true""", PROP_NO_INIT_DIALOG),
-        "SeeSaw is not initialized", JOptionPane.ERROR_MESSAGE));
+           -D%s=true""", PROP_NO_INIT_DIALOG));
+  }
+
+  /** Show it later, for the person running the application; don't wait. */
+  private static void showDialog(String title, String msg) {
+    if (GraphicsEnvironment.isHeadless() || Boolean.getBoolean(PROP_NO_INIT_DIALOG))
+      return;
+    EventQueue.invokeLater(
+        () -> JOptionPane.showMessageDialog(null, msg, title, JOptionPane.ERROR_MESSAGE));
+  }
+
+  private static boolean didNoDbSupportDialog;
+
+  /**
+   * The library needs a DbSupport and the application has not set one.
+   * Report it like {@link #reportNotInitialized()}. This one can't be fixed
+   * here, so the caller throws an exception with the returned message.
+   * The dialog is shown only the first time.
+   * @return the message
+   */
+  static String reportNoDbSupport() {
+    String msg = "DbSupport is not set. The application must call"
+        + " DbSupportFactory.setDbSupportGlobalOption(connection) after SeeSaw.init(), and"
+        + " before RowsModel.create is given a RowSet. See"
+        + " https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/SeeSaw.html";
+    logger.log(Level.ERROR, msg, new Throwable(msg));
+
+    if (!didNoDbSupportDialog) {
+      didNoDbSupportDialog = true;
+      showDialog("SeeSaw has no DbSupport",
+          sf("""
+             DbSupport was not set before the library needed it.
+             The application must call
+             DbSupportFactory.setDbSupportGlobalOption(connection)
+             after SeeSaw.init().
+
+             The log shows where it was needed. This dialog can be
+             turned off with -D%s=true""", PROP_NO_INIT_DIALOG));
+    }
+    return msg;
   }
 
   /** Run all the SeeSawInitialization; one that fails does not stop the others. */

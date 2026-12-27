@@ -15,21 +15,33 @@ import dev.visdb.seesaw.utils.LookupDefaults;
 import dev.visdb.seesaw.utils.SeeSawInitialization;
 
 /**
- * Library initialization.
+ * Library initialization. An application starts like this:
+ * {@snippet lang="java":
+ *     public static void main(String[] args) {
+ *         // Optionally, set the application's defaults first.
+ *         // Globals.setOption(SomeOption.class, option);
+ *         SeeSaw.init();
+ *         // ...
+ *         DbSupportFactory.setDbSupportGlobalOption(dbConnection);
+ *         // ...
+ *         RowsModel rowsModel = RowsModel.create(rowSet, dbOps);
+ *     }
+ * }
+ * DbSupport must be set before the first
+ * {@link dev.visdb.seesaw.navigate.RowsModel RowsModel} with a RowSet is
+ * created; {@code RowsModel.create} looks up the table's primary key. See
+ * {@link dev.visdb.seesaw.datasources.products.DbSupportFactory#setDbSupportGlobalOption
+ * DbSupportFactory.setDbSupportGlobalOption}. The user interface can be
+ * built before that, with {@code RowsModel.create(null, dbOps)}.
  */
 public final class SeeSaw {
   private SeeSaw() {}
 
   /**
    * Initialize the library. <b>An application must call this</b>, once,
-   * before using the library; typically near the start of {@code main()}.
-   * {@snippet lang="java":
-   * public static void main(String[] args) {
-   *   // Optionally, add application defaults to the lookup first.
-   *   SeeSaw.init();
-   *   // ...
-   * }
-   * }
+   * before using the library; typically near the start of {@code main()},
+   * see the example in {@link SeeSaw}.
+   * <p>
    * It runs all the registered {@link SeeSawInitialization}; there may be
    * any number of them, in the library and in other jars. For example, that
    * is where the JVM system properties used by the library are read. Then
