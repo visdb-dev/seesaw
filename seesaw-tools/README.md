@@ -233,7 +233,7 @@ before versions counts as version 1.
 | P8 | DATE range: year 1, 1500, 1582-10-10, 9999-12-31, 0000-00-00 | |
 | P9 | Metadata honesty: `ownUpdatesAreVisible` and friends against what a result set shows | |
 | P10 | Empty string as NULL, too long text, overflow, length in characters or bytes, BOOLEAN, updatable without a key, generated keys, case-insensitive `=`, row limit syntax | `emptyStringIsNull` |
-| P11 | Changing rows through a result set, with auto-commit on: whether another connection sees an update, insert or delete at once; `getRow()` after another query on the connection; whether canceling an edit restores the row; whether SeeSaw's primary key lookup finds the key; where an inserted row appears | |
+| P11 | Changing rows through a result set, with auto-commit on: whether another connection sees an update, insert or delete at once; `getRow()` after another query on the connection; whether canceling an edit restores the row; whether the result set metadata's names lead to the primary key; where an inserted row appears | |
 
 ## Fixing what the probe finds
 
@@ -371,12 +371,23 @@ doesn't work. No `DbSupport` method can fix this. Send the report.
 ### Fix: Primary key
 
 SeeSaw disables a field bound to a primary key column. It looks the key up
-with the catalog, schema and table names from the result set's metadata,
-and with this driver's names it finds none, so the user can edit the key.
+with the catalog, schema and table names that
+[`DbSupport.tableColumn`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/DbSupport.html)
+gives for the column; its default is the result set's metadata, and with
+this driver's names that finds no key, so the user could edit it.
 `key.lookup` in `facts.json` has the names, and what a null catalog and
-schema find. This is a problem in SeeSaw,
-[#141](https://github.com/visdb-dev/seesaw/issues/141), which has
-workarounds; nothing in your `DbSupport` needs changing.
+schema find. Look in the driver's documentation for another way to get
+the table:
+
+- If there is one, override `tableColumn` to use it, as
+  [PostgreSqlDbSupport](../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/PostgreSqlDbSupport.java)
+  does.
+- If there's none, override `reportsTableNames` to return false, as
+  [OracleDbSupport](../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/OracleDbSupport.java)
+  does. An application must then give the table's name to
+  [`RowsModel.create`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/navigate/RowsModel.html).
+
+V12 of `DbSupportVerify` checks the result.
 
 ### Fix: Inserted row
 
@@ -493,10 +504,10 @@ the probe, plus:
 | V9 | `endOfDayRounding` | TIME(1) and TIMESTAMP(1) at 23:59:59.96 store what the answer says: clamped, 24:00:00, 00:00:00, the next day, or an error. For a truncating database `CLAMPS` passes too; it stores the same value |
 | V10 | `updateRow`, `insertRow`, `deleteRow`, `getRow` | With auto-commit on, which the verifier always sets, another connection sees each change at once, while the result set is open; it gets 10 seconds, in case the row is locked. `getRow()` is unchanged after another query on the connection. N/a if a second connection can't see the tables, such as an H2 in-memory database without a name |
 | V11 | `cancelRowUpdates` | Then `refreshRow()` gives the stored value, as SeeSaw's undo needs |
-| V12 | `getPrimaryKeys` | Finds the key, called as SeeSaw does with the result set metadata's names; if not, ISSUE, [#141](https://github.com/visdb-dev/seesaw/issues/141) |
+| V12 | `tableColumn`, `reportsTableNames` | SeeSaw's lookup finds the table's primary key; if `reportsTableNames` is false, when given the table's name, as an application must |
 | V13 | `insertRow` | The new row is last, where SeeSaw looks, or isn't visible and the metadata says so, so [`DbOpsBase`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/DbOpsBase.html) runs the query again; otherwise ISSUE, [#142](https://github.com/visdb-dev/seesaw/issues/142) |
 
-V8 and V10 to V13 check the driver, not the `DbSupport`.
+V8, V10, V11 and V13 check the driver, not the `DbSupport`.
 
 ### Samples
 

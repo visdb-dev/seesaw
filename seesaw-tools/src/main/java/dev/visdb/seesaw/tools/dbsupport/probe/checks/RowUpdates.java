@@ -39,8 +39,6 @@ import dev.visdb.seesaw.tools.dbsupport.probe.ProbeContext;
 public final class RowUpdates {
   /** The Derby problems: an edit isn't committed, getRow is 0. */
   public static final String COMMIT_ISSUE = "https://github.com/visdb-dev/seesaw/issues/129";
-  /** SeeSaw doesn't find the primary key. */
-  public static final String KEY_ISSUE = "https://github.com/visdb-dev/seesaw/issues/141";
   /** SeeSaw takes the last row for an inserted row. */
   public static final String INSERT_ISSUE = "https://github.com/visdb-dev/seesaw/issues/142";
 
@@ -323,9 +321,9 @@ public final class RowUpdates {
   }
 
   /**
-   * Look up the primary key as SeeSaw does, see
-   * SsUtils.getPrimaryKeyInfoForTable: getPrimaryKeys with the names the
-   * result set's metadata gives.
+   * Look up the primary key as SeeSaw does with a DbSupport that has the
+   * default tableColumn: getPrimaryKeys with the names the result set's
+   * metadata gives.
    * @param ctx the probe
    * @return what was found
    * @throws SQLException from the driver

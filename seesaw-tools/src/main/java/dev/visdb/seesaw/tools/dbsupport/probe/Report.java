@@ -67,7 +67,7 @@ public final class Report {
     {"commit.deleteRow", "deleteRow() with auto commit on"},
     {"getRow.afterQuery", "getRow() after another query on the connection"},
     {"row.cancel", "Canceling an edit"},
-    {"key.found", "Primary key found as SeeSaw looks it up"},
+    {"key.found", "Primary key found with the metadata's names"},
     {"row.inserted", "An inserted row is"},
     {"rownum.unorderedRepeatable", "Unordered query repeats its order"},
     {"seesaw.dbSupport", "DbSupport chosen today"},

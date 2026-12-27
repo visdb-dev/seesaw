@@ -128,6 +128,10 @@ public final class Attention {
     return l;
   }
 
+  private static final String KEY_TEXT
+      = "the result set metadata's names don't lead to the table's primary key; override"
+        + " tableColumn or reportsTableNames";
+
   /** P11's items; a file from before P11 has none of its facts. */
   private static void rowUpdates(Facts f, List<Item> l) {
     List<String> bad = new ArrayList<>();
@@ -151,8 +155,7 @@ public final class Attention {
                      "cancelRowUpdates() and refreshRow() don't restore the row: " + cancel));
     if (Boolean.FALSE.equals(f.get("key.found")))
       l.add(new Item("P11", "Primary key",
-                     "SeeSaw doesn't find a table's primary key, so key fields can be edited; "
-                     + RowUpdates.KEY_ISSUE));
+                     KEY_TEXT));
     String inserted = f.str("row.inserted");
     if (inserted != null && !inserted.equals(RowUpdates.LAST)
         && !inserted.equals(RowUpdates.NOT_VISIBLE))

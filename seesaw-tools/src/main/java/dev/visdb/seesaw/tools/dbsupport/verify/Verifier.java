@@ -32,6 +32,7 @@ import java.util.Set;
 
 import dev.visdb.seesaw.datasources.ColumnInfo;
 import dev.visdb.seesaw.datasources.DbSupport;
+import dev.visdb.seesaw.datasources.KeyLookup;
 import dev.visdb.seesaw.datasources.EndOfDay;
 import dev.visdb.seesaw.datasources.products.DbSupportFactory;
 import dev.visdb.seesaw.tools.dbsupport.Connect;
@@ -156,7 +157,7 @@ public final class Verifier {
     v.check("V9", "endOfDayRounding", v::endOfDay);
     v.check("V10", "commit", v::commit);
     v.check("V11", "cancelRowUpdates", v::cancel);
-    v.check("V12", "getPrimaryKeys", v::primaryKey);
+    v.check("V12", "tableColumn", v::primaryKey);
     v.check("V13", "insertRow", v::insertedRow);
     tables.fillRows();
     return v.results;
@@ -708,19 +709,26 @@ public final class Verifier {
   // ---------------------------------------------------------------- V12
 
   /**
-   * The primary key, looked up as SeeSaw does. An ISSUE, not a failure:
-   * SeeSaw's lookup is what needs work.
+   * The primary key, looked up as SeeSaw does, with the DbSupport's
+   * tableColumn; with the table's name if reportsTableNames is false, as an
+   * application must then give it.
    */
   private void primaryKey(String id, String method) throws SQLException {
     if (cantUpdateRows(id, method))
       return;
-    RowUpdates.Key key = RowUpdates.primaryKey(ctx);
-    if (key.found())
-      add(id, method, Status.PASS, key.names() + ": " + key.columns());
-    else
-      add(id, method, Status.ISSUE, "the driver gives " + key.names() + "; with those SeeSaw"
-          + " finds " + (key.columns().isEmpty() ? "no key" : key.columns())
-          + ", so key fields can be edited, see " + RowUpdates.KEY_ISSUE);
+    String table = ctx.table("rows");
+    String query = "SELECT NAME, ID FROM " + table;
+    boolean reported = sup.reportsTableNames();
+    KeyLookup lookup;
+    try (Statement st = ctx.conn().createStatement();
+         ResultSet rs = st.executeQuery(query)) {
+      lookup = KeyLookup.find(sup, rs.getMetaData(), reported ? null : table, query);
+    }
+    boolean ok = lookup.keyColumns().equals(List.of(2));
+    String with = reported ? "" : "given the table's name: ";
+    add(id, method, ok ? Status.PASS : Status.FAIL, with + lookup.description()
+        + (ok ? "" : "; the key is ID, so key fields can be edited; see "
+                     + Attention.README_URL + "#fix-primary-key"));
   }
 
   // ---------------------------------------------------------------- V13
