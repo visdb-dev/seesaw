@@ -144,7 +144,7 @@ public class Example3 extends JFrame {
       RowSet rowset = DemoUtil.getNewRowSet(connection);
       rowset.setCommand("SELECT * FROM supplier_part_data");
       rowset.execute();
-      rowsModel = RowsModel.create(rowset, createDbNav());
+      rowsModel = RowsModel.create(rowset, createDbNav(), "supplier_part_data");
       navigator = new SsDataNavigator(rowsModel);
     } catch (final SQLException se) {
       logger.log(Level.ERROR, "SQL Exception.", se);

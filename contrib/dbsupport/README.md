@@ -81,8 +81,6 @@ upward; see [Versions](#versions).
   `java.time` can't hold. SeeSaw reads that as null and the field warns
   "DB holds 24:00:00"
   ([#110](https://github.com/visdb-dev/seesaw/issues/110)).
-- SeeSaw doesn't find a table's primary key, so key fields stay editable
-  ([#141](https://github.com/visdb-dev/seesaw/issues/141)).
 
 ### MySQL
 
@@ -129,8 +127,8 @@ upward; see [Versions](#versions).
   see [Oracle driver setting](#oracle-driver-setting).
 - An empty string is stored as NULL, so it can't go in a NOT NULL column.
 - A DATE column holds a time too; SeeSaw treats it as a TIMESTAMP.
-- SeeSaw doesn't find a table's primary key, so key fields stay editable
-  ([#141](https://github.com/visdb-dev/seesaw/issues/141)).
+- Give the table's name to `RowsModel.create`; see
+  [`OracleDbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/OracleDbSupport.html), Table names.
 - After an insert SeeSaw goes to the last row, and the new row may be
   somewhere else ([#142](https://github.com/visdb-dev/seesaw/issues/142)).
 

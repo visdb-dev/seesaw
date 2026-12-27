@@ -198,7 +198,7 @@ public class Example1 extends JFrame {
         RowSet rs = DemoUtil.getNewRowSet(connection);
         rs.setCommand("SELECT * FROM supplier_data");
         rs.execute();
-        rowsModel = RowsModel.create(rs, dbNav);
+        rowsModel = RowsModel.create(rs, dbNav, "supplier_data");
       }
 
       navigator = new SsDataNavigator(rowsModel);

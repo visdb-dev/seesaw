@@ -130,7 +130,7 @@ public class Example2 extends JFrame {
       RowSet rowset = DemoUtil.getNewRowSet(connection);
       rowset.setCommand("SELECT * FROM supplier_data");
       rowset.execute();
-      rowsModel = RowsModel.create(rowset, createDbNav());
+      rowsModel = RowsModel.create(rowset, createDbNav(), "supplier_data");
       navigator = new SsDataNavigator(rowsModel);
     } catch (final SQLException se) {
       logger.log(Level.ERROR, "SQL Exception.", se);

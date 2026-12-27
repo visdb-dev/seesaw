@@ -2,6 +2,39 @@ Notes for the next release.
 
 CachedRowSet is not supported.
 
+The primary key is found with PostgreSQL and Oracle too, so a field bound
+to a key column is disabled, as with the other databases. That includes the
+insert row; if the user types the key today, the application must supply
+it from DbOps, or use RowsModel.NO_KEY_LOOKUP.
+
+Oracle: an application must give the table's name, because the driver
+doesn't report it,
+    RowsModel.create(rowSet, dbOps, "part_data");
+and the same for setRowSet. The methods without a name throw
+IllegalArgumentException. The deprecated create(rowSet),
+SsComponent.bind(rowSet, column) and SsTable.setRowSet(rowSet), and also
+SsUtils.findRowsModel(rowSet), can't take a name, so they throw too. The
+name can be given with any database. With the others it's only checked: it
+must be a table in the query. See RowsModel.create.
+
+The key is looked up in RowsModel.create and setRowSet; before, it was at
+the first bind. So DbSupport must be set before a RowsModel with a RowSet is
+created. If it's not set, or the database refuses the lookup, create throws
+IllegalStateException. A missing DbSupport also shows a dialog, like a
+missing SeeSaw.init(); -Dseesaw.init.noDialog=true turns it off.
+
+In a join, each column is checked against its own table's key, except with
+Oracle, where only the given table's key is found (issue #153). Before, the
+key of the table whose column was bound first was used, by name, for all of
+them. Binding a column renamed with AS no longer throws "Column not in
+RowSet", except with a CachedRowSet.
+
+SsUtils.setupDefaultPrimaryKeys throws IllegalArgumentException if the
+RowSet is not a CachedRowSet, or is a JoinRowSet; before, it did nothing.
+SsUtils.getPrimaryKeyInfoForTable(RowSet, ...) is removed; use
+RowSetState.isKey or RowSetState.getPrimaryKeyColumns.
+DbSupport has new methods with defaults, tableColumn and reportsTableNames.
+
 Text from the database that starts with "<html>" is checked before it is
 displayed in SsLabel, SsTable cells and the items of the combo boxes and
 lists; see SsHtml. The default, a checker with Rules.MULTILINE, renders
@@ -571,9 +604,8 @@ argument was shown in full.
 DbSupportVerify has new checks of the JDBC driver: V10, a row changed
 through a result set is committed at once with auto-commit on, and getRow()
 stays right; V11, canceling an edit restores the row; V12, the primary key
-is found; V13, where an inserted row appears. V12 and V13 can report ISSUE,
-a known problem in SeeSaw (#141, #142), which doesn't change the exit
-status. DbSupportProbe's new P11 records the same facts. Derby fails V10
+is found; V13, where an inserted row appears. V13 can report ISSUE, a
+known problem in SeeSaw (#142), which doesn't change the exit status. DbSupportProbe's new P11 records the same facts. Derby fails V10
 and V11 (#129). Without --creator, verify now has V0 too, and it fails, exit
 status 1, if no creator is registered for the database; before, the checks
 of DbSupportBase could pass. If the registered creator throws, --draft,

@@ -422,7 +422,7 @@ public class TestBaseComponents extends JFrame {
       logger.log(INFO, sql);
       rowset.setCommand(sql);
       rowset.execute();
-      rowsModel = RowsModel.create(rowset, null);
+      rowsModel = RowsModel.create(rowset, null, "base_test_data");
       // navigator = new SSDataNavigator(rowsModel);
       navigator = new SsDataNavigator(rowsModel, SsDataNavigator.Lines.TWO);
     } catch (final SQLException se) {

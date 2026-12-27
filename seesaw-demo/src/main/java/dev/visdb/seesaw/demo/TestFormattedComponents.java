@@ -160,7 +160,7 @@ public class TestFormattedComponents extends JFrame {
       RowSet rowset = DemoUtil.getNewRowSet(connection);
       rowset.setCommand("SELECT * FROM formatted_test_data");
       rowset.execute();
-      rowsModel = RowsModel.create(rowset, createDbNav());
+      rowsModel = RowsModel.create(rowset, createDbNav(), "formatted_test_data");
       navigator = new SsDataNavigator(rowsModel);
     } catch (final SQLException se) {
       logger.log(Level.ERROR, "SQL Exception.", se);

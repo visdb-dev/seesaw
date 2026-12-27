@@ -116,7 +116,7 @@ public class Example7 extends JFrame {
                         + " ship_date, ship_time FROM supplier_part_data"
                         + " ORDER BY supplier_id, part_id");
       rowset.execute();
-      rowsModel = RowsModel.create(rowset, null);
+      rowsModel = RowsModel.create(rowset, null, "supplier_part_data");
 
       // Setup the data grid - set the header before setting the RowSet
       dataGrid = new SsTable();

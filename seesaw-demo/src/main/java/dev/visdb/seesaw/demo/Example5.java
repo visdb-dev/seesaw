@@ -112,7 +112,7 @@ public class Example5 extends JFrame {
       RowSet rowset = DemoUtil.getNewRowSet(connection);
       rowset.setCommand("SELECT * FROM part_data ORDER BY part_name");
       rowset.execute();
-      rowsModel = RowsModel.create(rowset, null);
+      rowsModel = RowsModel.create(rowset, null, "part_data");
 
       // Setup the data grid - set the header before setting the RowSet
       dataGrid = new SsTable();
