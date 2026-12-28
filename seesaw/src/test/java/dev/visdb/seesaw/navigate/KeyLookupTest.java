@@ -184,26 +184,77 @@ public class KeyLookupTest {
   }
 
   @Test
-  void joinWithANameHasTheKeysOfBothTables() throws Exception {
+  void joinWithNamesHasTheKeysOfBothTables() throws Exception {
+    assertThat(keys(RowsModel.create(rowSet(JOIN), null, "part_data", "public.order_line")))
+        .containsExactly("PART_ID", "ORDER_ID", "LINE_NO");
     for (String name : List.of("part_data", "public.order_line"))
-      assertThat(keys(RowsModel.create(rowSet(JOIN), null, name)))
-          .containsExactly("PART_ID", "ORDER_ID", "LINE_NO");
-    assertThrows(IllegalArgumentException.class,
-                 () -> RowsModel.create(rowSet(JOIN), null, "part_dat"));
+      assertThatThrownBy(() -> RowsModel.create(rowSet(JOIN), null, name))
+          .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not named");
   }
 
   @Test
-  void theGivenTablesKeyIsTheTableKey() throws Exception {
+  void theFirstNamedTablesKeyIsTheTableKey() throws Exception {
     RowSet rs = rowSet(JOIN);
-    RowsModel.create(rs, null, "order_line");
+    RowsModel.create(rs, null, "order_line", "part_data");
     assertThat(RowSetState.getPrimaryKeyColumns(rs)).containsExactly(4, 5);
+    assertThat(RowSetState.getTableNames(rs)).containsExactly("order_line", "part_data");
+    rs = rowSet(JOIN);
+    RowsModel.create(rs, null, "part_data", "order_line");
+    assertThat(RowSetState.getPrimaryKeyColumns(rs)).containsExactly(1);
   }
 
   @Test
-  void withoutTableNamesOnlyTheGivenTablesKey() throws Exception {
-    hideTableNames();
-    assertThat(keys(RowsModel.create(rowSet(JOIN), null, "order_line")))
+  void aTableWithoutAColumnInTheResult() throws Exception {
+    String query = "SELECT p.* FROM part_data p JOIN order_line o ON o.part_id = p.part_id";
+    assertThat(keys(RowsModel.create(rowSet(query), null, "part_data")))
+        .containsExactly("PART_ID");
+    assertThrows(IllegalArgumentException.class,
+                 () -> RowsModel.create(rowSet(query), null, "part_data", "order_line"));
+  }
+
+  /** H2 reports the subquery's alias as the table. */
+  @Test
+  void aSubqueryIsNotCompared() throws Exception {
+    String query = "SELECT x.part_id, o.order_id, o.line_no FROM (SELECT * FROM part_data) x"
+                   + " JOIN order_line o ON o.part_id = x.part_id";
+    assertThat(keys(RowsModel.create(rowSet(query), null, "part_data", "order_line")))
         .containsExactly("ORDER_ID", "LINE_NO");
+    assertThatThrownBy(() -> RowsModel.create(rowSet(query), null, "part_dat", "order_line"))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not found");
+    assertThatThrownBy(() -> RowsModel.create(rowSet(query), null, "part_data"))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("[PUBLIC.ORDER_LINE], which is not named");
+  }
+
+  @Test
+  void aViewIsNamedLikeATable() throws Exception {
+    H2.getCon().createStatement().execute("CREATE VIEW part_view AS SELECT * FROM part_data");
+    String query = "SELECT * FROM part_view";
+    assertThat(keys(RowsModel.create(rowSet(query), null, "part_view"))).isEmpty();
+    hideTableNames();
+    assertThat(keys(RowsModel.create(rowSet(query), null, "part_view"))).isEmpty();
+  }
+
+  @Test
+  void withoutTableNamesTheNamedTablesKeys() throws Exception {
+    hideTableNames();
+    RowsModel[] model = new RowsModel[1];
+    String query = "SELECT p.part_id, p.part_name, o.order_id, o.line_no"
+                   + " FROM part_data p JOIN order_line o ON o.part_id = p.part_id";
+    assertThat(logged(Level.WARNING, () -> model[0] = RowsModel.create(
+        rowSet(query), null, "part_data", "order_line"))).isEmpty();
+    assertThat(keys(model[0])).containsExactly("PART_ID", "ORDER_ID", "LINE_NO");
+  }
+
+  /** The same name twice is right if it's in both keys. */
+  @Test
+  void aNameInTwoKeysIsNotAWarning() throws Exception {
+    H2.getCon().createStatement().execute("CREATE TABLE orders (order_id INT PRIMARY KEY)");
+    hideTableNames();
+    assertThat(logged(Level.WARNING, () -> RowsModel.create(
+        rowSet("SELECT o.order_id, l.order_id, l.line_no FROM orders o"
+               + " JOIN order_line l ON l.order_id = o.order_id"),
+        null, "orders", "order_line"))).isEmpty();
   }
 
   @Test
@@ -245,7 +296,7 @@ public class KeyLookupTest {
     hideTableNames();
     RowSet rs = rowSet("SELECT COUNT(*) AS n FROM part_data");
     assertThat(keys(RowsModel.create(rs, null, RowsModel.NO_KEY_LOOKUP))).isEmpty();
-    assertThat(RowSetState.getTableName(rs)).isNull();
+    assertThat(RowSetState.getTableNames(rs)).isEmpty();
   }
 
   @Test
@@ -279,7 +330,7 @@ public class KeyLookupTest {
     RowSet rs = rowSet(PARTS);
     assertThrows(IllegalArgumentException.class, () -> RowsModel.create(rs, null, "part_dat"));
     assertThat(RowsModel.getActiveRowModels(rs)).isEmpty();
-    assertThat(RowSetState.getTableName(rs)).isNull();
+    assertThat(RowSetState.getTableNames(rs)).isEmpty();
   }
 
   @Test
@@ -292,7 +343,7 @@ public class KeyLookupTest {
         () -> SsUtils.findRowsModel(rowSet(PARTS)),
         () -> table.setRowSet(rowSet(PARTS)))) {
       assertThatThrownBy(run::run).isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("RowsModel.create(rowSet, dbOps, tableName)");
+          .hasMessageContaining("RowsModel.create(rowSet, dbOps, tableNames...)");
     }
   }
 
@@ -397,7 +448,7 @@ public class KeyLookupTest {
     RowSet rs = RowSetProvider.newFactory().createJdbcRowSet();
     rs.setUrl(H2.dbUrl());
     rs.setCommand(PARTS);
-    RowSetState.setupKeys(rs, "part_data"); // As in create; it's looked up later.
+    RowSetState.setupKeys(rs, List.of("part_data")); // As in create; it's looked up later.
     assertThrows(IllegalStateException.class, () -> RowSetState.getPrimaryKeyColumns(rs));
     rs.execute();
     assertThat(RowSetState.getPrimaryKeyColumns(rs)).containsExactly(1);
@@ -415,7 +466,21 @@ public class KeyLookupTest {
                                    "[PART_DAT, Part_Dat]");
         case SYNONYM -> check(trigger, "\"part_syn\" is a synonym", "OWNER.TABLE");
         case BLANK_NAME -> check(trigger, "null or blank");
-        case TWO_NAMES -> check(trigger, "\"part_data\"", "\"order_line\"");
+        case TWO_NAMES -> check(trigger, "already has the table names [part_data, order_line]",
+                                "[order_line, part_data]");
+        case WRONG_SECOND_NAME -> check(trigger, "\"order_lin\" is not a table in the query",
+                                        "[PUBLIC.PART_DATA, PUBLIC.ORDER_LINE]");
+        case UNKNOWN_SECOND_NAME -> check(trigger, "\"order_lin\" not found");
+        case NOT_ALL_NAMES -> check(trigger, "[PUBLIC.ORDER_LINE], which is not named");
+        case NO_LOOKUP_AND_NAME -> check(trigger, "Give NO_KEY_LOOKUP alone");
+        case MISSING_NAME -> checkWarnings(
+            trigger, "Columns [ORDER_ID, LINE_NO] are not in [PUBLIC.PART_DATA]");
+        case RENAMED_KEY -> checkWarnings(
+            trigger, "Columns [K] are not in [PUBLIC.PART_DATA]",
+            "The key columns [PART_ID] of PUBLIC.PART_DATA are not in the query");
+        case SAME_NAME_AS_KEY -> checkWarnings(trigger, "2 columns are named \"PART_ID\"");
+        case BIND_SAME_NAME -> checkWarnings(
+            trigger, "2 columns named \"part_id\", columns [1, 3]. The field uses column 1");
         case NOT_CACHED -> check(trigger, "only for a CachedRowSet", "JdbcRowSet");
         case LOOKUP_FAILS -> check(trigger, "Fake: the metadata can't be read");
         case AMBIGUOUS -> assertThat(logged(Level.WARNING, () -> KeyLookupErrors.cause(trigger)))
@@ -430,6 +495,14 @@ public class KeyLookupTest {
     for (String bad : List.of("a.b.c", ".part_data", "part_data."))
       assertThrows(IllegalArgumentException.class,
                    () -> RowsModel.create(rowSet(PARTS), null, bad));
+  }
+
+  /** These warnings, in this order, and no others. */
+  private static void checkWarnings(Trigger trigger, String... parts) throws Exception {
+    List<String> warnings = logged(Level.WARNING, () -> KeyLookupErrors.cause(trigger));
+    assertThat(warnings).hasSameSizeAs(parts);
+    for (int i = 0; i < parts.length; i++)
+      assertThat(warnings.get(i)).contains(parts[i], "Query: ", "https://");
   }
 
   /** The exception's message is also logged, once, as an ERROR. */

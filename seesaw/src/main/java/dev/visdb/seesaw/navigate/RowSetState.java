@@ -47,6 +47,7 @@ import java.lang.System.Logger.Level;
 import java.lang.ref.WeakReference;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Map;
 
 import javax.sql.RowSet;
@@ -90,37 +91,36 @@ public class RowSetState {
     debugRowSetListener = DebugRowSetListener.create(rs); // May be null.
   }
 
-  /** The table name the application gave, or NO_KEY_LOOKUP; null if none. */
-  private String tableName;
+  /** The table names the application gave, or NO_KEY_LOOKUP; empty if none. */
+  private List<String> tableNames = List.of();
   /** The key columns; null if not looked up since the command changed. */
   private KeyLookup keys;
   /** The RowSet's command when the keys were looked up. */
   private String keysCommand;
 
   /**
-   * Give the RowSet its table name, and look up its primary key.
+   * Give the RowSet its table names, and look up its primary key.
    * Nothing is changed if there's an exception.
    * @param rs the RowSet, executed; if it isn't, the key is looked up when
    *        it's first needed
-   * @param tableName the table's name or {@link RowsModel#NO_KEY_LOOKUP};
-   *        null to use the name that the RowSet already has, if any
-   * @throws IllegalArgumentException if the name is missing or wrong
+   * @param tableNames the tables' names or {@link RowsModel#NO_KEY_LOOKUP};
+   *        empty to use the names that the RowSet already has, if any
+   * @throws IllegalArgumentException if a name is missing or wrong
    * @throws IllegalStateException if the database refuses the lookup
    */
-  static void setupKeys(RowSet rs, String tableName) {
+  static void setupKeys(RowSet rs, List<String> tableNames) {
     RowSetState state = getRowSetState(rs);
-    String newName = state.tableName;
-    if (tableName != null && !tableName.equals(newName)) {
-      if (newName != null) {
+    if (!tableNames.isEmpty() && !tableNames.equals(state.tableNames)) {
+      if (!state.tableNames.isEmpty()) {
         throw logged(new IllegalArgumentException(KeyLookup.message(
-            sf("The RowSet already has the table name \"%s\", so it can't get \"%s\"."
-               + " Use one name for a RowSet.", newName, tableName), rs.getCommand())));
+            sf("The RowSet already has the table names %s, so it can't get %s."
+               + " Give the same names, or none.", state.tableNames, tableNames),
+            rs.getCommand())));
       }
-      newName = tableName;
-      state.setKeys(rs, state.findKeys(rs, newName));
-      state.tableName = newName;
+      state.setKeys(rs, state.findKeys(rs, tableNames));
+      state.tableNames = List.copyOf(tableNames);
     } else if (state.keys == null) {
-      state.setKeys(rs, state.findKeys(rs, newName));
+      state.setKeys(rs, state.findKeys(rs, state.tableNames));
     }
   }
 
@@ -132,15 +132,15 @@ public class RowSetState {
   /**
    * @return the key columns; null if the RowSet has no metadata
    */
-  private KeyLookup findKeys(RowSet rs, String name) {
-    if (RowsModel.NO_KEY_LOOKUP.equals(name))
+  private KeyLookup findKeys(RowSet rs, List<String> names) {
+    if (names.contains(RowsModel.NO_KEY_LOOKUP))
       return KeyLookup.none();
     DbSupport dbSupport = SsUtils.dbSupport();
     try {
       ResultSetMetaData md = metaData(rs);
-      if (md == null && (name != null || dbSupport.reportsTableNames()))
+      if (md == null && (!names.isEmpty() || dbSupport.reportsTableNames()))
         return null;
-      KeyLookup found = KeyLookup.find(dbSupport, md, name, rs.getCommand());
+      KeyLookup found = KeyLookup.find(dbSupport, md, names, rs.getCommand());
       for (String warning : found.warnings())
         logger.log(Level.WARNING, warning);
       logger.log(Level.INFO,
@@ -175,7 +175,7 @@ public class RowSetState {
     if (rs == null)
       throw new IllegalStateException("must be a rowset");
     if (keys == null)
-      setKeys(rs, findKeys(rs, tableName));
+      setKeys(rs, findKeys(rs, tableNames));
     if (keys == null)
       throw new IllegalStateException(sf("%s: no metadata, not executed", objectID(rs)));
     return keys;
@@ -195,20 +195,21 @@ public class RowSetState {
   }
 
   /**
-   * The table name that was given for this RowSet, see
-   * {@link RowsModel#create(RowSet, dev.visdb.seesaw.datasources.DbOps, String)}.
+   * The table names that were given for this RowSet, see
+   * {@link RowsModel#create(RowSet, dev.visdb.seesaw.datasources.DbOps, String...)}.
    * @param rs
-   * @return the name as given; null if none, or {@link RowsModel#NO_KEY_LOOKUP}
+   * @return the names as given, in the same order; empty if none, or
+   *         {@link RowsModel#NO_KEY_LOOKUP}
    */
-  public static String getTableName(RowSet rs) {
+  public static List<String> getTableNames(RowSet rs) {
     RowSetState state = rs == null ? null : getExistingRowSetState(rs);
-    return state == null || RowsModel.NO_KEY_LOOKUP.equals(state.tableName) ? null
-                                                                          : state.tableName;
+    return state == null || state.tableNames.contains(RowsModel.NO_KEY_LOOKUP)
+           ? List.of() : state.tableNames;
   }
 
   /**
-   * The primary key of the RowSet's table: the one that was given, or else
-   * the first in the query.
+   * The primary key of the RowSet's table: the first one that was given, or
+   * else the first in the query.
    * @param rs
    * @return the key's columns, starting at 1, in the key's order; empty if
    *         there's no key, or the query doesn't have all of it
@@ -350,11 +351,12 @@ public class RowSetState {
 
   /**
    * Determine if the column in our rowset is a primary key column of the
-   * table it comes from. If a table name was given for the RowSet, only that
-   * table's key counts.
+   * table it comes from; for Oracle see
+   * {@link dev.visdb.seesaw.datasources.products.OracleDbSupport
+   * OracleDbSupport}.
    * @param comp
    * @return true if primary key else false
-   * @throws IllegalArgumentException if the table name is missing or wrong
+   * @throws IllegalArgumentException if a table name is missing or wrong
    * @throws IllegalStateException if the database refuses the lookup
    */
   public static boolean isKey(RSC comp) {

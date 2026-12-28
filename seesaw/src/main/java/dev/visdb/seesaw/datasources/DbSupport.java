@@ -315,8 +315,8 @@ public interface DbSupport {
 
   /**
    * Whether {@link #tableColumn(ResultSetMetaData, int)} can say which table
-   * a column comes from. If false, an application must give the table's name to
-   * {@link dev.visdb.seesaw.navigate.RowsModel#create(javax.sql.RowSet, DbOps, String)
+   * a column comes from. If false, an application must give the tables' names to
+   * {@link dev.visdb.seesaw.navigate.RowsModel#create(javax.sql.RowSet, DbOps, String...)
    * RowsModel.create}.
    *
    * @return this default is true

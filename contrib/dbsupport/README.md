@@ -127,7 +127,7 @@ upward; see [Versions](#versions).
   see [Oracle driver setting](#oracle-driver-setting).
 - An empty string is stored as NULL, so it can't go in a NOT NULL column.
 - A DATE column holds a time too; SeeSaw treats it as a TIMESTAMP.
-- Give the table's name to `RowsModel.create`; see
+- Name every table in the query in `RowsModel.create`; see
   [`OracleDbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/OracleDbSupport.html), Table names.
 - After an insert SeeSaw goes to the last row, and the new row may be
   somewhere else ([#142](https://github.com/visdb-dev/seesaw/issues/142)).

@@ -384,7 +384,7 @@ the table:
   does.
 - If there's none, override `reportsTableNames` to return false, as
   [OracleDbSupport](../seesaw/src/main/java/dev/visdb/seesaw/datasources/products/OracleDbSupport.java)
-  does. An application must then give the table's name to
+  does. An application must then give the names of the query's tables to
   [`RowsModel.create`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/navigate/RowsModel.html).
 
 V12 of `DbSupportVerify` checks the result.

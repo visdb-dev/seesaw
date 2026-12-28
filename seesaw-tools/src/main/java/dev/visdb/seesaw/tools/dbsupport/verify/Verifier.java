@@ -722,7 +722,7 @@ public final class Verifier {
     KeyLookup lookup;
     try (Statement st = ctx.conn().createStatement();
          ResultSet rs = st.executeQuery(query)) {
-      lookup = KeyLookup.find(sup, rs.getMetaData(), reported ? null : table, query);
+      lookup = KeyLookup.find(sup, rs.getMetaData(), reported ? List.of() : List.of(table), query);
     }
     boolean ok = lookup.keyColumns().equals(List.of(2));
     String with = reported ? "" : "given the table's name: ";

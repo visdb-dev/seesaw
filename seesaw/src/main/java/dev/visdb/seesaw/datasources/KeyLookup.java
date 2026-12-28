@@ -17,9 +17,12 @@ import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -33,20 +36,20 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
 /**
  * Which columns of a result set are primary key columns, in the table that
  * each comes from. This is used by the library; an application gives the
- * table's name, if needed, to
- * {@link dev.visdb.seesaw.navigate.RowsModel#create(javax.sql.RowSet, DbOps, String)
+ * tables' names, if needed, to
+ * {@link dev.visdb.seesaw.navigate.RowsModel#create(javax.sql.RowSet, DbOps, String...)
  * RowsModel.create}, which also describes when the lookup can be wrong.
  * <p>
  * {@link DbSupport#tableColumn DbSupport.tableColumn} says where each column
  * comes from. If the driver doesn't report that, see
- * {@link DbSupport#reportsTableNames()}, the given table's key columns
+ * {@link DbSupport#reportsTableNames()}, the given tables' key columns
  * are matched by name.
  */
 public final class KeyLookup {
   /** Where the messages point. */
   public static final String HELP_URL
       = "https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/navigate/RowsModel.html"
-        + "#create(javax.sql.RowSet,dev.visdb.seesaw.datasources.DbOps,java.lang.String)";
+        + "#create(javax.sql.RowSet,dev.visdb.seesaw.datasources.DbOps,java.lang.String...)";
 
   /** A table; the catalog and schema are null if not known. */
   private record Table(String catalog, String schema, String name) {
@@ -84,39 +87,41 @@ public final class KeyLookup {
    *
    * @param dbSupport the database
    * @param md the result set's metadata
-   * @param tableName the table's name, {@code table} or {@code schema.table}.
-   *        If the driver reports table names, it's only checked: it must be a
-   *        table in the query, and the key columns of every table are found.
-   *        If not, only this table's key columns are found. May be null if
-   *        the driver reports table names.
+   * @param tableNames the tables' names, {@code table} or
+   *        {@code schema.table}. If the driver reports table names, they're
+   *        only checked: they must be the tables in the query. If not, these
+   *        tables' key columns are found. Empty for no names, only if the
+   *        driver reports table names.
    * @param query the query, for messages; may be null
    * @return the key columns; empty if there's no key
-   * @throws IllegalArgumentException if the table name is needed and
+   * @throws IllegalArgumentException if a table name is needed and
    *         missing, or is wrong
    * @throws SQLException from the database
    */
-  public static KeyLookup find(DbSupport dbSupport, ResultSetMetaData md, String tableName,
-                               String query) throws SQLException {
+  public static KeyLookup find(DbSupport dbSupport, ResultSetMetaData md,
+                               List<String> tableNames, String query) throws SQLException {
     KeyLookup lookup = new KeyLookup(query);
-    if (tableName == null && !dbSupport.reportsTableNames())
+    boolean reported = dbSupport.reportsTableNames();
+    if (tableNames.isEmpty() && !reported)
       throw lookup.noTableName();
-    GivenName given = tableName == null ? null : lookup.parse(tableName);
+    List<GivenName> given = new ArrayList<>();
+    for (String tableName : tableNames)
+      given.add(lookup.parse(tableName));
 
     // The columns that come from a table; the index is the column - 1.
     List<TableColumn> columns = new ArrayList<>();
     for (int i = 1; i <= md.getColumnCount(); i++) {
-      columns.add(dbSupport.reportsTableNames() ? dbSupport.tableColumn(md, i).orElse(null)
-                                                : null);
+      columns.add(reported ? dbSupport.tableColumn(md, i).orElse(null) : null);
     }
     boolean anyTable = columns.stream().anyMatch(Objects::nonNull);
-    if (!anyTable && given == null)
+    if (!anyTable && given.isEmpty())
       return lookup;
 
     dbSupport.runWithConnection(conn -> {
       if (anyTable)
         lookup.byTable(conn, columns, given);
       else
-        lookup.byColumnName(conn, md, given);
+        lookup.byColumnName(conn, md, given, !reported);
       return null;
     });
     return lookup;
@@ -140,8 +145,8 @@ public final class KeyLookup {
   }
 
   /**
-   * One table's primary key: that of the table which was given, or else the
-   * first in the query.
+   * One table's primary key: that of the first table which was given, or
+   * else the first in the query.
    * @return the key's columns in the result set, starting at 1, in the key's
    *         order; empty if there's no key, or the query doesn't have all of
    *         it
@@ -160,7 +165,8 @@ public final class KeyLookup {
   }
 
   /**
-   * Problems that leave it unknown which table is meant.
+   * Problems that may leave a key column unprotected, or protect another
+   * column.
    * @return the messages, usually none
    */
   public List<String> warnings() {
@@ -170,7 +176,7 @@ public final class KeyLookup {
   //////////////////////////////////////////////////////////////////////////
 
   /** The driver says which table each column comes from. */
-  private void byTable(Connection conn, List<TableColumn> columns, GivenName given)
+  private void byTable(Connection conn, List<TableColumn> columns, List<GivenName> given)
       throws SQLException {
     DatabaseMetaData dbmd = conn.getMetaData();
     Set<Table> queryTables = new LinkedHashSet<>();
@@ -178,20 +184,21 @@ public final class KeyLookup {
       if (tc != null)
         queryTables.add(tableOf(tc));
     }
-    Set<Table> givenTables = given == null ? Set.of() : matching(dbmd, queryTables, given);
-    // Every table's key, the given table first; see tableKey.
-    Set<Table> all = new LinkedHashSet<>(givenTables);
+    Map<Table, GivenName> named = checkNames(conn, queryTables, given);
+    // Every table's key, the given tables first; see tableKey.
+    Set<Table> all = new LinkedHashSet<>(named.keySet());
     all.addAll(queryTables);
 
     for (Table table : all) {
       Table inDb = table;
-      if (table.schema() == null && dbmd.supportsSchemasInTableDefinitions())
-        inDb = givenTables.contains(table) && given.prefix() != null ? resolve(conn, given)
-                                                                     : pickSchema(conn, table);
+      if (table.schema() == null && dbmd.supportsSchemasInTableDefinitions()) {
+        GivenName name = named.get(table);
+        inDb = name != null && name.prefix() != null ? resolve(conn, name)
+                                                     : pickSchema(conn, table);
+      }
       if (inDb == null)
         continue; // there's a warning
-      List<String> key = keyOf(dbmd, inDb);
-      addTable(inDb, key, name -> {
+      addTable(inDb, keyOf(dbmd, inDb), name -> {
         List<Integer> found = new ArrayList<>();
         for (int i = 0; i < columns.size(); i++) {
           TableColumn tc = columns.get(i);
@@ -203,21 +210,111 @@ public final class KeyLookup {
     }
   }
 
-  /** The driver doesn't say, so match the given table's key by column name. */
-  private void byColumnName(Connection conn, ResultSetMetaData md, GivenName given)
-      throws SQLException {
+  /**
+   * If there are names, they must be the query's tables, all of them. But a
+   * driver may report a subquery in FROM as a table, with its alias or a made
+   * up name; then a name that's not in the query must only be in the database.
+   * @return the query's tables that are named, in the order of the names
+   */
+  private Map<Table, GivenName> checkNames(Connection conn, Set<Table> queryTables,
+                                           List<GivenName> given) throws SQLException {
+    Map<Table, GivenName> named = new LinkedHashMap<>();
+    List<GivenName> notInQuery = new ArrayList<>();
+    for (GivenName name : given) {
+      Set<Table> found = matching(conn.getMetaData(), queryTables, name);
+      found.forEach(table -> named.putIfAbsent(table, name));
+      if (found.isEmpty())
+        notInQuery.add(name);
+    }
+    if (given.isEmpty() || notInQuery.isEmpty() && named.size() == queryTables.size())
+      return named;
+
+    Set<Table> notNamed = new LinkedHashSet<>(queryTables);
+    notNamed.removeAll(named.keySet());
+    boolean subquery = false;
+    for (Table table : List.copyOf(notNamed)) {
+      if (tablesInDb(conn.getMetaData(), table).isEmpty()) {
+        subquery = true;
+        notNamed.remove(table);
+      }
+    }
+    for (GivenName name : notInQuery) {
+      if (!subquery)
+        throw error(sf("\"%s\" is not a table in the query, which has %s. Give one of those.",
+                       display(name), queryTables));
+      resolve(conn, name);
+    }
+    if (!notNamed.isEmpty())
+      throw error(sf("The query also has the table %s, which is not named."
+                     + " Name every table, or none.", notNamed));
+    return named;
+  }
+
+  /**
+   * The driver doesn't say, so match the given tables' keys by column name.
+   * @param warn warn if it can be wrong
+   */
+  private void byColumnName(Connection conn, ResultSetMetaData md, List<GivenName> given,
+                            boolean warn) throws SQLException {
     List<String> names = new ArrayList<>();
     for (int i = 1; i <= md.getColumnCount(); i++)
       names.add(md.getColumnName(i));
-    Table table = resolve(conn, given);
-    addTable(table, keyOf(conn.getMetaData(), table), name -> {
+
+    Map<Table, List<String>> keys = new LinkedHashMap<>();
+    for (GivenName name : given) {
+      Table table = resolve(conn, name);
+      keys.put(table, keyOf(conn.getMetaData(), table));
+    }
+    keys.forEach((table, key) -> addTable(table, key, name -> {
       List<Integer> found = new ArrayList<>();
       for (int i = 0; i < names.size(); i++) {
         if (name.equals(names.get(i)))
           found.add(i + 1);
       }
       return found;
+    }));
+    if (warn)
+      warnByColumnName(conn, names, keys);
+  }
+
+  /** What the names of the query's columns and of the tables' columns show. */
+  private void warnByColumnName(Connection conn, List<String> names,
+                                Map<Table, List<String>> keys) throws SQLException {
+    Set<String> tableColumns = new LinkedHashSet<>();
+    boolean known = true;
+    for (Table table : keys.keySet()) {
+      List<String> columns = columnsInDb(conn.getMetaData(), table);
+      known &= !columns.isEmpty();
+      tableColumns.addAll(columns);
+    }
+    Set<String> other = new LinkedHashSet<>(names);
+    other.removeAll(tableColumns);
+    if (known && !other.isEmpty())
+      warn(sf("Columns %s are not in %s. If the query has another table, give its name too;"
+              + " its key columns can be edited. If a column is computed or renamed, ignore"
+              + " this.", other, keys.keySet()));
+
+    keys.forEach((table, key) -> {
+      List<String> missing = new ArrayList<>(key);
+      missing.removeAll(names);
+      if (!missing.isEmpty())
+        warn(sf("The key columns %s of %s are not in the query. If one is renamed with AS, its"
+                + " field can be edited.", missing, table));
     });
+
+    Set<String> keyNames = new LinkedHashSet<>();
+    keys.values().forEach(keyNames::addAll);
+    for (String name : keyNames) {
+      int inQuery = Collections.frequency(names, name);
+      long inKeys = keys.values().stream().filter(key -> key.contains(name)).count();
+      if (inQuery > inKeys)
+        warn(sf("%d columns are named \"%s\", and all are taken for key columns. If one isn't,"
+                + " rename it with AS.", inQuery, name));
+    }
+  }
+
+  private void warn(String msg) {
+    warnings.add(message(msg));
   }
 
   private interface ColumnFinder {
@@ -287,8 +384,9 @@ public final class KeyLookup {
     return spellings;
   }
 
-  private Set<Table> matching(DatabaseMetaData dbmd, Set<Table> queryTables, GivenName given)
-      throws SQLException {
+  /** The query's tables with this name; empty if none. */
+  private static Set<Table> matching(DatabaseMetaData dbmd, Set<Table> queryTables,
+                                     GivenName given) throws SQLException {
     Set<String> prefixes = given.prefix() == null ? null : spellings(dbmd, given.prefix());
     boolean schemas = dbmd.supportsSchemasInTableDefinitions();
     for (String name : spellings(dbmd, given.name())) {
@@ -302,8 +400,7 @@ public final class KeyLookup {
       if (!found.isEmpty())
         return found;
     }
-    throw error(sf("\"%s\" is not a table in the query, which has %s. Give one of those.",
-                   display(given), queryTables));
+    return Set.of();
   }
 
   private static String display(GivenName given) {
@@ -361,13 +458,13 @@ public final class KeyLookup {
                                            table.name());
     String current = conn.getSchema();
     boolean useCurrent = schemas.contains(current);
-    warnings.add(message(
+    warn(
         sf("Table \"%s\" is in several schemas, %s, and the driver doesn't say which one the"
            + " query uses. %s Give \"schema.table\" to RowsModel.create.",
            table.name(), schemas,
            useCurrent ? sf("Using the primary key of the one in the current schema, \"%s\".",
                            current)
-                      : "Its key columns can be edited.")));
+                      : "Its key columns can be edited."));
     if (!useCurrent) {
       tables.add(table.name() + ", unknown schema, no key");
       return null;
@@ -399,6 +496,19 @@ public final class KeyLookup {
     return found;
   }
 
+  /** The names of the table's columns. */
+  private static List<String> columnsInDb(DatabaseMetaData dbmd, Table table)
+      throws SQLException {
+    String escape = dbmd.getSearchStringEscape();
+    List<String> found = new ArrayList<>();
+    try (ResultSet rs = dbmd.getColumns(table.catalog(), literal(table.schema(), escape),
+                                        literal(table.name(), escape), null)) {
+      while (rs.next())
+        found.add(rs.getString("COLUMN_NAME"));
+    }
+    return found;
+  }
+
   /** A pattern that matches only this name. */
   private static String literal(String name, String escape) {
     if (name == null || escape == null || escape.isEmpty())
@@ -416,8 +526,8 @@ public final class KeyLookup {
   private IllegalArgumentException noTableName() {
     return error("This database's driver doesn't report which table a column comes from, so"
                  + " SeeSaw can't find the primary key. Use RowsModel.create(rowSet, dbOps,"
-                 + " tableName), or setRowSet with a table name; or give"
-                 + " RowsModel.NO_KEY_LOOKUP if there's no key to protect.");
+                 + " tableNames...), or setRowSet, with the name of every table in the query;"
+                 + " or give RowsModel.NO_KEY_LOOKUP if there's no key to protect.");
   }
 
   private IllegalArgumentException synonym(GivenName given) {

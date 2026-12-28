@@ -72,32 +72,37 @@ import static java.lang.System.Logger.Level.WARNING;
  * <p>
  * <b>Table names.</b> Oracle's driver doesn't report which table a column
  * comes from, see {@link #reportsTableNames()}, so SeeSaw can't find the
- * primary key by itself. An application must give the table's name:
+ * primary key by itself. An application must name every table in the query:
  * {@snippet lang="java":
  * RowsModel.create(rowSet, dbOps, "part_data");
+ * RowsModel.create(rowSet, dbOps, "orders", "order_line");  // a join
  * }
- * The {@code create} and {@code setRowSet} without a table name throw. With
- * the name, SeeSaw finds the key's columns in the query by their names, and
- * that can go wrong, see
- * <a href="https://github.com/visdb-dev/seesaw/issues/153">issue 153</a>:
+ * Without names, {@code create} and {@code setRowSet} throw. See
+ * {@link dev.visdb.seesaw.navigate.RowsModel#create(javax.sql.RowSet,
+ * dev.visdb.seesaw.datasources.DbOps, String...) RowsModel.create} for how to
+ * write a name; it can't be a synonym, give the table, {@code "OWNER.TABLE"}.
+ * <p>
+ * SeeSaw finds the tables' key columns in the query by their names, and that
+ * can go wrong. It logs a WARNING if it notices, when the RowsModel is created:
  * <ul>
- * <li>A key column renamed with {@code AS} is missed, and its field can be
- *     edited. Don't rename it.</li>
- * <li>In a join, only the given table's key is found. The other tables' key
- *     columns can be edited; don't bind them to fields that can be
- *     edited.</li>
- * <li>In a join, a column of the other table with the same name as a key
- *     column is taken for a key column, and its field is disabled. In
+ * <li>A table is not named: its key columns can be edited. SeeSaw warns if a
+ *     column of the query is not in any of the named tables. A computed or
+ *     renamed column also causes the warning; ignore it then. There's no
+ *     warning if the named tables have columns with the same names.</li>
+ * <li>A key column is renamed with {@code AS}: it's missed, and its field can
+ *     be edited. SeeSaw warns that the key column is not in the query. Don't
+ *     rename it.</li>
+ * <li>A column has the same name as another table's key column: it's taken
+ *     for a key column too, and its field is disabled. In
  *     {@snippet :
- *     SELECT o.order_id, l.order_id, l.quantity
- *     FROM orders o JOIN order_line l ON l.order_id = o.order_id
+ *     SELECT p.part_id, p.part_name, l.part_id, l.quantity
+ *     FROM part_data p JOIN order_line l ON l.part_id = p.part_id
  *     }
- *     with the table name {@code "orders"}, both {@code order_id} columns are
- *     disabled. Rename the other column, {@code l.order_id AS line_order}.</li>
- * <li>The name can't be a synonym; give the table, {@code "OWNER.TABLE"}.</li>
+ *     both {@code part_id} columns are disabled, and SeeSaw warns. Rename the
+ *     other column, {@code l.part_id AS line_part}. If the query has only
+ *     {@code l.part_id}, it's disabled without a warning.</li>
  * </ul>
- * See {@link dev.visdb.seesaw.navigate.RowsModel#create(javax.sql.RowSet,
- * dev.visdb.seesaw.datasources.DbOps, String) RowsModel.create}.
+ * The driver doesn't update a join, so what is edited there can't be saved.
  * <p>
  * Known gap, in SeeSaw: after an insert SeeSaw goes to the wrong row
  * (<a href="https://github.com/visdb-dev/seesaw/issues/142">issue 142</a>).

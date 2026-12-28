@@ -556,16 +556,16 @@ public class SsUtils {
   }
 
   /**
-   * Return the table name that was given for the RowSet, see
-   * {@link RowSetState#getTableName(RowSet)}; if none, the name of the table
+   * Return the first table name that was given for the RowSet, see
+   * {@link RowSetState#getTableNames(RowSet)}; if none, the name of the table
    * where column 1 came from.
    * @param rs
    * @return
    */
   public static String tableName(RowSet rs) {
-    String name = RowSetState.getTableName(rs);
-    if (name != null)
-      return name;
+    List<String> names = RowSetState.getTableNames(rs);
+    if (!names.isEmpty())
+      return names.get(0);
     try {
       return rs.getMetaData().getTableName(1);
     } catch (SQLException ex) {

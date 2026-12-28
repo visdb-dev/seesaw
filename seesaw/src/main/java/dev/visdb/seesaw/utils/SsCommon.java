@@ -51,9 +51,12 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.sql.Array;
 import java.sql.JDBCType;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.EventListener;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -62,6 +65,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import javax.sql.RowSet;
+import javax.sql.rowset.CachedRowSet;
 import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
 import javax.swing.InputMap;
@@ -79,6 +83,7 @@ import dev.visdb.seesaw.datasources.ConvertType;
 import dev.visdb.seesaw.datasources.ColumnInfo;
 import dev.visdb.seesaw.datasources.ColumnReader;
 import dev.visdb.seesaw.datasources.ColumnUpdater;
+import dev.visdb.seesaw.datasources.KeyLookup;
 import dev.visdb.seesaw.datasources.SqlFunction;
 import dev.visdb.seesaw.datasources.SqlRunnable;
 import dev.visdb.seesaw.datasources.RowSetOps;
@@ -618,11 +623,29 @@ final class SsCommon {
                  () -> sf("Column bind succeeded: name=%s %s.", columnName,
                           getRowSet() == null ? ", rowset=null" : ""));
 
+      warnSameName();
       ssComponent.metadataChange();
       fullyBound = true;
     } catch (SQLException ex) {
       logger.log(ERROR, getColumnForLog() + " - SQL Exception.", ex);
     }
+  }
+
+  /** The first column is used if the query has several with the bound name. */
+  private void warnSameName() throws SQLException {
+    ResultSetMetaData md = getRowSet().getMetaData();
+    // The JDK's CachedRowSet finds a column by its name, not its label.
+    boolean byName = getRowSet() instanceof CachedRowSet;
+    List<Integer> same = new ArrayList<>();
+    for (int i = 1; i <= md.getColumnCount(); i++) {
+      if (columnName.equalsIgnoreCase(byName ? md.getColumnName(i) : md.getColumnLabel(i)))
+        same.add(i);
+    }
+    if (same.size() > 1)
+      logger.log(Level.WARNING, KeyLookup.message(
+          sf("The query has %d columns named \"%s\", columns %s. The field uses column %d."
+             + " If that's the wrong one, rename one with AS.", same.size(), columnName, same,
+             getColumnIndex()), getRowSet().getCommand()));
   }
 
   private void updateBindingForNewRowSet() {

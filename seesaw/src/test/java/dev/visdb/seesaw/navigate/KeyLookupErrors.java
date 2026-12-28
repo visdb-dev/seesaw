@@ -54,6 +54,14 @@ public class KeyLookupErrors {
     SYNONYM,
     BLANK_NAME,
     TWO_NAMES,
+    WRONG_SECOND_NAME,
+    UNKNOWN_SECOND_NAME,
+    NOT_ALL_NAMES,
+    NO_LOOKUP_AND_NAME,
+    MISSING_NAME,
+    RENAMED_KEY,
+    SAME_NAME_AS_KEY,
+    BIND_SAME_NAME,
     NOT_CACHED,
     LOOKUP_FAILS,
     AMBIGUOUS,
@@ -96,6 +104,13 @@ public class KeyLookupErrors {
           .map(tc -> new TableColumn(tc.catalog(), null, tc.table(), tc.column()));
     }
   }
+
+  static final String JOIN
+      = "SELECT p.part_id, p.part_name, o.order_id, o.line_no"
+        + " FROM part_data p JOIN order_line o ON o.part_id = p.part_id";
+  static final String SAME_NAME
+      = "SELECT p.part_id, p.part_name, o.part_id, o.order_id, o.line_no"
+        + " FROM part_data p JOIN order_line o ON o.part_id = p.part_id";
 
   static final String TABLES = """
       CREATE TABLE part_data (part_id INT PRIMARY KEY, part_name VARCHAR(20));
@@ -157,11 +172,35 @@ public class KeyLookupErrors {
       }
       case BLANK_NAME -> RowsModel.create(rowSet(parts), null, " ");
       case TWO_NAMES -> {
-        RowSet rs = rowSet("SELECT * FROM part_data p JOIN order_line o"
-                           + " ON o.part_id = p.part_id");
-        RowsModel.create(rs, null, "part_data");
-        RowsModel.create(rs, null, "order_line");
+        RowSet rs = rowSet(JOIN);
+        RowsModel.create(rs, null, "part_data", "order_line");
+        RowsModel.create(rs, null, "order_line", "part_data");
       }
+      case WRONG_SECOND_NAME -> RowsModel.create(rowSet(JOIN), null, "part_data", "order_lin");
+      case UNKNOWN_SECOND_NAME -> {
+        Globals.setOption(DbSupport.class, new NoTableNames(H2.getCon()));
+        RowsModel.create(rowSet(JOIN), null, "part_data", "order_lin");
+      }
+      case NOT_ALL_NAMES -> RowsModel.create(rowSet(JOIN), null, "part_data");
+      case NO_LOOKUP_AND_NAME ->
+        RowsModel.create(rowSet(parts), null, "part_data", RowsModel.NO_KEY_LOOKUP);
+      case MISSING_NAME -> {
+        Globals.setOption(DbSupport.class, new NoTableNames(H2.getCon()));
+        RowsModel.create(rowSet(JOIN), null, "part_data");
+      }
+      case RENAMED_KEY -> {
+        Globals.setOption(DbSupport.class, new NoTableNames(H2.getCon()));
+        // Oracle gives the new name; H2 does only for a subquery.
+        RowsModel.create(
+            rowSet("SELECT * FROM (SELECT part_id AS k, part_name FROM part_data)"), null,
+            "part_data");
+      }
+      case SAME_NAME_AS_KEY -> {
+        Globals.setOption(DbSupport.class, new NoTableNames(H2.getCon()));
+        RowsModel.create(rowSet(SAME_NAME), null, "part_data", "order_line");
+      }
+      case BIND_SAME_NAME ->
+        RowsModel.create(rowSet(SAME_NAME), null).bind(new SsTextField(), "part_id");
       case NOT_CACHED -> {
         SsTextField field = new SsTextField();
         RowsModel.create(rowSet(parts), null).bind(field, "part_name");

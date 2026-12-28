@@ -7,15 +7,22 @@ to a key column is disabled, as with the other databases. That includes the
 insert row; if the user types the key today, the application must supply
 it from DbOps, or use RowsModel.NO_KEY_LOOKUP.
 
-Oracle: an application must give the table's name, because the driver
-doesn't report it,
+Oracle: an application must name every table in the query, because the
+driver doesn't report them,
     RowsModel.create(rowSet, dbOps, "part_data");
-and the same for setRowSet. The methods without a name throw
+    RowsModel.create(rowSet, dbOps, "orders", "order_line");
+and the same for setRowSet. Without names they throw
 IllegalArgumentException. The deprecated create(rowSet),
 SsComponent.bind(rowSet, column) and SsTable.setRowSet(rowSet), and also
-SsUtils.findRowsModel(rowSet), can't take a name, so they throw too. The
-name can be given with any database. With the others it's only checked: it
-must be a table in the query. See RowsModel.create.
+SsUtils.findRowsModel(rowSet), can't take a name, so they throw too. What
+can still go wrong with Oracle, and the warnings for it, are in the javadoc
+of OracleDbSupport. The names can be given with any database. With the others
+they're only checked: they must be the tables in the query, all of them. See
+RowsModel.create.
+
+RowsModel.create(RowSet, DbOps) and setRowSet(RowSet, DbOps) are now
+create(RowSet, DbOps, String...) and setRowSet(RowSet, DbOps, String...).
+Source compiles as it is, but an application must be recompiled.
 
 The key is looked up in RowsModel.create and setRowSet; before, it was at
 the first bind. So DbSupport must be set before a RowsModel with a RowSet is
@@ -23,11 +30,13 @@ created. If it's not set, or the database refuses the lookup, create throws
 IllegalStateException. A missing DbSupport also shows a dialog, like a
 missing SeeSaw.init(); -Dseesaw.init.noDialog=true turns it off.
 
-In a join, each column is checked against its own table's key, except with
-Oracle, where only the given table's key is found (issue #153). Before, the
-key of the table whose column was bound first was used, by name, for all of
-them. Binding a column renamed with AS no longer throws "Column not in
+In a join, each column is checked against its own table's key; with Oracle,
+by the column's name. Before, the key of the table whose column was bound
+first was used, by name, for all of them. Binding a column renamed with AS no longer throws "Column not in
 RowSet", except with a CachedRowSet.
+
+Binding a component to a column name that is in the query more than once logs
+a WARNING. The first column is used, as before.
 
 SsUtils.setupDefaultPrimaryKeys throws IllegalArgumentException if the
 RowSet is not a CachedRowSet, or is a JoinRowSet; before, it did nothing.
