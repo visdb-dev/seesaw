@@ -627,8 +627,8 @@ public final class RowsModel {
 
   /**
    * Use this after directly moving the cursor around, to get the
-   * spinner back in sync
-   * @return
+   * spinner back in sync. On the insert row this does nothing.
+   * @return row number; on the insert row, see {@link #getRow()}
    */
   // Maybe some of the Spinner logic should go into the SpinnerModel logic.
   // In particular the resync. Also maybe the model should have a reference
@@ -638,7 +638,9 @@ public final class RowsModel {
   }
 
   /**
-   * Return the associated RowSet's current row number.
+   * Return the associated RowSet's current row number. On the insert row,
+   * it's the number of the row that was current before moving there, or 0
+   * if the RowSet was empty; see {@link #isOnInsertRow()}.
    * @return row number
    */
   public int getRow() {
@@ -647,6 +649,10 @@ public final class RowsModel {
 
   private int getRow(boolean isSync) {
     int spin_row = getRowNumberModel().getNumber().intValue();
+    // On the insert row, RowSet.getRow() depends on the driver: PostgreSQL's
+    // is 0, the others' is the row that was current. So don't compare.
+    if (RowSetState.isInserting(getRowSet()))
+      return spin_row;
     try {
       int rs_row = getRowSet().getRow();
       if (spin_row != rs_row) {

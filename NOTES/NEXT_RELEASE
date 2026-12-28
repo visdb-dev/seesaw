@@ -44,6 +44,14 @@ SsUtils.getPrimaryKeyInfoForTable(RowSet, ...) is removed; use
 RowSetState.isKey or RowSetState.getPrimaryKeyColumns.
 DbSupport has new methods with defaults, tableColumn and reportsTableNames.
 
+On the insert row, RowsModel.getRow() and syncRowNumber() return the number
+of the row that was current before Add, or 0 if the RowSet was empty, with
+every database. Before, with PostgreSQL they always returned 0, and if the
+RowSet wasn't empty, set the row number spinner to 0 and logged "spinner
+model, 1, out of sync with row set 0" and "disabled action
+'NavGotoRowAction' called", each with a stack trace. To find out if it's the
+insert row, use RowsModel.isOnInsertRow().
+
 Text from the database that starts with "<html>" is checked before it is
 displayed in SsLabel, SsTable cells and the items of the combo boxes and
 lists; see SsHtml. The default, a checker with Rules.MULTILINE, renders
