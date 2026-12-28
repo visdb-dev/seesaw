@@ -26,28 +26,16 @@ import dev.visdb.seesaw.datasources.products.CreatorChecks.Version;
  * {@link OracleDbSupport}'s constructor checks a driver setting SeeSaw
  * needs and throws if it's off; see that class.
  * <p>
- * <b>Versions.</b> The creator compares the server's version with three
- * constants:
- * <ul>
- * <li>From {@link #OLDEST_MAJOR OLDEST} up, with no upper limit, it
- *     returns an OracleDbSupport. A server newer than {@link #NEWEST_MAJOR NEWEST}
- *     gets an INFO line.
- * <li>From {@link #MINIMUM_MAJOR MINIMUM} up to OLDEST it returns an
- *     OracleDbSupport with a WARNING: the vendor's documentation says the
- *     features it uses are there, but it wasn't checked.
- * <li>Below MINIMUM it logs an ERROR, prints it to stderr and throws
- *     IllegalStateException: SeeSaw would knowingly give wrong results, so
- *     the application must not run.
- * </ul>
- * MINIMUM is Oracle 11. DbSupportVerify passes on Oracle Database 18c XE
- * (18.4), 21c XE (21.3) and 26ai Free (23.26.4). The driver reports 18.4 as
- * version 18.0, so OLDEST is 18.0.
+ * <b>Versions.</b> {@link #MINIMUM_MAJOR MINIMUM} is Oracle 11. The driver
+ * reports 18.4 as version 18.0, so {@link #OLDEST_MAJOR OLDEST} is 18.0.
+ * What the creator does with a server older than MINIMUM or OLDEST, or newer
+ * than {@link #NEWEST_MAJOR NEWEST}, is in the package's
+ * <a href="package-summary.html#versions">Versions</a>; the versions checked
+ * are in {@link OracleDbSupport}.
  * <p>
  * To use another DbSupport, for this or any version, register a creator of
  * your own under {@code SS/DbSupport/oracle} with a position below 1000; it is
- * tried before this one. See {@link DbSupportCreator} and the
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions">contrib/dbsupport
- * README, Versions</a>.
+ * tried before this one. See {@link DbSupportCreator}.
  */
 @ServiceProvider(path = "SS/DbSupport/oracle", service = DbSupportCreator.class)
 public class OracleDbSupportCreator implements DbSupportCreator {

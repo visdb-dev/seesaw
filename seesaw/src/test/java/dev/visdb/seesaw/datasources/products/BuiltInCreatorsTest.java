@@ -21,6 +21,10 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -46,8 +50,11 @@ class BuiltInCreatorsTest {
   private static final String MYSQL = "MySQL";
   private static final String MARIADB = "MariaDB";
   private static final String ORACLE = "Oracle";
-  private static final String README
-      = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#";
+  private static final String DOC
+      = "https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/";
+  private static final String VERSIONS = DOC + "package-summary.html#versions";
+  private static final String LOOK_ALIKES = DOC + "PostgreSqlDbSupportCreator.html#look-alikes";
+  private static final String DRIVER_SETTING = DOC + "OracleDbSupport.html#driver-setting";
 
   /** Metadata that answers only the product and version questions. */
   private static DatabaseMetaData meta(String product, String version, int major, int minor) {
@@ -121,13 +128,94 @@ class BuiltInCreatorsTest {
                     meta(product, version, major, minor));
   }
 
-  /** The creator throws IllegalStateException with a README link. */
+  /** The creator throws IllegalStateException with a link to the version rules. */
   private static void assertThrows(DbSupportCreator c, String product, String version,
                                    int major, int minor, String text) {
+    assertThrows(c, product, version, major, minor, text, VERSIONS);
+  }
+
+  /** The creator throws IllegalStateException with this link. */
+  private static void assertThrows(DbSupportCreator c, String product, String version,
+                                   int major, int minor, String text, String link) {
     assertThatThrownBy(() -> create(c, product, version, major, minor))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining(text)
-        .hasMessageContaining(README);
+        .hasMessageEndingWith("See " + link);
+  }
+
+  /** What the package's loggers log at WARNING while the action runs. */
+  private static List<LogRecord> warnings(Runnable action) {
+    List<LogRecord> records = new ArrayList<>();
+    Handler handler = new Handler() {
+      @Override
+      public void publish(LogRecord r) {
+        if (r.getLevel() == Level.WARNING)
+          records.add(r);
+      }
+      @Override
+      public void flush() {
+      }
+      @Override
+      public void close() {
+      }
+    };
+    Logger logger = Logger.getLogger(BuiltInCreatorsTest.class.getPackageName());
+    logger.addHandler(handler);
+    try {
+      action.run();
+    } finally {
+      logger.removeHandler(handler);
+    }
+    return records;
+  }
+
+  /** One WARNING, with the exception and this link. */
+  private static void assertWarning(List<LogRecord> records, String text, String link) {
+    assertThat(records).hasSize(1);
+    assertThat(records.get(0).getMessage()).contains(text).endsWith("ee " + link);
+    assertThat(records.get(0).getThrown()).isInstanceOf(SQLException.class);
+  }
+
+  /** An object of this interface whose every method throws SQLException. */
+  private static <T> T failing(Class<T> type) {
+    return type.cast(Proxy.newProxyInstance(
+        BuiltInCreatorsTest.class.getClassLoader(), new Class<?>[] {type}, (p, m, a) -> {
+          throw new SQLException("BuiltInCreatorsTest: " + m.getName());
+        }));
+  }
+
+  /** A creator can't read the metadata: null, and a WARNING. */
+  @Test
+  void metadataFails() {
+    for (DbSupportCreator c : List.of(new HsqldbDbSupportCreator(),
+                                      new PostgreSqlDbSupportCreator(),
+                                      new MySqlDbSupportCreator(),
+                                      new MariaDbDbSupportCreator(),
+                                      new OracleDbSupportCreator())) {
+      List<LogRecord> records = warnings(
+          () -> assertThat(c.create(conn(null, TS), failing(DatabaseMetaData.class))).isNull());
+      assertWarning(records, "can't read the database metadata", VERSIONS);
+    }
+  }
+
+  /** The look-alike check fails: taken as PostgreSQL, and a WARNING. */
+  @Test
+  void postgresqlVersionQueryFails() {
+    List<LogRecord> records = warnings(
+        () -> assertThat(new PostgreSqlDbSupportCreator().create(
+            failing(Connection.class), meta(PG, "17.12", 17, 12)))
+            .isInstanceOf(PostgreSqlDbSupport.class));
+    assertWarning(records, "SELECT version() failed", LOOK_ALIKES);
+  }
+
+  /** The driver setting check fails: OracleDbSupport anyway, and a WARNING. */
+  @Test
+  void oracleDriverCheckFails() {
+    List<LogRecord> records = warnings(
+        () -> assertThat(new OracleDbSupportCreator().create(
+            failing(Connection.class), meta(ORACLE, "23.26.4.0.0", 23, 26)))
+            .isInstanceOf(OracleDbSupport.class));
+    assertWarning(records, "can't check the driver setting", DRIVER_SETTING);
   }
 
   /** The product version that {@link AppCreator} accepts. */
@@ -194,7 +282,7 @@ class BuiltInCreatorsTest {
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("MINIMUM 10.6")
         .hasMessageContaining("position below 1000")
-        .hasMessageContaining(README);
+        .hasMessageContaining(VERSIONS);
   }
 
   /** A PostgreSQL look-alike: null from the built-in, so the fallback. */
@@ -235,7 +323,11 @@ class BuiltInCreatorsTest {
                                   "PostgreSQL 8.0.2 on i686-pc-linux-gnu, Redshift 1.0.7",
                                   "PostgreSQL 11.2-YB-2.20.0.0-b0 on x86_64-pc-linux-gnu",
                                   "PostgreSQL 12.12 (Greenplum Database 7.0.0)")) {
-      assertThat(c.create(conn(version, TS), meta(PG, "13.0.0", 13, 0))).as(version).isNull();
+      List<LogRecord> records = warnings(
+          () -> assertThat(c.create(conn(version, TS), meta(PG, "13.0.0", 13, 0)))
+              .as(version).isNull());
+      assertThat(records).singleElement().extracting(LogRecord::getMessage).asString()
+          .contains("not PostgreSQL").endsWith("see " + LOOK_ALIKES);
     }
     assertThat(create(c, MYSQL, 8, 4)).isNull();
   }
@@ -248,7 +340,8 @@ class BuiltInCreatorsTest {
     assertThat(create(c, MYSQL, "9.5.0", 9, 5)).isInstanceOf(MySqlDbSupport.class);
     assertThrows(c, MYSQL, "5.7.44", 5, 7, "MINIMUM 8.0");
     // MySQL Connector/J on a MariaDB server.
-    assertThrows(c, MYSQL, "11.4.14-MariaDB-ubu2404", 11, 4, "MariaDB Connector/J");
+    assertThrows(c, MYSQL, "11.4.14-MariaDB-ubu2404", 11, 4, "MariaDB Connector/J",
+                 DOC + "MySqlDbSupportCreator.html#mariadb-server");
     assertThat(create(c, MARIADB, "11.4.14-MariaDB-ubu2404", 11, 4)).isNull();
   }
 
@@ -278,7 +371,7 @@ class BuiltInCreatorsTest {
     assertThatThrownBy(() -> c.create(conn(null, new Object()), meta(ORACLE, v, 23, 26)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("oracle.jdbc.J2EE13Compliant")
-        .hasMessageContaining("README.md#oracle-driver-setting");
+        .hasMessageContaining(DRIVER_SETTING);
     assertThat(create(c, PG, 17, 0)).isNull();
   }
 
@@ -321,39 +414,42 @@ class BuiltInCreatorsTest {
   }
 
   /**
-   * The "Checked on" column of the contrib/dbsupport README, newest version
-   * first, starts at NEWEST and ends at OLDEST. The table in the package
+   * The versions in each class javadoc's Status, "DbSupportVerify passes on",
+   * newest first, start at NEWEST and end at OLDEST. The table in the package
    * javadoc uses the constants themselves.
    */
   @Test
-  void readmeVersions() throws Exception {
-    record Checked(String id, int oldestMajor, int oldestMinor, int newestMajor, int newestMinor) {}
-    List<String> readme = Files.readAllLines(Path.of("../contrib/dbsupport/README.md"));
+  void javadocVersions() throws Exception {
+    record Checked(Class<?> dbSupport, int oldestMajor, int oldestMinor,
+                   int newestMajor, int newestMinor) {}
     for (Checked c : List.of(
-        new Checked("hsqldb", HsqldbDbSupportCreator.OLDEST_MAJOR,
+        new Checked(HsqldbDbSupport.class, HsqldbDbSupportCreator.OLDEST_MAJOR,
                     HsqldbDbSupportCreator.OLDEST_MINOR, HsqldbDbSupportCreator.NEWEST_MAJOR,
                     HsqldbDbSupportCreator.NEWEST_MINOR),
-        new Checked("postgresql", PostgreSqlDbSupportCreator.OLDEST_MAJOR,
+        new Checked(PostgreSqlDbSupport.class, PostgreSqlDbSupportCreator.OLDEST_MAJOR,
                     PostgreSqlDbSupportCreator.OLDEST_MINOR,
                     PostgreSqlDbSupportCreator.NEWEST_MAJOR,
                     PostgreSqlDbSupportCreator.NEWEST_MINOR),
-        new Checked("mysql", MySqlDbSupportCreator.OLDEST_MAJOR,
+        new Checked(MySqlDbSupport.class, MySqlDbSupportCreator.OLDEST_MAJOR,
                     MySqlDbSupportCreator.OLDEST_MINOR, MySqlDbSupportCreator.NEWEST_MAJOR,
                     MySqlDbSupportCreator.NEWEST_MINOR),
-        new Checked("mariadb", MariaDbDbSupportCreator.OLDEST_MAJOR,
+        new Checked(MariaDbDbSupport.class, MariaDbDbSupportCreator.OLDEST_MAJOR,
                     MariaDbDbSupportCreator.OLDEST_MINOR, MariaDbDbSupportCreator.NEWEST_MAJOR,
                     MariaDbDbSupportCreator.NEWEST_MINOR),
         // The driver reports 18.4 as 18.0.
-        new Checked("oracle", OracleDbSupportCreator.OLDEST_MAJOR, 4,
+        new Checked(OracleDbSupport.class, OracleDbSupportCreator.OLDEST_MAJOR, 4,
                     OracleDbSupportCreator.NEWEST_MAJOR, OracleDbSupportCreator.NEWEST_MINOR))) {
-      String row = readme.stream().filter(l -> l.contains("| `" + c.id() + "` |"))
-          .findFirst().orElseThrow();
-      List<String> versions = Pattern.compile("\\d+\\.\\d+").matcher(row.split("\\|")[4])
-          .results().map(r -> r.group()).toList();
-      assertThat(versions.get(0)).as(row).isEqualTo(c.newestMajor() + "." + c.newestMinor());
-      String oldest = c.oldestMajor() + "." + c.oldestMinor();
-      assertThat(row.split("\\|")[4]).as(row).containsPattern(
-          "(^|[ (])" + Pattern.quote(oldest) + "[.0-9]*\\)? *$");
+      String file = c.dbSupport().getName().replace('.', '/') + ".java";
+      String doc = Files.readString(Path.of("src/main/java", file)).replaceAll("\\n \\* ?", " ");
+      Matcher list = Pattern.compile("DbSupportVerify passes on (.*?)\\. ").matcher(doc);
+      assertThat(list.find()).as(file + ": \"DbSupportVerify passes on ...\"").isTrue();
+      List<String> versions = Pattern.compile("(\\d+\\.\\d+)[.\\d]*").matcher(list.group(1))
+          .results().map(r -> r.group(1)).toList();
+      String what = file + ": " + list.group();
+      assertThat(versions.get(0)).as(what + "starts at NEWEST")
+          .isEqualTo(c.newestMajor() + "." + c.newestMinor());
+      assertThat(versions.get(versions.size() - 1)).as(what + "ends at OLDEST")
+          .isEqualTo(c.oldestMajor() + "." + c.oldestMinor());
     }
   }
 }

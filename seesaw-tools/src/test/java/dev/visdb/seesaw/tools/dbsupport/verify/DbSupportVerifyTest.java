@@ -141,7 +141,7 @@ class DbSupportVerifyTest {
     assertThat(Files.readString(out.resolve("verify.md")))
         .contains("| V0 | creator | FAIL | no creator registered for Apache Derby, so"
                   + " DbSupportFactory falls back to dev.visdb.seesaw.datasources.products"
-                  + ".DbSupportBase;", "contrib/dbsupport/README.md",
+                  + ".DbSupportBase;", "products/package-summary.html#adding-a-database",
                   "| V10.updateRow | updateRow | FAIL | auto commit on: not committed: the row"
                   + " is locked", "| V10.getRow | getRow | FAIL |", "| V11 | cancelRowUpdates | FAIL |",
                   "https://github.com/visdb-dev/seesaw/issues/129");

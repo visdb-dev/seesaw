@@ -40,8 +40,9 @@ mvn verify
 ## DbSupport
 
 SeeSaw asks a [`DbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/DbSupport.html)
-how a database differs from what JDBC promises. Several are built in, and
-there are samples for others; both are listed in
+how a database differs from what JDBC promises. Several are built in, listed in the
+[datasources.products javadoc](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/package-summary.html#databases);
+there are samples for others in
 [contrib/dbsupport](contrib/dbsupport/README.md). They are written from what
 [DbSupportProbe](seesaw-tools/README.md) found and checked with
 [DbSupportVerify](seesaw-tools/README.md#dbsupportverify). The design and
@@ -59,7 +60,7 @@ form: paste `report.md` there, then paste `facts.json` and the `verify.md`
 of the DbSupportVerify run the probe suggests into comments (see
 [Sending a report](seesaw-tools/README.md#sending-a-report)). Reports are most
 useful for a database or version that the
-[table](contrib/dbsupport/README.md) doesn't list, a fork or
+[javadoc](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/package-summary.html#databases) doesn't list, a fork or
 cloud variant, or a `DbSupport` that fails DbSupportVerify on your version.
 
 A maintainer adds the `db:<id>` label and turns reports into updates of
@@ -91,28 +92,34 @@ is the sample to copy.
    the product name claimed it.
 2. **Versions.** `MINIMUM`, `OLDEST` and `NEWEST` constants, used as
    described in
-   [contrib/dbsupport, Versions](contrib/dbsupport/README.md#versions).
+   the package javadoc, [Versions](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/package-summary.html#versions).
    Below `MINIMUM` it throws.
 3. **Driver.** If the driver is misconfigured so that SeeSaw would give
    wrong results (Oracle's `J2EE13Compliant`), it logs an ERROR, prints it
    to stderr and throws `IllegalStateException`. It never changes the
    application's driver settings and never works around them.
 4. **Messages.** Every ERROR, WARNING or exception it produces says what
-   is wrong and how to fix it, and ends with a link to the README section
-   that explains it.
+   is wrong and how to fix it, and ends with a link to the javadoc or
+   README section that explains it: for a built-in database the javadoc,
+   for a sample the contrib/dbsupport README.
 5. **No registration.** Sample creators have no `@ServiceProvider`; the javadoc
    shows the line an application adds, with a position below 1000.
 6. **Final.** A sample's `DbSupport` and creator classes are `final`; see
    [From sample to built in](#from-sample-to-built-in).
 
-The database's row in the table in
-[contrib/dbsupport/README.md](contrib/dbsupport/README.md) is updated in the
-same pull request, and so is its row in the package javadoc: a sample's in
-[contrib.dbsupport](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/contrib/dbsupport/package-summary.html),
-any other database's in
-[datasources.products](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/package-summary.html).
-There a built-in database's versions come from its creator's constants;
-the driver version is text.
+The documentation is updated in the same pull request:
+
+- **A sample:** its row in
+  [contrib/dbsupport/README.md](contrib/dbsupport/README.md) and in the
+  [contrib.dbsupport](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/contrib/dbsupport/package-summary.html)
+  package javadoc.
+- **A built-in database:** its class javadoc, "Watch out for" and "Status",
+  which lists the versions DbSupportVerify passes on, newest first. Its row in
+  the [datasources.products](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/package-summary.html#databases)
+  package javadoc takes the versions from its creator's constants; the
+  driver version is text.
+- **A database SeeSaw doesn't support:** its row in the datasources.products
+  package javadoc.
 
 ### From sample to built in
 
@@ -140,6 +147,7 @@ pull request that removes the sample's package:
 - the classes lose their `final`, and the creator's version checks move to
   the shared [CreatorChecks](seesaw/src/main/java/dev/visdb/seesaw/datasources/products/CreatorChecks.java);
 - its row moves to the built-in table in the `datasources.products` package
+  javadoc, and its notes from the contrib/dbsupport README to the class
   javadoc;
 - `BuiltInCreatorsTest` checks that DbSupportFactory finds it, and
   seesaw-tools' `Samples` lists it as built in.

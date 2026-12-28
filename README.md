@@ -10,9 +10,10 @@ For developing in Eclipse, NetBeans, IntelliJ IDEA, or VS Code, see [IDE_SETUP.m
 SeeSaw supports H2, HSQLDB, PostgreSQL, MySQL, MariaDB and Oracle out of the
 box; Oracle needs a driver setting. A
 [`DbSupport`](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/DbSupport.html)
-describes how a database differs from what JDBC promises. The versions, what
-to watch out for with each database, and a sample for Derby are in
-[contrib/dbsupport](contrib/dbsupport/README.md). Run
+describes how a database differs from what JDBC promises. The versions, and
+what to watch out for with each database, are in the
+[datasources.products javadoc](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/package-summary.html#databases);
+a sample for Derby is in [contrib/dbsupport](contrib/dbsupport/README.md). Run
 [DbSupportVerify](seesaw-tools/README.md#checking-an-installation) once at each
 site, against the production database and driver. For a database that isn't
 listed, run [DbSupportProbe](seesaw-tools/README.md) and send its report; see

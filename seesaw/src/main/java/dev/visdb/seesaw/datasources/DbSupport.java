@@ -70,10 +70,8 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
  * {@link dev.visdb.seesaw.datasources.products.DbSupportFactory} picks one by the
  * database's product name; see {@link dev.visdb.seesaw.datasources.products}.
  * Those for H2, HSQLDB, PostgreSQL, MySQL, MariaDB and Oracle are built in.
- * That package lists their versions and the other databases; for what to
- * watch out for with each, see the
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md">contrib/dbsupport
- * README</a>, and check an installation with
+ * That package lists their versions and the other databases, and each class
+ * says what to watch out for. Check an installation with
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>.
  */
 // This needs work, clean up. It evolved as someplace to put stuff that

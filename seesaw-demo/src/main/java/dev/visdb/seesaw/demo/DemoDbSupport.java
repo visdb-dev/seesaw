@@ -29,9 +29,15 @@ import static dev.visdb.seesaw.utils.JStuff.sf;
  * unless {@code --allow-dbsupport-base} is given (E16).
  */
 final class DemoDbSupport {
-  /** The DbSupport README: what is built in, the samples, how to write one. */
-  static final String DBSUPPORT_README
-      = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md";
+  /** The products package javadoc, "Adding a database": the samples, how to write one. */
+  static final String ADDING_DOC
+      = "https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/"
+        + "package-summary.html#adding-a-database";
+
+  /** The products package javadoc, "Versions": why a creator refuses a server. */
+  static final String VERSIONS_DOC
+      = "https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/"
+        + "package-summary.html#versions";
 
   /** What may go wrong on DbSupportBase; for E7 and E16. */
   static final String RISKS = """
@@ -59,7 +65,7 @@ final class DemoDbSupport {
     } catch (RuntimeException ex) {
       // E8: the creator logged and printed why
       throw DemoSetupException.error(sf("DbSupport refused this server (%s), see above."
-                                        + " See %s", product, DBSUPPORT_README), ex);
+                                        + " See %s", product, VERSIONS_DOC), ex);
     }
     if (dbSupport == null)
       throw DemoSetupException.error(sf("Can't read the metadata of the connection to %s",
@@ -71,7 +77,7 @@ final class DemoDbSupport {
           For Derby the demo uses the contrib sample, when the contrib jar is on the
           classpath: build from a checkout with "mvn install", and run
           seesaw-demo-runner with -Pderby.
-          For another database, see %s""", DBSUPPORT_README);
+          For another database, see %s""", ADDING_DOC);
       if (!allowBase) {
         // E7
         throw DemoSetupException.error(sf("%s%n%s%n%s%nTo run anyway, at your own risk,"

@@ -17,15 +17,26 @@ import java.util.Optional;
 
 /**
  * DbSupport for HSQLDB, built in; {@link HsqldbDbSupportCreator}
- * says which versions it accepts. Before relying on it, read the
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#hsqldb">contrib/dbsupport
- * README, Watch out for</a>, and run
+ * says which versions it accepts. Before relying on it, read
+ * <a href="#watch-out-for">Watch out for</a>, and run
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
  * once at each site.
- * <p>
- * <b>Status.</b> Probed and verified on HSQL Database Engine 2.7.4 with its
- * own driver 2.7.4, JDK 21, 2026-12-25; facts in
- * {@code contrib/dbsupport/probe-results/hsqldb/2.7.4_2.7.4.md}.
+ *
+ * <h2 id="watch-out-for">Watch out for</h2>
+ * <ul>
+ * <li>DECIMAL and NUMERIC round half down: 1.015 in a DECIMAL(5,2) is 1.01.</li>
+ * <li>Before 2.7.0, moving to another row fails after an insert until the
+ *     rows are read again. {@link DbOpsBase} does that; with a
+ *     {@code DbOps} of your own that doesn't, the user sees an error
+ *     (<a href="https://github.com/visdb-dev/seesaw/issues/142">issue 142</a>).</li>
+ * </ul>
+ * Not checked: file and server modes (the probe used an in-memory
+ * database), compatibility modes such as {@code sql.syntax_ora}.
+ *
+ * <h2 id="status">Status</h2>
+ * DbSupportVerify passes on HSQLDB 2.7.4, 2.5.2 and 2.4.1. Probed on 2.7.4
+ * with its own driver, JDK 21, 2026-12-25; see the <a href="https://github.com/visdb-dev/seesaw/tree/main/contrib/dbsupport/probe-results/hsqldb">probe
+ * results</a>.
  * Every method here comes from that probe:
  * <ul>
  * <li>{@link #createRownumQuery createRownumQuery}: {@code ROWNUM()}
@@ -40,14 +51,6 @@ import java.util.Optional;
  * to the next day), {@code supportsJavaTime}, {@code columnType},
  * {@code columnInfo}, {@code emptyStringIsNull}, {@code parseDateTime} and
  * {@code resolveArrayElementType} (types such as "INTEGER ARRAY").
- * <p>
- * Known gaps: before 2.7.0, scrolling fails after an insert until the rows
- * are read again; {@link DbOpsBase} does that
- * (<a href="https://github.com/visdb-dev/seesaw/issues/142">issue 142</a>).
- * DbSupportVerify also passes on 2.4.1 and 2.5.2,
- * with these facts; 2.3.6 fails java.time. Not checked: file and
- * server modes (the probe used an in-memory database), compatibility modes
- * such as {@code sql.syntax_ora}.
  */
 public class HsqldbDbSupport extends DbSupportBase {
   /**

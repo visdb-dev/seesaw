@@ -19,13 +19,13 @@ import static java.lang.System.Logger.Level.WARNING;
 /**
  * What the built-in creators share: which server versions they accept, and
  * what they say about the others. The rules are in the
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions">contrib/dbsupport
- * README, Versions</a>.
+ * package javadoc, <a href="package-summary.html#versions">Versions</a>.
  */
 final class CreatorChecks {
-  /** Where the messages point. */
-  static final String README
-      = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions";
+  /** Where the version messages point: the package javadoc, "Versions". */
+  static final String VERSIONS_DOC
+      = "https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/"
+        + "package-summary.html#versions";
 
   private CreatorChecks() {
   }
@@ -66,20 +66,20 @@ final class CreatorChecks {
                  + " support it, run DbSupportProbe on it, finish the draft it writes, check"
                  + " that with DbSupportVerify --draft, and register the draft's creator in"
                  + " your application with a position below 1000, so it's tried before "
-                 + creator + ". See " + README);
+                 + creator + ". See " + VERSIONS_DOC);
     if (version.compareTo(oldest) < 0)
       logger.log(WARNING, () -> server + " is older than " + creator + ".OLDEST " + oldest
                  + ", the oldest version " + dbSupport + " was checked on; using it anyway."
-                 + " Run DbSupportVerify on it and send the result. See " + README);
+                 + " Run DbSupportVerify on it and send the result. See " + VERSIONS_DOC);
     else if (version.compareTo(newest) > 0)
       logger.log(INFO, () -> server + " is newer than " + creator + " was checked on ("
-                 + newest + "); run DbSupportVerify on it. See " + README);
+                 + newest + "); run DbSupportVerify on it. See " + VERSIONS_DOC);
   }
 
   /** Log that a creator can't read the metadata, so it returns null. */
   static void noMetadata(System.Logger logger, String creator, SQLException ex) {
     logger.log(WARNING, creator + ": can't read the database metadata; the next creator is"
-               + " tried. See " + README, ex);
+               + " tried. See " + VERSIONS_DOC, ex);
   }
 
   /**

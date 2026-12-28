@@ -75,7 +75,7 @@ public final class DerbyDbSupportCreator implements DbSupportCreator {
   public static final String README
       = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions";
 
-  /** Where the lost edits ERROR points: the README, "Watch out for", Derby. */
+  /** Where the lost edits ERROR points: the README, "Derby". */
   private static final String WATCH_OUT
       = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#derby";
 

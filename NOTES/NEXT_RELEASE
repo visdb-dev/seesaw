@@ -556,10 +556,10 @@ below MINIMUM it logs an ERROR, prints it to stderr and throws
 IllegalStateException. Before, an older server got a WARNING and null.
 The MySQL creator throws for MySQL Connector/J on a MariaDB server;
 OracleDbSupport's constructor throws if oracle.jdbc.J2EE13Compliant is
-off. Each message links to contrib/dbsupport/README.md.
+off. Each message links to the documentation that explains it.
 
 DbSupportFactory's "No DbSupportCreator" ERROR now says what may be wrong
-and links to contrib/dbsupport/README.md; message text only, the
+and links to the package javadoc; message text only, the
 behavior is unchanged (note for SwingSet).
 
 DbSupportVerify --creator reports V0 FAIL when the creator throws, and
@@ -642,8 +642,10 @@ and other applications:
   it under the database's id. PostgreSQL look-alikes, such as CockroachDB,
   still reach it.
 The javadoc of the package dev.visdb.seesaw.datasources.products has a table
-of the databases and versions; contrib/dbsupport/README.md says what to watch
-out for with each.
+of the databases and versions, and what is done with other versions; each
+class's javadoc, such as OracleDbSupport, says what to watch out for. The
+messages above link there (note for SwingSet: they linked to
+contrib/dbsupport/README.md, which now has only the samples).
 
 Derby is not built in: its driver can lose edits (#129). It stays a sample,
 now in dev.visdb.seesaw.contrib.dbsupport.derby (the "samples" level of the
@@ -658,5 +660,5 @@ The seesaw jar's DbSupports are checked with MariaDB Connector/J 4.0.0 and
 H2 2.6.260 too; no library change. For an application that moves to
 Connector/J 4.0.0 (note for SwingSet): it needs Java 17, and it encrypts the
 connection by default, so a server without TLS refuses it until
-sslMode=disable is added to the URL; see contrib/dbsupport/README.md,
-"Watch out for", MariaDB. The demo and its runner use both new versions.
+sslMode=disable is added to the URL; see the javadoc of MariaDbDbSupport,
+"Watch out for". The demo and its runner use both new versions.

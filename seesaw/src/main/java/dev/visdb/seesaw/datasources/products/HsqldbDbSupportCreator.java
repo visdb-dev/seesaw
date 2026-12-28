@@ -23,28 +23,16 @@ import dev.visdb.seesaw.datasources.products.CreatorChecks.Version;
  * Creates an {@link HsqldbDbSupport} for HSQLDB 2.4 and newer. Built in:
  * {@link DbSupportFactory} finds it.
  * <p>
- * <b>Versions.</b> The creator compares the server's version with three
- * constants:
- * <ul>
- * <li>From {@link #OLDEST_MAJOR OLDEST} up, with no upper limit, it
- *     returns an HsqldbDbSupport. A server newer than {@link #NEWEST_MAJOR NEWEST}
- *     gets an INFO line.
- * <li>From {@link #MINIMUM_MAJOR MINIMUM} up to OLDEST it returns an
- *     HsqldbDbSupport with a WARNING: the vendor's documentation says the
- *     features it uses are there, but it wasn't checked.
- * <li>Below MINIMUM it logs an ERROR, prints it to stderr and throws
- *     IllegalStateException: SeeSaw would knowingly give wrong results, so
- *     the application must not run.
- * </ul>
- * HSQLDB 2.3 and older fail java.time (DbSupportVerify V4), so
- * MINIMUM is the oldest version checked. DbSupportVerify passes on HSQLDB
- * 2.4.1, 2.5.2 and 2.7.4.
+ * <b>Versions.</b> {@link #MINIMUM_MAJOR MINIMUM} is the oldest version
+ * checked: HSQLDB 2.3 and older fail java.time (DbSupportVerify V4).
+ * What the creator does with a server older than MINIMUM or OLDEST, or newer
+ * than {@link #NEWEST_MAJOR NEWEST}, is in the package's
+ * <a href="package-summary.html#versions">Versions</a>; the versions checked
+ * are in {@link HsqldbDbSupport}.
  * <p>
  * To use another DbSupport, for this or any version, register a creator of
  * your own under {@code SS/DbSupport/hsqldb} with a position below 1000; it is
- * tried before this one. See {@link DbSupportCreator} and the
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions">contrib/dbsupport
- * README, Versions</a>.
+ * tried before this one. See {@link DbSupportCreator}.
  */
 @ServiceProvider(path = "SS/DbSupport/hsqldb", service = DbSupportCreator.class)
 public class HsqldbDbSupportCreator implements DbSupportCreator {

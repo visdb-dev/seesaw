@@ -58,9 +58,10 @@ public class DbSupportFactory {
   /** The folder, under {@link #DBSUPPORT_PATH}, searched last: {@value}. */
   public static final String ANY = "any";
 
-  /** The DbSupport README: what is built in, the samples, how to write one. */
-  private static final String DBSUPPORT_README
-      = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md";
+  /** Where the no creator message points: the package javadoc, "Adding a database". */
+  private static final String ADDING_DOC
+      = "https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/"
+        + "package-summary.html#adding-a-database";
 
   /**
    * Product name prefix, compared ignoring case, to database id.
@@ -156,7 +157,7 @@ public class DbSupportFactory {
     if (dbSupport == null) {
       logger.log(ERROR, () -> "No DbSupportCreator for " + productName
           + ", using DbSupportBase defaults; row numbers, rounding and dates may be"
-          + " wrong. Use a sample or write one; see " + DBSUPPORT_README);
+          + " wrong. Use a sample or write one; see " + ADDING_DOC);
       dbSupport = new DbSupportBase(sharedConnection);
     }
     return dbSupport;

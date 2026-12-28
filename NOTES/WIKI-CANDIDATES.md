@@ -12,7 +12,7 @@ Move an item to the wiki, then delete its line.
 
 Each page: status (built in, sample, unsupported), versions checked and
 reported by users, quirks seen, driver settings. Today's status table is in
-[contrib/dbsupport/README.md](../contrib/dbsupport/README.md).
+the [datasources.products javadoc](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/package-summary.html#databases).
 
 - **H2**: built in; `ROWNUM()` numbers in index order when only indexed
   columns are selected, fixed with a `t.*` subquery (`H2DbSupport`).
@@ -31,7 +31,7 @@ reported by users, quirks seen, driver settings. Today's status table is in
 - **MariaDB**: built in; use MariaDB Connector/J; MySQL's driver on a MariaDB server
   reports "MySQL" and the built-in creator throws.
 - **Oracle**: built in; needs `oracle.jdbc.J2EE13Compliant=true`
-  ([contrib/dbsupport, Oracle driver setting](../contrib/dbsupport/README.md#oracle-driver-setting));
+  ([OracleDbSupport, Driver setting](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/OracleDbSupport.html#driver-setting));
   before 23 there is no BOOLEAN type.
 - **SQL Server, SQLite, DuckDB**: unsupported, no scroll-insensitive
   updatable result sets ([#105](https://github.com/visdb-dev/seesaw/issues/105),

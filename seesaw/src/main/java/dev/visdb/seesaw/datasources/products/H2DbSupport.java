@@ -19,10 +19,12 @@ import dev.visdb.seesaw.datasources.EndOfDay;
 
 /**
  * DbSupport for H2, built in; {@link H2DbSupportCreator} accepts any version.
- * <p>
- * <b>Status.</b> Probed and verified on H2 2.6.260, the version SeeSaw's
- * tests use, and 2.5.252, each with its own driver; the facts are the same, in
- * {@code contrib/dbsupport/probe-results/h2/}. Other versions
+ *
+ * <h2 id="status">Status</h2>
+ * DbSupportVerify passes on H2 2.6.260, the version SeeSaw's tests use, and
+ * 2.5.252. Probed on both, each with its own driver, with the same facts; see
+ * the <a href="https://github.com/visdb-dev/seesaw/tree/main/contrib/dbsupport/probe-results/h2">probe
+ * results</a>. Other versions
  * aren't checked; run
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
  * once at each site.

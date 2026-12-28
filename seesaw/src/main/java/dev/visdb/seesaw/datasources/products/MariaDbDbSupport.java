@@ -17,16 +17,36 @@ import java.util.Optional;
 
 /**
  * DbSupport for MariaDB, built in; {@link MariaDbDbSupportCreator}
- * says which versions it accepts. Before relying on it, read the
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#mariadb">contrib/dbsupport
- * README, Watch out for</a>, and run
+ * says which versions it accepts. Before relying on it, read
+ * <a href="#watch-out-for">Watch out for</a>, and run
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
  * once at each site.
- * <p>
- * <b>Status.</b> Probed and verified on MariaDB 12.3.4, 11.4.14 and 10.6.28,
+ *
+ * <h2 id="watch-out-for">Watch out for</h2>
+ * <ul>
+ * <li>MariaDB Connector/J 4.0.0 encrypts the connection by default, and
+ *     refuses a server without TLS: "Trying to connect with ssl, but ssl not
+ *     enabled in the server". Turn TLS on in the server, or, if an
+ *     unencrypted connection is acceptable, add {@code sslMode=disable} to
+ *     the JDBC URL. Checked: 11.4 and 12.3 connect with no setting, 10.6
+ *     without TLS needs one. 3.5.11 doesn't encrypt by default.</li>
+ * <li>The default {@code sql_mode} accepts zero dates, {@code 0000-00-00}.
+ *     SeeSaw reads one as null and the field warns "DB holds 0000-00-00",
+ *     see {@code RowSetOps.unheldText}; nothing is written unless the user
+ *     enters a date. To keep them out, add {@code NO_ZERO_DATE} and a
+ *     strict mode to the server's {@code sql_mode}.</li>
+ * <li>With the SQL mode {@code TIME_ROUND_FRACTIONAL}, which isn't the
+ *     default, the server rounds fractions of a second. This class says it
+ *     truncates, so a field's warning is then wrong; override
+ *     {@code fractionRounding} and {@code endOfDayRounding}.</li>
+ * </ul>
+ *
+ * <h2 id="status">Status</h2>
+ * DbSupportVerify passes on MariaDB 12.3.4, 11.4.14 and 10.6.28. Probed on
  * each with MariaDB Connector/J 4.0.0 and 3.5.11, 2026-12-25 (12.3.4 with
- * 3.5.11: 2026-12-21), with the same probe facts; in
- * {@code contrib/dbsupport/probe-results/mariadb/}.
+ * 3.5.11: 2026-12-21), with the same facts; see the
+ * <a href="https://github.com/visdb-dev/seesaw/tree/main/contrib/dbsupport/probe-results/mariadb">probe
+ * results</a>.
  * Every method here comes from that probe:
  * <ul>
  * <li>{@link #createRownumQuery createRownumQuery}: {@code ROWNUM()}
@@ -41,16 +61,6 @@ import java.util.Optional;
  * {@code columnInfo} (MariaDB Connector/J reports the scale of TIME(n) and
  * DATETIME(n), unlike MySQL Connector/J), {@code emptyStringIsNull},
  * {@code parseDateTime}; MariaDB has no ARRAY type.
- * <p>
- * Known gaps: none found. Not checked: the {@code TIME_ROUND_FRACTIONAL}
- * SQL mode, which rounds instead of truncating; MySQL Connector/J, which
- * {@link MariaDbDbSupportCreator} never sees (it reports "MySQL").
- * <p>
- * Zero dates: MariaDB's default {@code sql_mode} accepts {@code 0000-00-00}
- * (probe P8). SeeSaw reads it as null and a date/time field warns
- * "DB holds 0000-00-00", see {@code RowSetOps.unheldText}; nothing is written
- * unless the user enters a date. To keep them out, add
- * {@code NO_ZERO_DATE} and a strict mode to the server's {@code sql_mode}.
  */
 public class MariaDbDbSupport extends DbSupportBase {
   /**

@@ -23,16 +23,28 @@ import dev.visdb.seesaw.datasources.TableColumn;
 
 /**
  * DbSupport for PostgreSQL, built in; {@link PostgreSqlDbSupportCreator}
- * says which versions it accepts. Before relying on it, read the
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#postgresql">contrib/dbsupport
- * README, Watch out for</a>, and run
+ * says which versions it accepts. Before relying on it, read
+ * <a href="#watch-out-for">Watch out for</a>, and run
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
  * once at each site.
- * <p>
- * <b>Status.</b> Probed and verified on PostgreSQL 18.7 with PostgreSQL
- * JDBC Driver 42.7.15, JDK 21, 2026-12-25, and on 17.12, 14.25 and 9.6.24,
- * which gave the same probe facts; in
- * {@code contrib/dbsupport/probe-results/postgresql/}.
+ *
+ * <h2 id="watch-out-for">Watch out for</h2>
+ * <ul>
+ * <li>Look-alikes (CockroachDB, Amazon Redshift, YugabyteDB, Greenplum)
+ *     report the product "PostgreSQL" but aren't supported; see
+ *     <a href="PostgreSqlDbSupportCreator.html#look-alikes">PostgreSqlDbSupportCreator</a>.</li>
+ * <li>A TIME that rounds up past 23:59:59 is stored as 24:00:00, which
+ *     {@code java.time} can't hold. SeeSaw reads that as null and the field
+ *     warns "DB holds 24:00:00"
+ *     (<a href="https://github.com/visdb-dev/seesaw/issues/110">issue 110</a>).</li>
+ * </ul>
+ * Not checked: TIME and TIMESTAMP WITH TIME ZONE.
+ *
+ * <h2 id="status">Status</h2>
+ * DbSupportVerify passes on PostgreSQL 18.7, 17.12, 14.25 and 9.6.24. Probed
+ * on each with PostgreSQL JDBC Driver 42.7.15, JDK 21, 2026-12-25, with the
+ * same facts; see the <a href="https://github.com/visdb-dev/seesaw/tree/main/contrib/dbsupport/probe-results/postgresql">probe
+ * results</a>.
  * Every method here comes from that probe:
  * <ul>
  * <li>{@link #createRownumQuery createRownumQuery}: {@code ROW_NUMBER() OVER ()}
@@ -50,11 +62,6 @@ import dev.visdb.seesaw.datasources.TableColumn;
  * {@code supportsJavaTime}, {@code columnType}, {@code columnInfo},
  * {@code emptyStringIsNull}, {@code parseDateTime} and
  * {@code resolveArrayElementType}.
- * <p>
- * Known gaps: a TIME of 24:00:00, which java.time can't hold, reads as null,
- * with a warning in the field (<a href="https://github.com/visdb-dev/seesaw/issues/110">issue 110</a>).
- * Not checked: TIME and TIMESTAMP WITH TIME ZONE,
- * PostgreSQL look-alikes (the creator refuses them).
  */
 public class PostgreSqlDbSupport extends DbSupportBase {
   /**

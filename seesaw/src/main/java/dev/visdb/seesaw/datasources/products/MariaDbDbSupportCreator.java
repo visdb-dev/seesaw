@@ -27,27 +27,16 @@ import dev.visdb.seesaw.datasources.products.CreatorChecks.Version;
  * product name "MariaDB"; MySQL Connector/J reports "MySQL", and
  * {@link MySqlDbSupportCreator} refuses it.
  * <p>
- * <b>Versions.</b> The creator compares the server's version with three
- * constants:
- * <ul>
- * <li>From {@link #OLDEST_MAJOR OLDEST} up, with no upper limit, it
- *     returns a MariaDbDbSupport. A server newer than {@link #NEWEST_MAJOR NEWEST}
- *     gets an INFO line.
- * <li>From {@link #MINIMUM_MAJOR MINIMUM} up to OLDEST it returns a
- *     MariaDbDbSupport with a WARNING: the vendor's documentation says the
- *     features it uses are there, but it wasn't checked.
- * <li>Below MINIMUM it logs an ERROR, prints it to stderr and throws
- *     IllegalStateException: SeeSaw would knowingly give wrong results, so
- *     the application must not run.
- * </ul>
- * MINIMUM is 10.6, which added {@code ROWNUM()}. DbSupportVerify passes on
- * MariaDB 10.6.28, 11.4.14 and 12.3.4.
+ * <b>Versions.</b> {@link #MINIMUM_MAJOR MINIMUM} is 10.6, which added
+ * {@code ROWNUM()}.
+ * What the creator does with a server older than MINIMUM or OLDEST, or newer
+ * than {@link #NEWEST_MAJOR NEWEST}, is in the package's
+ * <a href="package-summary.html#versions">Versions</a>; the versions checked
+ * are in {@link MariaDbDbSupport}.
  * <p>
  * To use another DbSupport, for this or any version, register a creator of
  * your own under {@code SS/DbSupport/mariadb} with a position below 1000; it is
- * tried before this one. See {@link DbSupportCreator} and the
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#versions">contrib/dbsupport
- * README, Versions</a>.
+ * tried before this one. See {@link DbSupportCreator}.
  */
 @ServiceProvider(path = "SS/DbSupport/mariadb", service = DbSupportCreator.class)
 public class MariaDbDbSupportCreator implements DbSupportCreator {

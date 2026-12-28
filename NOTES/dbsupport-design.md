@@ -2,6 +2,7 @@
 
 Why DbSupport, its tools and its samples are the way they are. How to
 use them is in the javadoc and the READMEs:
+[datasources.products](https://visdb-dev.github.io/seesaw/dev/visdb/seesaw/datasources/products/package-summary.html),
 [contrib/dbsupport](../contrib/dbsupport/README.md),
 [seesaw-tools](../seesaw-tools/README.md),
 [CONTRIBUTING.md](../CONTRIBUTING.md#dbsupport).
@@ -38,7 +39,7 @@ the name varies by platform.
 `DbSupportFactory` looks in `SS/DbSupport/<exact product name>`, then
 `SS/DbSupport/<id>`, then `SS/DbSupport/any`. If no creator returns a
 `DbSupport`, it uses `DbSupportBase` and logs an ERROR that links to the
-contrib/dbsupport README. The exact name comes first so an application can target
+package javadoc, "Adding a database". The exact name comes first so an application can target
 one product precisely; the id catches the usual case; `any` is for
 a creator that reads the metadata itself, such as for a fork. A built-in
 creator returns null only for a database that isn't its own, so `any` isn't
@@ -65,7 +66,7 @@ misconfigured driver (Oracle with `J2EE13Compliant` off) or a server
 too old is an ERROR, printed to stderr too, and an
 `IllegalStateException`. SeeSaw never changes an application's driver
 settings and never works around them. Every such message says how to
-fix it and ends with a link to the README section that explains the fix.
+fix it and ends with a link to the javadoc or README section that explains the fix.
 
 ## Row numbers
 

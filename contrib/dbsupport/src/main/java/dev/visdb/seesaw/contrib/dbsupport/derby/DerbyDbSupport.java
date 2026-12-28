@@ -30,7 +30,7 @@ import dev.visdb.seesaw.datasources.products.DbSupportBase;
  * DbSupport can fix it; that's why Derby is a sample and not built in.
  * Read the
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#derby">contrib/dbsupport
- * README, Watch out for</a>.
+ * README, Derby</a>.
  * <p>
  * <b>Status.</b> Probed on Apache Derby 10.17.1.0 and 10.16.1.1 with their
  * embedded drivers, JDK 21, 2026-12-25, with the same facts; in

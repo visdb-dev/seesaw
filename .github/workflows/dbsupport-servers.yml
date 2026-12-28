@@ -76,7 +76,7 @@ jobs:
             user: system
             verify: true
             # The driver setting OracleDbSupport requires; see
-            # contrib/dbsupport/README.md, "Oracle driver setting".
+            # its javadoc, "Driver setting".
             jvm_args: -Doracle.jdbc.J2EE13Compliant=true
 
     services:

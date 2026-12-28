@@ -26,15 +26,38 @@ import static java.lang.System.Logger.Level.WARNING;
 
 /**
  * DbSupport for MySQL, built in; {@link MySqlDbSupportCreator}
- * says which versions it accepts. Before relying on it, read the
- * <a href="https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md#mysql">contrib/dbsupport
- * README, Watch out for</a>, and run
+ * says which versions it accepts. Before relying on it, read
+ * <a href="#watch-out-for">Watch out for</a>, and run
  * <a href="https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#checking-an-installation">DbSupportVerify</a>
  * once at each site.
- * <p>
- * <b>Status.</b> Probed and verified on MySQL 8.4.13 with MySQL Connector/J
- * 26.10.0, JDK 21, 2026-12-25, and on 8.0.46, which gave the same probe
- * facts; in {@code contrib/dbsupport/probe-results/mysql/}.
+ *
+ * <h2 id="watch-out-for">Watch out for</h2>
+ * <ul>
+ * <li>Connect to a MariaDB server with MariaDB Connector/J, not MySQL's
+ *     driver; see
+ *     <a href="MySqlDbSupportCreator.html#mariadb-server">MySqlDbSupportCreator</a>.</li>
+ * <li>A TIME that rounds up past 23:59:59 is stored as 24:00:00, which
+ *     {@code java.time} can't hold. SeeSaw reads that as null and the field
+ *     warns "DB holds 24:00:00"
+ *     (<a href="https://github.com/visdb-dev/seesaw/issues/110">issue 110</a>).</li>
+ * <li>MySQL 8 rejects zero dates, {@code 0000-00-00}, by default, but older
+ *     data or a loose {@code sql_mode} can hold them. SeeSaw reads one as
+ *     null and the field warns "DB holds 0000-00-00", see
+ *     {@code RowSetOps.unheldText}. With
+ *     {@code zeroDateTimeBehavior=CONVERT_TO_NULL} in the JDBC URL SeeSaw
+ *     can't tell it from NULL, and there's no warning.</li>
+ * <li>With the SQL mode {@code TIME_TRUNCATE_FRACTIONAL}, which isn't the
+ *     default, the server truncates fractions of a second. This class says
+ *     it rounds, so a field's warning is then wrong; override
+ *     {@code fractionRounding} and {@code endOfDayRounding}.</li>
+ * </ul>
+ * Not checked: MariaDB Connector/J on a MySQL server.
+ *
+ * <h2 id="status">Status</h2>
+ * DbSupportVerify passes on MySQL 8.4.13 and 8.0.46. Probed on both with
+ * MySQL Connector/J 26.10.0, JDK 21, 2026-12-25, with the same facts; see the
+ * <a href="https://github.com/visdb-dev/seesaw/tree/main/contrib/dbsupport/probe-results/mysql">probe
+ * results</a>.
  * Every method here comes from that probe:
  * <ul>
  * <li>{@link #createRownumQuery createRownumQuery}: {@code ROW_NUMBER() OVER ()}
@@ -50,18 +73,6 @@ import static java.lang.System.Logger.Level.WARNING;
  * Defaults, because the probe found nothing to change or nothing to ask:
  * {@code supportsJavaTime}, {@code columnType}, {@code emptyStringIsNull},
  * {@code parseDateTime}; MySQL has no ARRAY type.
- * <p>
- * Known gaps: none found. Not checked: the {@code TIME_TRUNCATE_FRACTIONAL}
- * SQL mode, which truncates instead of rounding; MariaDB Connector/J on a
- * MySQL server.
- * <p>
- * Zero dates: MySQL 8 rejects {@code 0000-00-00} by default, but older data
- * or a loose {@code sql_mode} can hold them. Connector/J then throws on
- * read ({@code zeroDateTimeBehavior=EXCEPTION}, the default); SeeSaw reads
- * such a value as null and a date/time field warns "DB holds 0000-00-00",
- * see {@code RowSetOps.unheldText}. To read zero dates as plain nulls
- * instead, add {@code zeroDateTimeBehavior=CONVERT_TO_NULL} to the JDBC URL;
- * then SeeSaw can't tell them from NULL.
  */
 public class MySqlDbSupport extends DbSupportBase {
   private static final System.Logger logger
@@ -69,8 +80,7 @@ public class MySqlDbSupport extends DbSupportBase {
 
   /** Where the column digits WARNING points. */
   private static final String README
-      = "https://github.com/visdb-dev/seesaw/blob/main/contrib/dbsupport/README.md"
-        + "#your-database-isnt-here-or-a-sample-is-wrong-for-your-version";
+      = "https://github.com/visdb-dev/seesaw/blob/main/seesaw-tools/README.md#sending-a-report";
 
   /** TIME's precision with no fraction: {@code -838:59:59}. */
   private static final int TIME_WIDTH = 10;
