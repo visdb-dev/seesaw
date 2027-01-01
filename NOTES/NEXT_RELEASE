@@ -52,6 +52,34 @@ model, 1, out of sync with row set 0" and "disabled action
 'NavGotoRowAction' called", each with a stack trace. To find out if it's the
 insert row, use RowsModel.isOnInsertRow().
 
+With DbOpsBase, a field bound to a primary key column is empty on the insert
+row after Add, and the column isn't written, so the database can generate
+the key. Before, a text field wrote null to the key column, which H2 and
+PostgreSQL refuse even if the database generates the key; a number field
+showed and wrote 0, and a date field the current date, which could become
+the new row's key if the application didn't set it. An application that
+relied on that 0 or date must now set the key, in
+DbOps.performPreInsertOps. An empty key field on the insert row is valid;
+there's no "null not allowed". See the new SsComponent.cleanKeyField(); a
+component that writes its column other than from its SsComponent listener
+should override it.
+
+RowsModel.setColumn(columnName, value) is new. It sets a column, whether or
+not it has a component; the change is recorded for undo/redo, and the
+column's components show it. Use it in DbOps.performPreInsertOps to set the
+key of a new row; see the javadoc there.
+
+The RowSetOps methods updateColumnText, updateColumnObject,
+updateColumnArray, getColumnArray and checkForceConflict take an RSC instead
+of an SsComponent, and so do Utils.postColumnChangeStart and
+postColumnChangeStartError. An SsComponent is an RSC, so source code compiles
+as before, but it must be recompiled. The source of a ColumnChangeStartEvent
+or ColumnChangeDoneEvent isn't an SsComponent if it's from
+RowsModel.setColumn.
+
+If two components are bound to the same column, a change of one is shown in
+the other on the insert row too.
+
 Text from the database that starts with "<html>" is checked before it is
 displayed in SsLabel, SsTable cells and the items of the combo boxes and
 lists; see SsHtml. The default, a checker with Rules.MULTILINE, renders

@@ -943,7 +943,7 @@ public class RowSetOps {
    * @param comp
    * @return
    */
-  public static Array getColumnArray(SsComponent comp) {
+  public static Array getColumnArray(RSC comp) {
     try {
       if (getColumnCount(comp.getRowSet()) == 0)
         return null;
@@ -1023,7 +1023,7 @@ public class RowSetOps {
    * @throws SQLException
    */
   @SuppressWarnings("UseOfSystemOutOrSystemErr")
-  public static void checkForceConflict(SsComponent comp, String updatedValue) throws SQLException {
+  public static void checkForceConflict(RSC comp, String updatedValue) throws SQLException {
     // Only do this for strings.
     if (jdbcTypeToClass(comp.getColumnJDBCType()) != String.class)
       return;
@@ -1113,7 +1113,7 @@ public class RowSetOps {
    * change to the RowSet. A separate call is required to flush/commit the change
    * to the database.
    *
-   * @param comp The SsComponent doing the update
+   * @param comp RowSet column, typically the SsComponent doing the update
    * @param updatedValue string to be type-converted as needed and updated in
    *                      underlying RowSet column
    * @return actual item written to the database, throws if nothing written
@@ -1121,7 +1121,7 @@ public class RowSetOps {
    * @throws SQLException  thrown if a database error is encountered
    * @throws NumberFormatException thrown if unable to parse a string to number format
    */
-  public static DbUpdate updateColumnText(SsComponent comp, String updatedValue)
+  public static DbUpdate updateColumnText(RSC comp, String updatedValue)
       throws SqlNullException, SQLException, NumberFormatException {
     checkForceConflict(comp, updatedValue); // TODO: This is only for debug
 
@@ -1137,7 +1137,7 @@ public class RowSetOps {
    * change to the RowSet. A separate call is required to flush/commit the change
    * to the database.
    *
-   * @param comp The SsComponent doing the update
+   * @param comp RowSet column, typically the SsComponent doing the update
    * @param rowSet RowSet on which to operate
    * @param updatedValue string to be type-converted as needed and updated in
    *                      underlying RowSet column
@@ -1149,7 +1149,7 @@ public class RowSetOps {
    * @see <a href="https://download.oracle.com/otn-pub/jcp/jdbc-4_3-mrel3-eval-spec/jdbc4.3-fr-spec.pdf">JDBC 4.3 Specification</a> Appendix B
    */
   // TODO: test this and conversions
-  private static DbUpdate updateColumnText(SsComponent comp, RowSet rowSet, String updatedValue,
+  private static DbUpdate updateColumnText(RSC comp, RowSet rowSet, String updatedValue,
                                            int columnIndex, boolean allowNull)
       throws SqlNullException, SQLException, NumberFormatException {
     int row = logger.isLoggable(DEBUG) ? rowSet.getRow() : -1;
@@ -1258,13 +1258,13 @@ public class RowSetOps {
    * change to the RowSet. A separate call is required to flush/commit the change
    * to the database.
    *
-   * @param comp The SsComponent doing the update
+   * @param comp RowSet column, typically the SsComponent doing the update
    * @param updatedValue value to write to underlying RowSet column
    * @return actual item written to the database, throws if nothing written
    * @throws SqlNullException thrown if null is not allowed
    * @throws SQLException  thrown if a database error is encountered
    */
-  public static DbUpdate updateColumnObject(SsComponent comp, Object updatedValue)
+  public static DbUpdate updateColumnObject(RSC comp, Object updatedValue)
       throws SqlNullException, SQLException, NumberFormatException {
     if (updatedValue instanceof String s) {
       // This method doesn't have all the string checks,
@@ -1311,13 +1311,13 @@ public class RowSetOps {
    * change to the RowSet. A separate call is required to flush/commit the change
    * to the database.
    *
-   * @param comp The SsComponent doing the update
+   * @param comp RowSet column, typically the SsComponent doing the update
    * @param updatedValue Array
    * @return actual item written to the database, throws if nothing written
    * @throws SqlNullException thrown if null is not allowed
    * @throws SQLException  thrown if a database error is encountered
    */
-  public static DbUpdate updateColumnArray(SsComponent comp, Array updatedValue)
+  public static DbUpdate updateColumnArray(RSC comp, Array updatedValue)
       throws SqlNullException, SQLException {
     return updateColumnArray(comp, comp.getRowSet(), updatedValue, comp.getColumnName(),
                              comp.getAllowNull());
@@ -1331,7 +1331,7 @@ public class RowSetOps {
    * change to the RowSet. A separate call is required to flush/commit the change
    * to the database.
    *
-   * @param comp The SsComponent doing the update
+   * @param comp RowSet column, typically the SsComponent doing the update
    * @param rowSet RowSet on which to operate
    * @param dbValue Array
    * @param columnName   name of the database column
@@ -1339,7 +1339,7 @@ public class RowSetOps {
    * @throws SqlNullException thrown if null is not allowed
    * @throws SQLException  thrown if a database error is encountered
    */
-  private static DbUpdate updateColumnArray(@SuppressWarnings("unused") SsComponent comp,
+  private static DbUpdate updateColumnArray(@SuppressWarnings("unused") RSC comp,
                                             RowSet rowSet, Array dbValue, String columnName,
                                             boolean allowNull)
       throws SqlNullException, SQLException {

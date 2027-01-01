@@ -80,6 +80,7 @@ import dev.visdb.seesaw.datasources.RowSetOps;
 import dev.visdb.seesaw.decorators.BaseTextDecorator;
 import dev.visdb.seesaw.decorators.TextDecorator;
 import dev.visdb.seesaw.decorators.TextStyles;
+import dev.visdb.seesaw.navigate.RowSetState;
 import dev.visdb.seesaw.navigate.Utils;
 import dev.visdb.seesaw.utils.JStuff;
 import dev.visdb.seesaw.utils.SsComponent;
@@ -703,13 +704,24 @@ public class SsFormattedTextField extends JFormattedTextField implements SsCompo
   }
 
   /**
+   * A key may be empty in a new row, even if the column doesn't allow null:
+   * it isn't set yet, or the database generates it.
+   * @return true if on the insert row, this is a key and it's empty
+   * @see #cleanKeyField()
+   */
+  boolean isEmptyNewRowKey() {
+    return getValue() == null && getRowSet() != null && getRowsModel().isOnInsertRow()
+           && !containsUserText() && RowSetState.isKey(this);
+  }
+
+  /**
    * {@inheritDoc}
    * A warning if the last paste did not fit the mask, until the text
    * changes or the field is clicked.
    */
   @Override
   public ValidationCheck baseValidate() {
-    if (!isEditValid())
+    if (!isEditValid() && !isEmptyNewRowKey())
       return ValidationCheck.error(sf("%s: format mismatch, %s", getDisplayColumnName(),
                                       getFormatPattern()));
     return pasteWarning == null ? ValidationCheck.OK

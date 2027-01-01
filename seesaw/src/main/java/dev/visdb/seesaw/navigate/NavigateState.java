@@ -304,7 +304,10 @@ final class NavigateState {
       logger.log(TRACE, () -> ev.toString());
       try {
         // TODO what about ev.getSource == null ?
-        ((SsComponent) ev.getSource()).addUndoableChange(ev);
+        if (ev.getSource() instanceof SsComponent comp)
+          comp.addUndoableChange(ev);
+        else
+          UndoRedo.addUndoableChange(ev); // RowsModel.setColumn
         // TODO: don't do the rest of this stuff if exception?
       } catch (SQLException ex) {
         logger.log(ERROR, "Undo/redo exception", ex);

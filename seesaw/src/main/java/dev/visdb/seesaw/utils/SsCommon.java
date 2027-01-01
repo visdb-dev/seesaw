@@ -70,6 +70,7 @@ import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
 import javax.swing.InputMap;
 import javax.swing.JComponent;
+import javax.swing.JFormattedTextField;
 import javax.swing.JOptionPane;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
@@ -352,6 +353,15 @@ final class SsCommon {
    * after update.
    */
   void updateSsComponent() {
+    updateSsComponent(false);
+  }
+
+  /**
+   * Update the component from its column.
+   * @param insertRow if true, update on the insert row too; the value comes
+   *                  from the undo/redo stack.
+   */
+  private void updateSsComponent(boolean insertRow) {
     // If you see this in the logs back to back for the same component
     // a listener is likely not handled properly.
     // Maybe incorporate SwingUtilities.invokeLater()?
@@ -361,9 +371,31 @@ final class SsCommon {
     removeSsComponentListener();
     if (rowsModel.getRowSet() == null)
       getSsComponent().cleanField();
-    else if (!getRowsModel().isOnInsertRow())
+    else if (insertRow || !getRowsModel().isOnInsertRow())
       ssComponent.getSsComponentHook().updateSsComponent();
     addSsComponentListener();
+    decorate();
+  }
+
+  /**
+   * Show the component as empty, without writing the column.
+   * @see SsComponent#cleanKeyField()
+   */
+  void cleanKeyField() {
+    verifyInitialized();
+
+    boolean hadListener = ssComponentListenerAdded;
+    removeSsComponentListener();
+    try {
+      // cleanField could show a 0, or the current time; that's not the key.
+      if (getSsComponent() instanceof JFormattedTextField ftf)
+        ftf.setValue(null);
+      else
+        getSsComponent().cleanField();
+    } finally {
+      if (hadListener)
+        addSsComponentListener();
+    }
     decorate();
   }
 
@@ -427,7 +459,7 @@ final class SsCommon {
         try {
           logger.log(DEBUG, sf("Different component: %s <-- %s",
                                RowSetOps.getColumnObject(getSsComponent()), ev.getValue()));
-          updateSsComponent();
+          updateSsComponent(UndoRedo.isUndoRedoEnabled(getSsComponent()));
           getRowsModel().adjustErrorState(getSsComponent(), ev.isError());
         } catch (SQLException ex) {
           logger.log(Level.ERROR, (String) null, ex);
@@ -763,7 +795,7 @@ final class SsCommon {
     T value = null;
 
     try {
-      if (getRowSet().getRow() != 0) {
+      if (getRowsModel().onActiveRow()) {
         value = RowSetOps.getColumnObject(ssComponent, type);
       }
     } catch (SQLException se) {

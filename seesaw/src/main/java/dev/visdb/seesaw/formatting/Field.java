@@ -27,12 +27,14 @@ public abstract class Field extends SsFormattedTextField {
 
   /**
    * {@inheritDoc }
-   * If a null value, make sure it's OK to have it.
+   * If a null value, make sure it's OK to have it. A key may be empty in a
+   * new row: it isn't set yet, or the database generates it; see
+   * {@link #cleanKeyField()}.
    */
 
   @Override
   public ValidationCheck componentValidate() {
-    return ValidationCheck.errorUnless(getValue() != null || getAllowNull(),
+    return ValidationCheck.errorUnless(getValue() != null || getAllowNull() || isEmptyNewRowKey(),
         () -> sf("%s: null not allowed", getDisplayColumnName()));
   }
 }
