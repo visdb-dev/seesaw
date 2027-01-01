@@ -53,6 +53,7 @@ import com.google.common.eventbus.SubscriberExceptionContext;
 import com.google.common.eventbus.SubscriberExceptionHandler;
 
 import dev.visdb.seesaw.datasources.DbOps;
+import dev.visdb.seesaw.datasources.RSC;
 import dev.visdb.seesaw.utils.JStuff;
 import dev.visdb.seesaw.utils.SsComponent;
 import dev.visdb.seesaw.utils.SsComponent.ValidationResult;
@@ -113,10 +114,10 @@ public class Utils {
 
   /**
    * Post a column change event.
-   * @param source SsComponent modifying the column
+   * @param source component, or other RSC, modifying the column
    * @param value new value
    */
-  public static void postColumnChangeStart(SsComponent source, Object value) {
+  public static void postColumnChangeStart(RSC source, Object value) {
     // May want to extend to handling local EventBus per Frame/Panel;
     // Use either/both source/rs to find a local eventBus.
     postFieldEvent(new ColumnChangeStartEvent(source, value));
@@ -124,10 +125,10 @@ public class Utils {
 
   /**
    * Post an error column change event.
-   * @param source SsComponent modifying the column
+   * @param source component, or other RSC, modifying the column
    * @param value new value
    */
-  public static void postColumnChangeStartError(SsComponent source, Object value) {
+  public static void postColumnChangeStartError(RSC source, Object value) {
     ColumnChangeStartEvent ev = new ColumnChangeStartEvent(source, value, true);
     logger.log(DEBUG, () -> ev.toString());
     postFieldEvent(ev);

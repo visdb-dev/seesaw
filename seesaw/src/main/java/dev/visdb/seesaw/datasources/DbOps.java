@@ -160,6 +160,25 @@ public interface DbOps {
    * after rowSet.moveToInsertRow. Typically initializes all the columns'
    * {@code SsComponent}s. See
    * {@link dev.visdb.seesaw.datasources.products.DbOpsBase#performPreInsertOps()}.
+   * <p>
+   * <b>This method must set every primary key column that the database
+   * doesn't generate</b>, whether or not the column has a component. Use
+   * {@link RowsModel#setColumn(String, Object) RowsModel.setColumn}, after
+   * the components are initialized. For example:
+   * {@snippet lang="java":
+   *     @Override
+   *     public void performPreInsertOps() {
+   *         super.performPreInsertOps(); // initializes the components
+   *         try {
+   *             rowsModel.setColumn("supplier_id", nextSupplierId());
+   *         } catch (SQLException ex) {
+   *             // report it
+   *         }
+   *     }
+   * }
+   * Don't set a key column that the database generates. If a key column is
+   * neither set nor generated, the database refuses the new row when it's
+   * committed.
    */
   default void performPreInsertOps() {}
 

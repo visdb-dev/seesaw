@@ -15,6 +15,7 @@ import java.awt.Window;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.ref.WeakReference;
+import java.sql.Array;
 import java.sql.JDBCType;
 import java.sql.SQLException;
 import java.util.Arrays;
@@ -38,9 +39,12 @@ import com.google.common.eventbus.EventBus;
 import com.raelity.lib.eventbus.WeakEventBus;
 
 import dev.visdb.seesaw.SsDbComboBox2;
+import dev.visdb.seesaw.datasources.ConvertType;
 import dev.visdb.seesaw.datasources.DbOps;
 import dev.visdb.seesaw.datasources.KeyLookup;
+import dev.visdb.seesaw.datasources.RSC;
 import dev.visdb.seesaw.datasources.RowSetOps;
+import dev.visdb.seesaw.datasources.RowSetOps.DbUpdate;
 import dev.visdb.seesaw.datasources.SqlRunnable;
 import dev.visdb.seesaw.datasources.products.DbOpsCreator;
 import dev.visdb.seesaw.navigate.RowsEvent.OperatorKind;
@@ -546,6 +550,50 @@ public final class RowsModel {
     } finally {
       RowsModel.finishRowsEvent(this);
     }
+  }
+
+  /**
+   * Set a column of the current row, or of the insert row, as if the user
+   * had changed it; the column doesn't need a component. The value is
+   * recorded for undo/redo, a component that is bound to the column shows it,
+   * and it's saved when the row is committed.
+   * <p>
+   * The value is converted to the column's type, see
+   * {@link dev.visdb.seesaw.datasources.ConvertType}; a String is converted
+   * as if it were typed. If SeeSaw doesn't convert the type, for example
+   * UUID, the value is given to the driver as it is. Undo and redo are commands of a component; without
+   * one, only {@link RowsAction#ACT_REVERT} takes the change back.
+   * <p>
+   * A typical use is setting the key of a new row, see
+   * {@link DbOps#performPreInsertOps()}.
+   *
+   * @param columnName the column's name in the RowSet
+   * @param value value to set, may be null
+   * @throws SQLException if there's no such column, or if the value can't be
+   *                      converted or is refused; the column isn't changed
+   * @throws IllegalStateException if there's no current row
+   */
+  public void setColumn(String columnName, Object value) throws SQLException {
+    if (getRowSet() == null || !onActiveRow())
+      throw new IllegalStateException(sf("setColumn %s: there's no current row", columnName));
+
+    // Not a component, so that the column's components show the new value.
+    RSC rsc = RSC.getEx(this, columnName);
+    UndoRedo.captureInitialValue(rsc);
+    // Don't replace the last thing the user typed.
+    UndoRedo.newSlot(rsc);
+    rsOp(rsc, () -> {
+      DbUpdate dbUpdate;
+      if (value instanceof Array array)
+        dbUpdate = RowSetOps.updateColumnArray(rsc, array);
+      else if (value != null && !ConvertType.isHandledType(rsc.getColumnJDBCType())) {
+        RowSetOps.updateColumnObjectDirect(getRowSet(), rsc.getColumnIndex(), value);
+        dbUpdate = new DbUpdate(value);
+      } else
+        dbUpdate = RowSetOps.updateColumnObject(rsc, value);
+      Utils.postColumnChangeStart(rsc, dbUpdate.value());
+    });
+    UndoRedo.newSlot(rsc);
   }
 
   NavigateState getNavState() {

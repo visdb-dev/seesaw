@@ -64,6 +64,22 @@ there's no "null not allowed". See the new SsComponent.cleanKeyField(); a
 component that writes its column other than from its SsComponent listener
 should override it.
 
+RowsModel.setColumn(columnName, value) is new. It sets a column, whether or
+not it has a component; the change is recorded for undo/redo, and the
+column's components show it. Use it in DbOps.performPreInsertOps to set the
+key of a new row; see the javadoc there.
+
+The RowSetOps methods updateColumnText, updateColumnObject,
+updateColumnArray, getColumnArray and checkForceConflict take an RSC instead
+of an SsComponent, and so do Utils.postColumnChangeStart and
+postColumnChangeStartError. An SsComponent is an RSC, so source code compiles
+as before, but it must be recompiled. The source of a ColumnChangeStartEvent
+or ColumnChangeDoneEvent isn't an SsComponent if it's from
+RowsModel.setColumn.
+
+If two components are bound to the same column, a change of one is shown in
+the other on the insert row too.
+
 Text from the database that starts with "<html>" is checked before it is
 displayed in SsLabel, SsTable cells and the items of the combo boxes and
 lists; see SsHtml. The default, a checker with Rules.MULTILINE, renders
