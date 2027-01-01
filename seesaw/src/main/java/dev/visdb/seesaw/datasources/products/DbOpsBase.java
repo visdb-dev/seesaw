@@ -20,6 +20,7 @@ import javax.sql.RowSet;
 import dev.visdb.seesaw.datasources.DbMetaDataCache;
 import dev.visdb.seesaw.datasources.DbOps;
 import dev.visdb.seesaw.navigate.DbOpsChangeEvent;
+import dev.visdb.seesaw.navigate.RowSetState;
 import dev.visdb.seesaw.navigate.RowsModel;
 import dev.visdb.seesaw.utils.JStuff;
 import dev.visdb.seesaw.utils.SsComponent;
@@ -163,7 +164,9 @@ public class DbOpsBase implements DbOps {
    * In the specified container, clear/initialize SsComponents.
    * Typically done for a new record/row. Uses
    * {@link SsUtils#visitSsComponents(Container, Consumer) }
-   * to run {@link SsComponent#cleanField() }.
+   * to run {@link SsComponent#cleanField() }; or
+   * {@link SsComponent#cleanKeyField() } if it's bound to a primary key
+   * column, so that the column isn't written.
    * <p>
    * This is done for all SwingSet components,
    * for example text fields, and text areas,
@@ -176,7 +179,12 @@ public class DbOpsBase implements DbOps {
     logger.log(DEBUG, "Clear/clean container SsComponents recursively.");
     if (container == null)
       return;
-    SsUtils.visitSsComponents(container, comp -> comp.cleanField());
+    SsUtils.visitSsComponents(container, comp -> {
+      if (comp.getRowSet() != null && RowSetState.isKey(comp))
+        comp.cleanKeyField();
+      else
+        comp.cleanField();
+    });
   }
 }
 // vi: sw=2 ts=8

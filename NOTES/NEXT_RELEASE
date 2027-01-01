@@ -52,6 +52,18 @@ model, 1, out of sync with row set 0" and "disabled action
 'NavGotoRowAction' called", each with a stack trace. To find out if it's the
 insert row, use RowsModel.isOnInsertRow().
 
+With DbOpsBase, a field bound to a primary key column is empty on the insert
+row after Add, and the column isn't written, so the database can generate
+the key. Before, a text field wrote null to the key column, which H2 and
+PostgreSQL refuse even if the database generates the key; a number field
+showed and wrote 0, and a date field the current date, which could become
+the new row's key if the application didn't set it. An application that
+relied on that 0 or date must now set the key, in
+DbOps.performPreInsertOps. An empty key field on the insert row is valid;
+there's no "null not allowed". See the new SsComponent.cleanKeyField(); a
+component that writes its column other than from its SsComponent listener
+should override it.
+
 Text from the database that starts with "<html>" is checked before it is
 displayed in SsLabel, SsTable cells and the items of the combo boxes and
 lists; see SsHtml. The default, a checker with Rules.MULTILINE, renders

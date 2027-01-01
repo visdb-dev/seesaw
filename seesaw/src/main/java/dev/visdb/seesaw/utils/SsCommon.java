@@ -70,6 +70,7 @@ import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
 import javax.swing.InputMap;
 import javax.swing.JComponent;
+import javax.swing.JFormattedTextField;
 import javax.swing.JOptionPane;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
@@ -364,6 +365,28 @@ final class SsCommon {
     else if (!getRowsModel().isOnInsertRow())
       ssComponent.getSsComponentHook().updateSsComponent();
     addSsComponentListener();
+    decorate();
+  }
+
+  /**
+   * Show the component as empty, without writing the column.
+   * @see SsComponent#cleanKeyField()
+   */
+  void cleanKeyField() {
+    verifyInitialized();
+
+    boolean hadListener = ssComponentListenerAdded;
+    removeSsComponentListener();
+    try {
+      // cleanField could show a 0, or the current time; that's not the key.
+      if (getSsComponent() instanceof JFormattedTextField ftf)
+        ftf.setValue(null);
+      else
+        getSsComponent().cleanField();
+    } finally {
+      if (hadListener)
+        addSsComponentListener();
+    }
     decorate();
   }
 
